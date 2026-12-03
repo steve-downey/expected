@@ -183,7 +183,7 @@ namespace std {
               }
     friend constexpr bool operator==(const expected& x, const expected<T2, E2>& y);
 
-    template<class T2, same_as<T> T1>
+    template<class T2, same_as<T> T1, T* = nullptr>
     friend constexpr bool operator==(const expected<T1, E>& x, const T2& val);
 
     template<class E2>
@@ -1227,7 +1227,7 @@ If \tcode{x.has_value() != y.has_value()}, \tcode{false}; otherwise, if \tcode{x
 
 \indexlibraryglobal{operator==}%
 \begin{itemdecl}
-template<class T2, same_as<T> T1>
+template<class T2, same_as<T> T1, T* = nullptr>
   friend constexpr bool operator==(const expected<T1, E>& x, const T2& val);
 \end{itemdecl}
 

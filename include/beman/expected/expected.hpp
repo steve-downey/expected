@@ -622,7 +622,7 @@ class expected {
     //! \constraints `T2` is not a specialization of `expected`. The expression
     //! `*x == val` is well-formed and its result is convertible to `bool`.
     //! \returns `x.has_value() && static_cast<bool>(*x == val)`.
-    template <class T2, std::same_as<T> T1>
+    template <class T2, std::same_as<T> T1, T* = nullptr>
         requires(!detail::is_expected_specialization<T2>::value) && requires(const expected<T1, E>& x, const T2& val) {
             { *x == val } -> std::convertible_to<bool>;
         }
@@ -634,6 +634,11 @@ class expected {
         // constraints of this same specialization: `T == T2` finds this
         // operator again, through the conversion from `T`. A test framework's
         // expression wrapper is such a `T2`.
+        //
+        // The unnamed pointer parameter puts T in the template head itself.
+        // Without it the friends of expected<X, E> and expected<const X, E>
+        // differ only in the constraint on T1, which is enough by the rules,
+        // and MSVC reports the second as a redefinition of the first.
         return x.has_value() && static_cast<bool>(*x == val);
     }
 
@@ -3605,7 +3610,7 @@ class expected<T&, E> {
     //! \constraints `T2` is not a specialization of `expected`. The expression
     //! `*x == val` is well-formed and its result is convertible to `bool`.
     //! \returns `x.has_value() && static_cast<bool>(*x == val)`.
-    template <class T2, std::same_as<T> T1>
+    template <class T2, std::same_as<T> T1, T* = nullptr>
         requires(!detail::is_expected_specialization<T2>::value) &&
                 requires(const expected<T1&, E>& x, const T2& val) {
                     { *x == val } -> std::convertible_to<bool>;
@@ -3618,6 +3623,11 @@ class expected<T&, E> {
         // constraints of this same specialization: `T == T2` finds this
         // operator again, through the conversion from `T`. A test framework's
         // expression wrapper is such a `T2`.
+        //
+        // The unnamed pointer parameter puts T in the template head itself.
+        // Without it the friends of expected<X, E> and expected<const X, E>
+        // differ only in the constraint on T1, which is enough by the rules,
+        // and MSVC reports the second as a redefinition of the first.
         return x.has_value() && static_cast<bool>(*x == val);
     }
 
