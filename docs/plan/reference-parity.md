@@ -670,6 +670,51 @@ model document here. Nothing has been written there yet.
   when `variant<T&>` or `views::single` is next. Not before there is a third
   instance to check it against.
 
+## Review findings, not yet acted on
+
+Found reading this plan and the model document at `59c6675`, 2 December
+2026. Recorded here and not fixed. The model document is left as it is for
+now.
+
+### The deletion test does not see an xvalue
+
+The model's "One mechanism" section, and [borrow](#borrow) here, refuse a
+lent target when `reference_constructs_from_temporary_v` holds for the type
+the accessor yields. For an owner that is an rvalue, `*std::move(rhs)`
+yields `U&&`, an xvalue. Binding `const U&` to an xvalue does not
+materialize a temporary, so the trait is `false` and nothing is refused:
+
+```cpp
+static_assert(!std::reference_constructs_from_temporary_v<const int&, int&&>);
+static_assert( std::reference_constructs_from_temporary_v<const int&, int>);
+```
+
+Both hold with GCC 13.3 at C++23. Built as written,
+[rvalue-owning-source](#rvalue-owning-source) and the "refused" cell of the
+model's table would compile and dangle. The `const X&&` case the model says
+"still cannot give" has the same problem.
+
+`optional<T&>` does not have this problem. Its `&&` and `const&&`
+overloads test `<T&, U>` and `<T&, const U>`, with the source's template
+argument used as a prvalue, not `U&&` (`optional.hpp`, lines 1642, 1659,
+1708 and 1724 at `a3cfc75`). With `U = V&`, collapsing still makes a lent
+source an lvalue, so the one test is right for owners and handles. R3, R4
+and [borrow](#borrow) should state the test that way: strip the `&&` from
+what the accessor yields, so that an xvalue is tested as a prvalue. The
+model document needs the same correction when it is next revised.
+
+### Attribution trailers in `59c6675`
+
+`59c6675` was committed by a Claude Code web session. Its author is
+`Claude <noreply@anthropic.com>`, and its message ends with
+`Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>` and a
+`Claude-Session:` URL. The standing rule for this repository's history is
+no attribution trailers of any kind. The web session did not have that
+instruction. The commit is on `origin/reference-parity`, so removing the
+trailers means rewriting it and force-pushing the branch. Do that before
+anything is merged from this branch, and give future web sessions the
+instruction.
+
 ## Revisions
 
 - 2026-12-02. First draft, `860e981`.
@@ -689,3 +734,6 @@ model document here. Nothing has been written there yet.
     renumbered. [borrow](#borrow) is restated as one overload set.
     [wording](#wording) gains the paper corrections.
   - New track, [Lean check](#lean-check), which blocks nothing.
+- 2026-12-02. Added [Review findings, not yet acted on](#review-findings-not-yet-acted-on):
+  the deletion test does not see an xvalue, and `59c6675` carries
+  attribution trailers.
