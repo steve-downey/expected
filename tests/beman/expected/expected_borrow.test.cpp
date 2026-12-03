@@ -110,6 +110,40 @@ constexpr int void_disagreements(types<Es...>) {
     return (0 + ... + void_disagreements_in<Es>(sources{}));
 }
 
+// Miniatures of a conditionally explicit converting constructor, for the
+// compiler that answers the question differently: defined in the class,
+// defined outside it, and defined outside it with a requires-clause.
+template <class T>
+struct InClass {
+    InClass() = default;
+    template <class U>
+    constexpr explicit(!std::is_convertible_v<const U&, T>) InClass(const InClass<U>&) {}
+};
+template <class T>
+struct OutOfClass {
+    OutOfClass() = default;
+    template <class U>
+    constexpr explicit(!std::is_convertible_v<const U&, T>) OutOfClass(const OutOfClass<U>&);
+};
+template <class T>
+template <class U>
+constexpr OutOfClass<T>::OutOfClass(const OutOfClass<U>&) {}
+template <class T>
+struct OutOfClassConstrained {
+    OutOfClassConstrained() = default;
+    template <class U>
+        requires(std::is_constructible_v<T, const U&>)
+    constexpr explicit(!std::is_convertible_v<const U&, T>) OutOfClassConstrained(const OutOfClassConstrained<U>&);
+};
+template <class T>
+template <class U>
+    requires(std::is_constructible_v<T, const U&>)
+constexpr OutOfClassConstrained<T>::OutOfClassConstrained(const OutOfClassConstrained<U>&) {}
+
+struct FromInt {
+    explicit FromInt(int) {}
+};
+
 } // namespace borrow_test
 
 using namespace borrow_test;
@@ -320,6 +354,11 @@ TEST_CASE("borrow: explicit exactly when either side's conversion is", "[borrow]
     // What the answer rests on, and the same question asked of a
     // constructor the working draft has, which has no deleted twin.
     CHECK_FALSE(converts<FromIntRef, int&>);
+    CHECK_FALSE(converts<InClass<FromInt>, const InClass<int>&>);
+    CHECK_FALSE(converts<OutOfClass<FromInt>, const OutOfClass<int>&>);
+    CHECK_FALSE(converts<OutOfClassConstrained<FromInt>, const OutOfClassConstrained<int>&>);
+    CHECK_FALSE(converts<expected<int, FromInt>, const expected<int, int>&>);
+    CHECK_FALSE(converts<expected<FromInt, int>, const expected<int, int>&>);
     CHECK(constructs<expected<int, FromIntRef>, expected<int&, int&>&>);
     CHECK_FALSE(converts<expected<int, FromIntRef>, expected<int&, int&>&>);
 
