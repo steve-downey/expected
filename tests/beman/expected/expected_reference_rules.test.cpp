@@ -329,8 +329,12 @@ TEST_CASE("R10: an injection with a reference payload lends", "[rules][R10]") {
     // The spellings that inject a lent error in a return statement.
     CHECK(&inject_by_unexpected_ref(i).error() == &i);
     CHECK(&inject_by_naming_the_type(i).error() == &i);
-    // {unexpect, i} would use an explicit constructor.
+    // {unexpect, i} would use an explicit constructor. MSVC answers that a
+    // requires-expression may copy-list-initialize through one, so the
+    // check says nothing about the library there.
+#if !defined(_MSC_VER) || defined(__clang__)
     CHECK_FALSE(returns_braced_unexpect<expected<int, int&>>);
+#endif
 
     // An rvalue injection that owns its payload is an owner on its way out.
     CHECK_FALSE(constructs<expected<int, int&>, unexpected<int>>);
