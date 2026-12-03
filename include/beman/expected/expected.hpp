@@ -7,6 +7,7 @@
 #include <beman/expected/bad_expected_access.hpp>
 
 #ifndef BEMAN_EXPECTED_INCLUDED_FROM_INTERFACE_UNIT
+    #include <concepts>
     #include <cstdlib>
     #include <functional>
     #include <initializer_list>
@@ -600,14 +601,16 @@ class expected {
     // \ref{expected.object.eq}, equality operators
 
     //! \constraints-in-decl
-    //! \mandates The expression `*x == *y` is well-formed and its result is
-    //! convertible to `bool`. The expression `x.error() == y.error()` is
-    //! well-formed and its result is convertible to `bool`.
+    //! \constraints The expressions `*x == *y` and `x.error() == y.error()`
+    //! are well-formed and their results are convertible to `bool`.
     //! \returns If `x.has_value() != y.has_value()`, `false`; otherwise, if
     //! `x.has_value()` is `true`, `*x == *y`; otherwise `x.error() ==
     //! y.error()`.
     template <class T2, class E2>
-        requires(!std::is_void_v<T2>)
+        requires(!std::is_void_v<T2>) && requires(const expected& x, const expected<T2, E2>& y) {
+            { *x == *y } -> std::convertible_to<bool>;
+            { x.error() == y.error() } -> std::convertible_to<bool>;
+        }
     friend constexpr bool operator==(const expected& x, const expected<T2, E2>& y) {
         if (x.has_value() != y.has_value())
             return false;
@@ -616,20 +619,32 @@ class expected {
         return x.error() == y.error();
     }
 
-    //! \mandates `T2` is not a specialization of `expected`. The expression
+    //! \constraints `T2` is not a specialization of `expected`. The expression
     //! `*x == val` is well-formed and its result is convertible to `bool`.
     //! \returns `x.has_value() && static_cast<bool>(*x == val)`.
-    template <class T2>
-        requires(!detail::is_expected_specialization<T2>::value)
-    friend constexpr bool operator==(const expected& x, const T2& val) {
+    template <class T2, std::same_as<T> T1>
+        requires(!detail::is_expected_specialization<T2>::value) && requires(const expected<T1, E>& x, const T2& val) {
+            { *x == val } -> std::convertible_to<bool>;
+        }
+    friend constexpr bool operator==(const expected<T1, E>& x, const T2& val) {
+        // The first parameter is deduced, and constrained to be this class.
+        // Were it `const expected&`, an argument that converts to `expected`
+        // would reach this operator, and checking `*x == val` for a `T2` that
+        // has `expected` as an associated class would then ask for the
+        // constraints of this same specialization: `T == T2` finds this
+        // operator again, through the conversion from `T`. A test framework's
+        // expression wrapper is such a `T2`.
         return x.has_value() && static_cast<bool>(*x == val);
     }
 
-    //! \mandates The expression `x.error() == e.error()` is well-formed and
+    //! \constraints The expression `x.error() == e.error()` is well-formed and
     //! its result is convertible to `bool`.
     //! \returns `!x.has_value() && static_cast<bool>(x.error() ==
     //! e.error())`.
     template <class E2>
+        requires requires(const expected& x, const unexpected<E2>& e) {
+            { x.error() == e.error() } -> std::convertible_to<bool>;
+        }
     friend constexpr bool operator==(const expected& x, const unexpected<E2>& e) {
         return !x.has_value() && static_cast<bool>(x.error() == e.error());
     }
@@ -2217,13 +2232,15 @@ class expected<void, E> {
     // \ref{expected.void.eq}, equality operators
 
     //! \constraints-in-decl
-    //! \mandates The expression `x.error() == y.error()` is well-formed and
+    //! \constraints The expression `x.error() == y.error()` is well-formed and
     //! its result is convertible to `bool`.
     //! \returns If `x.has_value() != y.has_value()`, `false`; otherwise, if
     //! `x.has_value()` is `true`, `true`; otherwise `x.error() ==
     //! y.error()`.
     template <class T2, class E2>
-        requires std::is_void_v<T2>
+        requires std::is_void_v<T2> && requires(const expected& x, const expected<T2, E2>& y) {
+            { x.error() == y.error() } -> std::convertible_to<bool>;
+        }
     friend constexpr bool operator==(const expected& x, const expected<T2, E2>& y) {
         if (x.has_value() != y.has_value())
             return false;
@@ -2232,11 +2249,14 @@ class expected<void, E> {
         return x.error() == y.error();
     }
 
-    //! \mandates The expression `x.error() == e.error()` is well-formed and
+    //! \constraints The expression `x.error() == e.error()` is well-formed and
     //! its result is convertible to `bool`.
     //! \returns `!x.has_value() && static_cast<bool>(x.error() ==
     //! e.error())`.
     template <class E2>
+        requires requires(const expected& x, const unexpected<E2>& e) {
+            { x.error() == e.error() } -> std::convertible_to<bool>;
+        }
     friend constexpr bool operator==(const expected& x, const unexpected<E2>& e) {
         return !x.has_value() && static_cast<bool>(x.error() == e.error());
     }
@@ -3561,9 +3581,8 @@ class expected<T&, E> {
     // \ref{expected.ref.eq}, equality operators
 
     //! \constraints-in-decl
-    //! \mandates The expression `*x == *y` is well-formed and its result is
-    //! convertible to `bool`. The expression `x.error() == y.error()` is
-    //! well-formed and its result is convertible to `bool`.
+    //! \constraints The expressions `*x == *y` and `x.error() == y.error()`
+    //! are well-formed and their results are convertible to `bool`.
     //! \returns If `x.has_value() != y.has_value()`, `false`; otherwise, if
     //! `x.has_value()` is `true`, `*x == *y`; otherwise `x.error() ==
     //! y.error()`.
@@ -3571,7 +3590,10 @@ class expected<T&, E> {
     //! template, comparing referents through `operator*` and errors
     //! through `error()`.
     template <class T2, class E2>
-        requires(!std::is_void_v<T2>)
+        requires(!std::is_void_v<T2>) && requires(const expected& x, const expected<T2, E2>& y) {
+            { *x == *y } -> std::convertible_to<bool>;
+            { x.error() == y.error() } -> std::convertible_to<bool>;
+        }
     friend constexpr bool operator==(const expected& x, const expected<T2, E2>& y) {
         if (x.has_value() != y.has_value())
             return false;
@@ -3580,20 +3602,33 @@ class expected<T&, E> {
         return x.error() == y.error();
     }
 
-    //! \mandates `T2` is not a specialization of `expected`. The expression
+    //! \constraints `T2` is not a specialization of `expected`. The expression
     //! `*x == val` is well-formed and its result is convertible to `bool`.
     //! \returns `x.has_value() && static_cast<bool>(*x == val)`.
-    template <class T2>
-        requires(!detail::is_expected_specialization<T2>::value)
-    friend constexpr bool operator==(const expected& x, const T2& val) {
+    template <class T2, std::same_as<T> T1>
+        requires(!detail::is_expected_specialization<T2>::value) &&
+                requires(const expected<T1&, E>& x, const T2& val) {
+                    { *x == val } -> std::convertible_to<bool>;
+                }
+    friend constexpr bool operator==(const expected<T1&, E>& x, const T2& val) {
+        // The first parameter is deduced, and constrained to be this class.
+        // Were it `const expected&`, an argument that converts to `expected`
+        // would reach this operator, and checking `*x == val` for a `T2` that
+        // has `expected` as an associated class would then ask for the
+        // constraints of this same specialization: `T == T2` finds this
+        // operator again, through the conversion from `T`. A test framework's
+        // expression wrapper is such a `T2`.
         return x.has_value() && static_cast<bool>(*x == val);
     }
 
-    //! \mandates The expression `x.error() == e.error()` is well-formed and
+    //! \constraints The expression `x.error() == e.error()` is well-formed and
     //! its result is convertible to `bool`.
     //! \returns `!x.has_value() && static_cast<bool>(x.error() ==
     //! e.error())`.
     template <class E2>
+        requires requires(const expected& x, const unexpected<E2>& e) {
+            { x.error() == e.error() } -> std::convertible_to<bool>;
+        }
     friend constexpr bool operator==(const expected& x, const unexpected<E2>& e) {
         return !x.has_value() && static_cast<bool>(x.error() == e.error());
     }
