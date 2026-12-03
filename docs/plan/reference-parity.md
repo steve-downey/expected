@@ -671,6 +671,14 @@ matrix #126 ran, rerun with the new sources.
   reference.
 - The docblocks are written here, not left to [wording](#wording), because
   specgen refuses an undocumented declaration. `make wording-check` passes.
+- Found by the test for `explicit`, and not caused by this stage: MSVC
+  loses the `explicit` specifier of a constructor template defined outside
+  its class, so every conditionally explicit constructor of `expected` is
+  implicit there, the working draft's own included. It is
+  [#23](https://github.com/steve-downey/expected/issues/23). The checks MSVC
+  fails are guarded for it in `expected_borrow.test.cpp`, beside a
+  miniature that shows the cause without `expected`. The fix goes to `main`
+  on its own.
 
 ### Stage 7: <a id="wording"></a>wording
 

@@ -110,9 +110,10 @@ constexpr int void_disagreements(types<Es...>) {
     return (0 + ... + void_disagreements_in<Es>(sources{}));
 }
 
-// Miniatures of a conditionally explicit converting constructor, for the
-// compiler that answers the question differently: defined in the class,
-// defined outside it, and defined outside it with a requires-clause.
+// Miniatures of a conditionally explicit converting constructor: defined in
+// the class, defined outside it, and defined outside it with a
+// requires-clause. MSVC keeps the specifier of the first and loses it for the
+// other two (steve-downey/expected#23).
 template <class T>
 struct InClass {
     InClass() = default;
@@ -351,23 +352,32 @@ TEST_CASE("borrow: an owner on its way out does not lend", "[borrow][R3]") {
 }
 
 TEST_CASE("borrow: explicit exactly when either side's conversion is", "[borrow][R4]") {
-    // What the answer rests on, and the same question asked of a
-    // constructor the working draft has, which has no deleted twin.
-    CHECK_FALSE(converts<FromIntRef, int&>);
-    CHECK_FALSE(converts<InClass<FromInt>, const InClass<int>&>);
-    CHECK_FALSE(converts<OutOfClass<FromInt>, const OutOfClass<int>&>);
-    CHECK_FALSE(converts<OutOfClassConstrained<FromInt>, const OutOfClassConstrained<int>&>);
-    CHECK_FALSE(converts<expected<int, FromInt>, const expected<int, int>&>);
-    CHECK_FALSE(converts<expected<FromInt, int>, const expected<int, int>&>);
-    CHECK(constructs<expected<int, FromIntRef>, expected<int&, int&>&>);
-    CHECK_FALSE(converts<expected<int, FromIntRef>, expected<int&, int&>&>);
-
     CHECK(converts<expected<int&, int>, expected<int, int>&>);
     CHECK(converts<expected<int, int&>, expected<int, int>&>);
     CHECK(converts<expected<int&, int&>, expected<int, int>&>);
     CHECK(converts<expected<void, int&>, expected<void, int>&>);
     CHECK(constructs<expected<int&, FromIntRef>, expected<int, int>&>);
+    CHECK(constructs<expected<int, FromIntRef>, expected<int&, int&>&>);
+    CHECK_FALSE(converts<FromIntRef, int&>);
+    CHECK_FALSE(converts<InClass<FromInt>, const InClass<int>&>);
+
+    // MSVC loses the explicit-specifier of a constructor template that is
+    // defined outside its class: OutOfClass shows it without expected. Every
+    // conditionally explicit constructor of expected is defined that way, the
+    // working draft's own included, so on MSVC they are all implicit. That is
+    // steve-downey/expected#23, and it is older than these constructors. The
+    // checks below are for the compilers that keep the specifier; they come
+    // out from under the guard when that issue is fixed.
+#if !defined(_MSC_VER) || defined(__clang__)
+    CHECK_FALSE(converts<OutOfClass<FromInt>, const OutOfClass<int>&>);
+    CHECK_FALSE(converts<OutOfClassConstrained<FromInt>, const OutOfClassConstrained<int>&>);
+    // Constructors the working draft has.
+    CHECK_FALSE(converts<expected<int, FromInt>, const expected<int, int>&>);
+    CHECK_FALSE(converts<expected<FromInt, int>, const expected<int, int>&>);
+    CHECK_FALSE(converts<expected<int, FromIntRef>, expected<int&, int&>&>);
+    // The borrowing constructor.
     CHECK_FALSE(converts<expected<int&, FromIntRef>, expected<int, int>&>);
+#endif
 }
 
 TEST_CASE("borrow: the copy and move constructors still answer for the type itself", "[borrow]") {
