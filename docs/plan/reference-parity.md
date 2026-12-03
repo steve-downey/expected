@@ -660,18 +660,28 @@ touch generation. Otherwise they live here.
 | H | [holder](#holder) | B |
 | C | [borrow](#borrow), [wording](#wording) | H; the two OPEN decisions |
 
-As built, 3 December 2026, the stages are stacked on the pull request for
-[eq](#eq) instead, one pull request per stage, each based on the branch
-before it:
+As built, 3 December 2026, there is one pull request per stage, and the
+stages land in two feature branches, as `CLAUDE.md` describes under "How
+work lands". A feature branch closes with a merge commit into `main`.
 
-| Branch | Holds |
-| --- | --- |
-| `ccr-2a666569-5tbcud` | [eq](#eq), and the specgen pin |
-| `reference-parity-base` | a merge of `specgen-0.58`, which is #126, so that the stages below do not wait on it |
-| `reference-parity-rules` | this plan, the model, and [rules](#rules) |
-| `reference-parity-probe` | [probe](#probe) |
-| `reference-parity-noexcept` | [noexcept](#noexcept) |
-| `reference-parity-holder` | [holder](#holder) |
+| Pull request branch | Holds | Lands in |
+| --- | --- | --- |
+| `ccr-2a666569-5tbcud` | [eq](#eq), and the specgen pin | `main` |
+| `reference-parity-rules` | this plan, the model, and [rules](#rules) | `reference-rules` |
+| `reference-parity-probe` | [probe](#probe) | `reference-rules` |
+| `reference-parity-noexcept` | [noexcept](#noexcept) | `reference-rules` |
+| `reference-parity-holder` | [holder](#holder) | `reference-borrow` |
+
+`reference-rules` starts from `main` with [eq](#eq) and #126 merged
+beneath it, on the branch `reference-parity-base`, so that the stages do
+not wait on either. It can close once both are on `main`. Its three pull
+requests are stacked, each on the one before, and retarget to the feature
+branch as the one below lands.
+
+`reference-borrow` starts where `reference-rules` will end. It holds
+[holder](#holder), then [borrow](#borrow) and [wording](#wording), and
+does not close before [wording](#wording): until then the generated
+wording and the paper disagree about how the error is stored.
 
 [borrow](#borrow) and [wording](#wording) are not started. They wait on
 the OPEN decisions.
