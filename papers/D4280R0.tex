@@ -631,6 +631,28 @@ into the exception, as a base is sliced wherever it is copied by value. A
 handler that needs the dynamic type should test \tcode{has_value()} and use
 \tcode{error()}, which returns the reference.
 
+What \tcode{bad_expected_access<E>} asks of an object \tcode{E} is a question
+the working draft already has \cite{LWG3688}, and this paper does not answer
+it differently. For a reference error the same requirements fall on the type
+referred to, and nothing is added to them.
+
+\section{No change to existing exception specifications}
+
+The operations this paper adds that only store a pointer are
+\keyword{noexcept}: binding a reference value or a reference error, and
+rebinding one. They cannot throw, and \tcode{optional<T\&>} declares its own
+the same way.
+
+The declarations the working draft already has are not touched. Construction
+and assignment from \tcode{unexpected<G>} for an object \tcode{E}, the
+converting constructors between object types, and the rest keep exactly the
+exception specifications they have today, including where a conditional
+\keyword{noexcept} could be written. That is deliberate. Strengthening the
+specification of an existing \tcode{std::expected} member is a change to
+\tcode{std::expected} and not to references. It needs its own analysis of what
+implementations do and what users rely on, and its own motivation, and this
+paper offers neither.
+
 \section{\tcode{value\_type} is \tcode{T}, not \tcode{T\&}}
 
 \tcode{expected<T\&, E>::value_type} is \tcode{T}, as

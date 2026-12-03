@@ -247,8 +247,8 @@ ask:
 
 **Question.** What are the alternatives of an `expected` with a reference
 error: `E&`, or `unexpected<E&>`?
-**Status.** PROPOSED. Steve's reading of 2 December 2026; to be confirmed
-when stage [rules](#rules) is written.
+**Status.** DECIDED, 3 December 2026.
+**Decided by.** Steve.
 **Decision.** `E&`. On the outside `expected<T&, E&>` is `T& + E&`.
 `unexpected` exists to distinguish construction. It is an injection, and
 R10 says how it behaves. `unexpected<E&>` came into D4280 to simplify the
@@ -256,6 +256,11 @@ template expansion, which is a fact about [error-storage](#error-storage)
 and not a reason for the public type. Its public reason is that it is the
 only way to inject a lent error in a return statement without naming the
 `expected` type.
+
+**Log.**
+
+- 2026-12-02. Steve's reading, recorded as PROPOSED.
+- 2026-12-03. Confirmed.
 
 ### borrow-error
 
@@ -305,7 +310,8 @@ the one about `unexpected<G>` sources. That part is now
 
 **Question.** Does a handle lend? May a lent alternative bind to the
 referent of another handle, and does the handle's value category matter?
-**Status.** PROPOSED.
+**Status.** DECIDED, 3 December 2026.
+**Decided by.** Steve.
 **Decision.** Yes, in any category, and no. The loan is the owner's, so a
 handle passes it on and an rvalue handle is as good a source as an lvalue
 one. `optional<T&>` does this with one overload set over `optional<U>` for
@@ -314,11 +320,16 @@ for any `U` and `G`, with the existing conversions from `expected<U&, G>` as
 its lent-source cases. A source that is a handle on one side and an owner on
 the other needs nothing more.
 
+**Log.**
+
+- 2026-12-03. Confirmed: a handle lends in any value category.
+
 ### error-on-borrow
 
 **Question.** When `expected<T&, E>` (object `E`) borrows from an lvalue
 `expected<U, G>` that holds an error, what happens to the error?
-**Status.** PROPOSED.
+**Status.** DECIDED, 3 December 2026.
+**Decided by.** Steve.
 **Decision.** `E` is direct-non-list-initialized from
 `std::forward<Src>(rhs).error()`: a copy from an lvalue source. This is
 what #128 calls the obvious reading, and it is what the existing
@@ -328,15 +339,28 @@ and D4280 should state both. The conversion copies an `E` when the source
 holds one, so it is not the pointer copy the `optional<T&>` conversion always
 is. And it is not viable from an lvalue for a move-only `E`.
 
+**Log.**
+
+- 2026-12-03. Confirmed: the error is copied.
+
 ### rvalue-owning-source
 
 **Question.** `expected<const int&, E>` from `expected<int, G>&&` that holds
 an *error*: the value side would dangle, but there is no value.
-**Status.** PROPOSED.
+**Status.** DECIDED, 3 December 2026.
+**Decided by.** Steve.
 **Decision.** Deleted, decided on types (R3). The state is a run-time
 property and the overload set is not. This is the same as
 `optional<const int&>` from `optional<int>&&`, which is deleted whether or
 not it is engaged.
+
+**Log.**
+
+- 2026-12-03. Confirmed. Steve: a difference in behaviour that depends on
+  the run-time state is what decided rebind for `optional<T&>`, and
+  JeanHeyd Meneide's survey, P1683, calls assign-through a bug farm for it.
+  The same reason rules out a source that is accepted or refused by what it
+  holds.
 
 ### injection-payload
 
@@ -371,9 +395,8 @@ use, since nobody keeps an `unexpected`.
 ### thrown-error
 
 **Question.** What does `value()` throw when the error is lent?
-**Status.** DECIDED, 3 December 2026, for the slicing part: (a). The rest is
-PROPOSED.
-**Decided by.** Steve, for the slicing part.
+**Status.** DECIDED, 3 December 2026. The slicing part is (a).
+**Decided by.** Steve.
 **Decision.** What the code does: a `bad_expected_access<remove_cvref_t<E>>`
 holding a copy of the referent (R9). `value()`'s *Mandates* are on the
 referent type. `bad_expected_access<E&>` is not a valid specialization;
@@ -399,11 +422,17 @@ too large to copy, and `value()` copies it.
 - 2026-12-03. The slicing part decided: (a). Nothing in the code changes.
   The rules document says so under R9, and D4280 gets its section in stage
   [wording](#wording).
+- 2026-12-03. The rest confirmed: the thrown type, the *Mandates* on the
+  referent, and `bad_expected_access<E&>` ill-formed. D4280 is to note that
+  what `bad_expected_access<E>` asks of an object `E` is the working
+  draft's question (LWG 3688 and the rest), and that for a reference error
+  it falls on the referent unchanged.
 
 ### error-storage
 
 **Question.** Is the stored error an `unexpected<E>`, or something private?
-**Status.** PROPOSED.
+**Status.** DECIDED, 3 December 2026.
+**Decided by.** Steve.
 **Decision.** A private, exposition-only holder: an `E` for an object type,
 a pointer for a reference, with one ref-qualified accessor that is deep for
 the first and shallow for the second. `unexpected<E&>` stays public as the
@@ -413,10 +442,15 @@ working draft's `E unex` gets smaller. Nothing observable changes, so this
 is a refactor ([holder](#holder)) and not part of any behaviour change.
 The holder has to keep the accessor contract R5 rests on.
 
+**Log.**
+
+- 2026-12-03. Confirmed. Built in stage [holder](#holder).
+
 ### noexcept-scope
 
 **Question.** Which declarations get the `noexcept` R6 asks for?
-**Status.** PROPOSED.
+**Status.** DECIDED, 3 December 2026.
+**Decided by.** Steve.
 **Decision.** In the code: every reference-binding operation in the
 reference specializations and the reference-`E` paths of the primary and
 void templates. In the paper's wording: the same declarations, all of which
@@ -425,15 +459,28 @@ D4280 introduces. The value-`E` overloads that are the working draft's own
 draft's declaration. Strengthening those is a separate question about
 `std::expected`, not about references.
 
+**Log.**
+
+- 2026-12-03. Confirmed, with a condition: D4280 says outright that the
+  exception specifications of the working draft's existing declarations
+  are not changed, because strengthening them needs its own analysis and
+  motivation. Added to the paper as "No change to existing exception
+  specifications".
+
 ### eq-constraints
 
 **Question.** Group 3: wording or code?
-**Status.** PROPOSED.
+**Status.** DECIDED, 3 December 2026.
+**Decided by.** Steve.
 **Decision.** Code only for the primary and void templates. The draft
 already says it. `[expected.ref.eq]` has to say it too, since D4280 writes
 that section. Copy the primary template's *Constraints* elements there.
 Separate pull request, ahead of the rest: it is conformance, it does not
 depend on any decision above, and it should not wait on one.
+
+**Log.**
+
+- 2026-12-03. Confirmed as built.
 
 ---
 
@@ -973,3 +1020,11 @@ rewrite is still to do.
 - 2026-12-03. Stage [wording](#wording) built on
   `reference-parity-wording`. The fix for #23 is put after the feature
   branches.
+- 2026-12-03. The decisions still marked PROPOSED were put to Steve one at
+  a time and confirmed: [alternatives](#alternatives),
+  [sub-lend](#sub-lend), [error-on-borrow](#error-on-borrow),
+  [rvalue-owning-source](#rvalue-owning-source),
+  [error-storage](#error-storage), [noexcept-scope](#noexcept-scope),
+  [eq-constraints](#eq-constraints) and the rest of
+  [thrown-error](#thrown-error). Two came with additions to D4280, logged
+  on the entries.
