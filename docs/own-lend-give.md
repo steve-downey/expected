@@ -172,6 +172,53 @@ itself a handle. `optional<int&>` binds from an rvalue
 `optional<reference_wrapper<int>>`. The blind spot is a type whose
 conversion returns a reference into itself. The trait cannot see that.
 
+## What the language can say
+
+The three operations are not equally well written down in C++. A parameter
+type can announce that its source is on its way out, and it can make an
+offer. It does the two unevenly.
+
+| Form | Departure | Offer |
+| --- | --- | --- |
+| `X&&` | announced | to give |
+| `const X&&` | announced | none |
+| `X&`, `const X&` | not announced, and `const X&` accepts one | none |
+
+**Give is nearly a type.** `X&&` is an offer to give, and `std::move` is
+how one is made. It is only an offer. The callee may decline it, and the
+object stays behind either way, to be destroyed by its owner. For a lent
+alternative the offer is void, because the accessor yields `X&` whatever
+the handle is.
+
+**Lend has no type.** An offer to lend an `X` implies an `X&`. An `X&` is
+not an offer to lend. It may be an alias, an in-out parameter, access for
+the length of a call, or something the callee keeps, and only the last is
+a loan. The term of the loan appears nowhere in the signature. `const X&`
+is further from it still, since it binds to a temporary. So a lend is said
+in two other ways. By convention: the constructor of a handle keeps what
+it is given. And by proxy: the value category of the source stands in for
+whether the source will still be there. The deleted twins are that proxy
+written out. It errs toward refusal, and the loan to a parameter under
+[Instances already in the library](#instances-already-in-the-library) is
+what it refuses wrongly.
+
+**`const X&&` announces a departure and offers nothing.** `std::move` of a
+`const X` is a `const X&&`. That does not bind to `X&&`, so it selects the
+copy constructor, and no `static_cast` removes the `const`. An expiring
+object that cannot be modified can only be copied, which is why a `const`
+rvalue owner cannot give.
+
+What the form is good for is refusing. It says "on its way out" without
+"may be taken from", and that is the one thing a lend has to know. Leave
+the `const W&&` overload out of a lend set and a `const` rvalue owner
+binds to the `const W&` constructor, so the loan is made from an object
+that is about to go. For an owned source, the `const&&` constructor of
+`optional<T&>` has no job except to be the deleted one. Elsewhere in the
+library the form mostly has the same two roles. It passes the
+qualification along, as the fourth accessor and the fourth converting
+constructor do, or it is a deleted overload, as for `ref`, `cref` and
+`as_const`.
+
 ## The lend, as a law
 
 A reference to a sum gives a sum of references:
@@ -687,6 +734,19 @@ The trait itself:
 - `<const int&, int&&>`, `<const int&, const int&&>` and
   `<const int&, int&>` are `false`.
 
+`const` and expiring:
+
+- `std::move` of a `const X` has type `const X&&`. `X&&` is not
+  constructible from `const X&&`, and `static_cast<X&&>` of a `const X` is
+  ill-formed.
+- `X a(std::move(cx));` with `cx` a `const X` runs the copy constructor.
+  With a non-`const` source it runs the move constructor.
+- A handle with constructors from `W&` and `const W&` and a deleted one
+  from `W&&` is constructible from `const W&&`. Adding a deleted
+  constructor from `const W&&` is what refuses it.
+- `std::ref`, `std::cref` and `std::as_const` are not callable with a
+  `const int&&`.
+
 The mechanism in miniature, an owner `W<T>` and a handle `W<T&>` with the
 four lend constructors and their deleted twins:
 
@@ -818,3 +878,7 @@ Rust signatures, which are from its documentation.
 - 2026-12-03. The lend is built on both sides, and the injection follows
   R3's test. "The bias and the injection" and the header of the `expected`
   evidence say so.
+- 2026-12-03. Added [What the language can say](#what-the-language-can-say):
+  `X&&` is an offer to give, an `X&` is not an offer to lend, and
+  `const X&&` announces a departure with nothing on offer, which is what a
+  deleted `const&&` overload is for.
