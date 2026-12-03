@@ -30,3 +30,41 @@ A trailer crediting a tool puts a vendor's name in that record permanently
 and greppably, and tells a reviewer nothing. End a commit message or a pull
 request body on its last substantive line. If a tool or template inserts an
 attribution line, remove it before publishing.
+
+## How work lands
+
+`main` moves from releasable to releasable. Releasable means the tests
+pass, the checked-in wording is what the pinned specgen generates from the
+headers, and the paper says what the code does. Green CI alone is not it.
+
+Work lands by merge commit. Fast-forward is for syncing a branch with what
+is already published, never for landing work. Do not squash: a squash
+makes every line of a feature point at one commit, and `git blame` then
+gives the wrong reason for the line. Both have their place before
+publishing, in an interactive rebase that cleans up exploratory work. A
+later reader should not see either.
+
+Three levels:
+
+- **`main`** records features.
+- **A feature branch** records complete thoughts. A pull request into it is
+  one thought: reviewed and green, and not necessarily something anyone
+  would consume yet. It lives a day, perhaps a week, and not a month
+  unless the work is suspended. It closes with a `--no-ff` merge into
+  `main`, whose message describes the feature for a reader who will not
+  open the pull requests, and is then deleted.
+- **A pull request's branch** holds the real commits.
+
+`git log --first-parent` is the view at each level.
+
+Pull requests in flight at once that depend on each other stack on each
+other, and retarget to the feature branch as the ones below land. If a
+feature branch outlives its week, merge `main` into it; do not rebase it
+under open pull requests.
+
+What is true on its own goes straight to `main` and not through a feature
+branch: a conformance fix, a tool pin, a CI change, an instruction in this
+file.
+
+A merge made only to carry a fix up a stack is a sync, not landed work.
+Rebase it away before the feature branch closes.
