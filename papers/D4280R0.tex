@@ -589,10 +589,18 @@ reference. A side that is not a reference is copied or moved from the source,
 as it is today. A side that is a reference binds to the source's, and the
 constructor is deleted if that reference would bind to a temporary. There are
 four overloads, one for each value category of the source, as
-\tcode{optional<T\&>} has, because whether a source can lend depends on its
-value category and on nothing else. A source whose side is already a
-reference lends it in every category, and the object it refers to is never
-moved from.
+\tcode{optional<T\&>} has. The language has no type that says ``this is
+lent'': an \tcode{X\&} may be an alias, an in-out parameter, or something the
+callee keeps, and only the last is a loan. So the value category of the source
+stands in for whether the source will still be there. A source whose side is
+already a reference lends it in every category, and the object it refers to is
+never moved from.
+
+The overload from a \tcode{const} rvalue is there to refuse. A
+\tcode{const X\&\&} says its object is on its way out and offers nothing: it
+cannot be moved from, only copied. Without that overload a \tcode{const}
+rvalue owner would bind to the constructor from a \tcode{const} lvalue, and
+the loan would be made from an object about to go.
 
 The conversion is implicit where both sides convert implicitly, as it is for
 \tcode{optional}. There is no converting assignment. Conversion followed by
