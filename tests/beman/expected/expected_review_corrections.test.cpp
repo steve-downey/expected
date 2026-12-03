@@ -60,15 +60,20 @@ TEST_CASE("dangling detection is type-based: prvalue and xvalue are both rejecte
     CHECK_FALSE(accepts_error_xvalue<expected<int&, const int&>>);
 }
 
-TEST_CASE("reference-error assignment keeps conservative exception specifications", "[ref][noexcept][assign]") {
-    // Rebinding the stored pointer cannot throw, but the exception
-    // specifications deliberately stay conservative.
+TEST_CASE("reference-error assignment rebinds a pointer and is noexcept", "[ref][noexcept][assign]") {
+    // The review of 2026-09-02 kept these specifications conservative: they
+    // asked whether E is nothrow assignable, and a reference to const is
+    // not assignable. Rule R6 of docs/reference-semantics.md reversed that.
+    // The assignment rebinds the stored pointer, so only an owned value
+    // beside it can make it throw.
     CHECK_FALSE(std::is_nothrow_copy_assignable_v<expected<std::string, const int&>>);
-    CHECK_FALSE(std::is_nothrow_move_assignable_v<expected<std::string, const int&>>);
-    CHECK_FALSE(std::is_nothrow_copy_assignable_v<expected<void, const int&>>);
-    CHECK_FALSE(std::is_nothrow_move_assignable_v<expected<void, const int&>>);
-    CHECK_FALSE(std::is_nothrow_copy_assignable_v<expected<std::string&, const int&>>);
-    CHECK_FALSE(std::is_nothrow_move_assignable_v<expected<std::string&, const int&>>);
+    CHECK(std::is_nothrow_move_assignable_v<expected<std::string, const int&>>);
+    CHECK(std::is_nothrow_copy_assignable_v<expected<int, const int&>>);
+    CHECK(std::is_nothrow_move_assignable_v<expected<int, const int&>>);
+    CHECK(std::is_nothrow_copy_assignable_v<expected<void, const int&>>);
+    CHECK(std::is_nothrow_move_assignable_v<expected<void, const int&>>);
+    CHECK(std::is_nothrow_copy_assignable_v<expected<std::string&, const int&>>);
+    CHECK(std::is_nothrow_move_assignable_v<expected<std::string&, const int&>>);
 }
 
 // =============================================================================

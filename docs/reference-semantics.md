@@ -43,7 +43,7 @@ operations: *Own* copies, *Give* moves from an owner that is an rvalue,
 | [R3](#r3-no-referent-is-a-temporary) No referent is a temporary | yes, for the overloads that exist |
 | [R4](#r4-a-lent-alternative-may-borrow) A lent alternative may borrow | from a handle only |
 | [R5](#r5-only-an-owner-gives) Only an owner gives | yes |
-| [R6](#r6-what-only-stores-a-pointer-cannot-throw) What only stores a pointer cannot throw | yes, but for `unexpect` construction and assignment over a `const E&` |
+| [R6](#r6-what-only-stores-a-pointer-cannot-throw) What only stores a pointer cannot throw | yes, but for construction from `unexpect` |
 | [R7](#r7-everything-not-about-reference-ness-is-the-owning-templates) The rest is the owning template's | yes |
 | [R8](#r8-the-referent-is-a-non-array-object-type) The referent is a non-array object type | yes, a stated departure |
 | [R9](#r9-what-leaves-by-exception-is-owned) What leaves by exception is owned | yes, unwritten until now |
@@ -239,31 +239,25 @@ reference-`E` paths of the other three.
 | `expected<const int&, int>` from `expected<int&, int>`, copy and move | `noexcept` when the error's copy or move is |
 | the same conversions on the error side, and in `expected<void, E&>` | `noexcept` when the owned side is |
 | `expected<T, E&> = unexpected<E&>`, all three specializations | `noexcept` |
+| copy and move assignment of `expected<T, const E&>` | `noexcept` when the owned side is |
+| `expected<const int&, const int&> = expected<int&, int&>&` | `noexcept` |
 | `expected<int, int&>(unexpect, int&)` | **not** `noexcept` |
-| copy and move assignment of `expected<T, const E&>` | **not** `noexcept` |
-| `expected<const int&, const int&> = expected<int&, int&>&` | **not** `noexcept` |
 
-Three rows are left, and none is in the plan's list.
+One row is left, and it is not in the plan's list. The constructor from
+`unexpect` is the error side's counterpart of construction from a value,
+which is `noexcept`. Its declaration is the one the working draft has for
+an owned error, so the specification would show in
+`[expected.object.cons]`.
 
-The constructor from `unexpect` is the error side's counterpart of
-construction from a value, which is `noexcept`. Its declaration is the one
-the working draft has for an owned error, so the specification would show
-in `[expected.object.cons]`.
-
-Copy and move assignment ask whether `E` is nothrow assignable. A
-reference to const is not assignable at all, so the answer is no, though
-the assignment rebinds a pointer. `expected<T, E&>` with a non-const
-referent passes the same test and is `noexcept`. The review of 2026-09-02
-kept these specifications as they are and
-`expected_review_corrections.test.cpp` holds them there. R6 says they
-should be `noexcept`. That is a decision to reverse, not a slip to fix, and
-it is not reversed here.
-
-Assignment from a different handle is conversion followed by move
-assignment, so it inherits the row above it.
+Copy and move assignment used to ask whether `E` is nothrow assignable. A
+reference to const is not assignable at all, so `expected<T, const E&>`
+was not `noexcept` where `expected<T, E&>` was. The review of 2026-09-02
+kept that. It is reversed: the specification is
+`is_reference_v<E> || (...)`, as the constraint beside it already was.
 
 **Tests.** `expected_reference_rules.test.cpp`, tags `[R6]` for what holds
-and `[R6][pending]` for the three rows that do not.
+and `[R6][pending]` for the row that does not.
+`expected_review_corrections.test.cpp` holds the reversal.
 
 ## R7. Everything not about reference-ness is the owning template's
 

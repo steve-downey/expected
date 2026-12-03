@@ -522,13 +522,13 @@ in all three specializations. Tests: the #128 group 2 assertions, plus the
 `unexpected<int&>` assignment it mentions, plus `false` where `E`'s copy
 can throw.
 
-Done on `reference-parity-noexcept`. Two things R6 covers are outside this
-list and were left alone. Construction of a lent error from `unexpect` is
-the working draft's own declaration. Copy and move assignment of
-`expected<T, const E&>` are not `noexcept`, because the specification asks
-whether `E` is assignable; the review of 2026-09-02 kept them so and a
-test holds them. Both are `[R6][pending]` in the probe, and the second
-needs a decision before it changes.
+Done on `reference-parity-noexcept`. Copy and move assignment were not in
+the list above and are done too: the specification asked whether `E` is
+assignable, which a reference to const is not, and now reads
+`is_reference_v<E> || (...)`. The review of 2026-09-02 had kept the old
+specification; that is reversed, and its test with it. One thing R6 covers
+is left alone: construction of a lent error from `unexpect` is the working
+draft's own declaration. It is `[R6][pending]` in the probe.
 
 ### Stage 5: <a id="holder"></a>holder
 

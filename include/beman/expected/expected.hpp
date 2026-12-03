@@ -386,10 +386,9 @@ class expected {
     = default;
 
     // Copy assignment (non-trivial path)
-    constexpr expected& operator=(const expected& rhs) noexcept(std::is_nothrow_copy_constructible_v<T> &&
-                                                                std::is_nothrow_copy_assignable_v<T> &&
-                                                                std::is_nothrow_copy_constructible_v<E> &&
-                                                                std::is_nothrow_copy_assignable_v<E>)
+    constexpr expected& operator=(const expected& rhs) noexcept(
+        std::is_nothrow_copy_constructible_v<T> && std::is_nothrow_copy_assignable_v<T> &&
+        (std::is_reference_v<E> || (std::is_nothrow_copy_constructible_v<E> && std::is_nothrow_copy_assignable_v<E>)))
         requires(std::is_copy_constructible_v<T> && std::is_copy_assignable_v<T> &&
                  (std::is_reference_v<E> || (std::is_copy_constructible_v<E> && std::is_copy_assignable_v<E>)) &&
                  (std::is_nothrow_move_constructible_v<T> || std::is_nothrow_move_constructible_v<E>) &&
@@ -430,10 +429,9 @@ class expected {
     = default;
 
     // Move assignment (non-trivial path)
-    constexpr expected& operator=(expected&& rhs) noexcept(std::is_nothrow_move_constructible_v<T> &&
-                                                           std::is_nothrow_move_assignable_v<T> &&
-                                                           std::is_nothrow_move_constructible_v<E> &&
-                                                           std::is_nothrow_move_assignable_v<E>)
+    constexpr expected& operator=(expected&& rhs) noexcept(
+        std::is_nothrow_move_constructible_v<T> && std::is_nothrow_move_assignable_v<T> &&
+        (std::is_reference_v<E> || (std::is_nothrow_move_constructible_v<E> && std::is_nothrow_move_assignable_v<E>)))
         requires(std::is_move_constructible_v<T> && std::is_move_assignable_v<T> &&
                  (std::is_reference_v<E> || (std::is_move_constructible_v<E> && std::is_move_assignable_v<E>)) &&
                  (std::is_nothrow_move_constructible_v<T> || std::is_nothrow_move_constructible_v<E>) &&
@@ -999,7 +997,7 @@ constexpr expected<T, E>::~expected()
 template <class T, class E>
 constexpr expected<T, E>& expected<T, E>::operator=(const expected& rhs) noexcept(
     std::is_nothrow_copy_constructible_v<T> && std::is_nothrow_copy_assignable_v<T> &&
-    std::is_nothrow_copy_constructible_v<E> && std::is_nothrow_copy_assignable_v<E>)
+    (std::is_reference_v<E> || (std::is_nothrow_copy_constructible_v<E> && std::is_nothrow_copy_assignable_v<E>)))
     requires(std::is_copy_constructible_v<T> && std::is_copy_assignable_v<T> &&
              (std::is_reference_v<E> || (std::is_copy_constructible_v<E> && std::is_copy_assignable_v<E>)) &&
              (std::is_nothrow_move_constructible_v<T> || std::is_nothrow_move_constructible_v<E>) &&
@@ -1047,18 +1045,17 @@ constexpr expected<T, E>& expected<T, E>::operator=(const expected& rhs) noexcep
 //! \returns `*this`.
 //! \remarks The exception specification is equivalent to
 //! `is_nothrow_move_assignable_v<T> && is_nothrow_move_constructible_v<T>
-//! && is_nothrow_move_assignable_v<E> &&
-//! is_nothrow_move_constructible_v<E>`. This operator is trivial if
+//! && (is_reference_v<E> || (is_nothrow_move_assignable_v<E> &&
+//! is_nothrow_move_constructible_v<E>))`. This operator is trivial if
 //! `is_trivially_move_constructible_v<T>`,
 //! `is_trivially_move_assignable_v<T>`, `is_trivially_destructible_v<T>`,
 //! `is_trivially_move_constructible_v<E>`,
 //! `is_trivially_move_assignable_v<E>`, and
 //! `is_trivially_destructible_v<E>` are all `true`.
 template <class T, class E>
-constexpr expected<T, E>& expected<T, E>::operator=(expected&& rhs) noexcept(std::is_nothrow_move_constructible_v<T> &&
-                                                                             std::is_nothrow_move_assignable_v<T> &&
-                                                                             std::is_nothrow_move_constructible_v<E> &&
-                                                                             std::is_nothrow_move_assignable_v<E>)
+constexpr expected<T, E>& expected<T, E>::operator=(expected&& rhs) noexcept(
+    std::is_nothrow_move_constructible_v<T> && std::is_nothrow_move_assignable_v<T> &&
+    (std::is_reference_v<E> || (std::is_nothrow_move_constructible_v<E> && std::is_nothrow_move_assignable_v<E>)))
     requires(std::is_move_constructible_v<T> && std::is_move_assignable_v<T> &&
              (std::is_reference_v<E> || (std::is_move_constructible_v<E> && std::is_move_assignable_v<E>)) &&
              (std::is_nothrow_move_constructible_v<T> || std::is_nothrow_move_constructible_v<E>) &&
@@ -2110,8 +2107,9 @@ class expected<void, E> {
     = default;
 
     // Copy assignment (non-trivial path)
-    constexpr expected& operator=(const expected& rhs) noexcept(std::is_nothrow_copy_constructible_v<E> &&
-                                                                std::is_nothrow_copy_assignable_v<E>)
+    constexpr expected& operator=(const expected& rhs) noexcept(std::is_reference_v<E> ||
+                                                                (std::is_nothrow_copy_constructible_v<E> &&
+                                                                 std::is_nothrow_copy_assignable_v<E>))
         requires((std::is_reference_v<E> || (std::is_copy_constructible_v<E> && std::is_copy_assignable_v<E>)) &&
                  !(std::is_trivially_copy_constructible_v<E> && std::is_trivially_copy_assignable_v<E> &&
                    std::is_trivially_destructible_v<E>));
@@ -2131,8 +2129,9 @@ class expected<void, E> {
     = default;
 
     // Move assignment (non-trivial path)
-    constexpr expected& operator=(expected&& rhs) noexcept(std::is_nothrow_move_constructible_v<E> &&
-                                                           std::is_nothrow_move_assignable_v<E>)
+    constexpr expected& operator=(expected&& rhs) noexcept(std::is_reference_v<E> ||
+                                                           (std::is_nothrow_move_constructible_v<E> &&
+                                                            std::is_nothrow_move_assignable_v<E>))
         requires((std::is_reference_v<E> || (std::is_move_constructible_v<E> && std::is_move_assignable_v<E>)) &&
                  !(std::is_trivially_move_constructible_v<E> && std::is_trivially_move_assignable_v<E> &&
                    std::is_trivially_destructible_v<E>));
@@ -2549,9 +2548,8 @@ constexpr expected<void, E>::~expected()
 //! `is_trivially_copy_assignable_v<E>`, and
 //! `is_trivially_destructible_v<E>` are all `true`.
 template <class E>
-constexpr expected<void, E>&
-expected<void, E>::operator=(const expected& rhs) noexcept(std::is_nothrow_copy_constructible_v<E> &&
-                                                           std::is_nothrow_copy_assignable_v<E>)
+constexpr expected<void, E>& expected<void, E>::operator=(const expected& rhs) noexcept(
+    std::is_reference_v<E> || (std::is_nothrow_copy_constructible_v<E> && std::is_nothrow_copy_assignable_v<E>))
     requires((std::is_reference_v<E> || (std::is_copy_constructible_v<E> && std::is_copy_assignable_v<E>)) &&
              !(std::is_trivially_copy_constructible_v<E> && std::is_trivially_copy_assignable_v<E> &&
                std::is_trivially_destructible_v<E>))
@@ -2583,15 +2581,14 @@ expected<void, E>::operator=(const expected& rhs) noexcept(std::is_nothrow_copy_
 //! `true`. Otherwise, equivalent to `unex = std::move(rhs.unex)`.
 //! \returns `*this`.
 //! \remarks The exception specification is equivalent to
-//! `is_nothrow_move_constructible_v<E> &&
-//! is_nothrow_move_assignable_v<E>`. This operator is trivial if
+//! `is_reference_v<E> || (is_nothrow_move_constructible_v<E> &&
+//! is_nothrow_move_assignable_v<E>)`. This operator is trivial if
 //! `is_trivially_move_constructible_v<E>`,
 //! `is_trivially_move_assignable_v<E>`, and
 //! `is_trivially_destructible_v<E>` are all `true`.
 template <class E>
-constexpr expected<void, E>&
-expected<void, E>::operator=(expected&& rhs) noexcept(std::is_nothrow_move_constructible_v<E> &&
-                                                      std::is_nothrow_move_assignable_v<E>)
+constexpr expected<void, E>& expected<void, E>::operator=(expected&& rhs) noexcept(
+    std::is_reference_v<E> || (std::is_nothrow_move_constructible_v<E> && std::is_nothrow_move_assignable_v<E>))
     requires((std::is_reference_v<E> || (std::is_move_constructible_v<E> && std::is_move_assignable_v<E>)) &&
              !(std::is_trivially_move_constructible_v<E> && std::is_trivially_move_assignable_v<E> &&
                std::is_trivially_destructible_v<E>))
@@ -3444,8 +3441,9 @@ class expected<T&, E> {
     = default;
 
     // Copy assignment (non-trivial path)
-    constexpr expected& operator=(const expected& rhs) noexcept(std::is_nothrow_copy_constructible_v<E> &&
-                                                                std::is_nothrow_copy_assignable_v<E>)
+    constexpr expected& operator=(const expected& rhs) noexcept(std::is_reference_v<E> ||
+                                                                (std::is_nothrow_copy_constructible_v<E> &&
+                                                                 std::is_nothrow_copy_assignable_v<E>))
         requires((std::is_reference_v<E> || (std::is_copy_constructible_v<E> && std::is_copy_assignable_v<E>)) &&
                  !(std::is_trivially_copy_constructible_v<E> && std::is_trivially_copy_assignable_v<E> &&
                    std::is_trivially_destructible_v<E>));
@@ -3465,8 +3463,9 @@ class expected<T&, E> {
     = default;
 
     // Move assignment (non-trivial path)
-    constexpr expected& operator=(expected&& rhs) noexcept(std::is_nothrow_move_constructible_v<E> &&
-                                                           std::is_nothrow_move_assignable_v<E>)
+    constexpr expected& operator=(expected&& rhs) noexcept(std::is_reference_v<E> ||
+                                                           (std::is_nothrow_move_constructible_v<E> &&
+                                                            std::is_nothrow_move_assignable_v<E>))
         requires((std::is_reference_v<E> || (std::is_move_constructible_v<E> && std::is_move_assignable_v<E>)) &&
                  !(std::is_trivially_move_constructible_v<E> && std::is_trivially_move_assignable_v<E> &&
                    std::is_trivially_destructible_v<E>));
@@ -3930,8 +3929,8 @@ constexpr expected<T&, E>::~expected()
 //! refers to, or to hold the error of `rhs`.
 //! \returns `*this`.
 //! \remarks The exception specification of the move assignment operator is
-//! equivalent to `is_nothrow_move_constructible_v<E> &&
-//! is_nothrow_move_assignable_v<E>`. The copy assignment operator is defined
+//! equivalent to `is_reference_v<E> || (is_nothrow_move_constructible_v<E>
+//! && is_nothrow_move_assignable_v<E>)`. The copy assignment operator is defined
 //! as deleted unless `is_copy_assignable_v<E>` is `true` and
 //! `is_copy_constructible_v<E>` is `true`, and the move assignment operator
 //! unless `is_move_assignable_v<E>` is `true` and
@@ -3939,9 +3938,8 @@ constexpr expected<T&, E>::~expected()
 //! trivial if the corresponding constructor and assignment operator of `E`
 //! are trivial and `is_trivially_destructible_v<E>` is `true`.
 template <class T, class E>
-constexpr expected<T&, E>&
-expected<T&, E>::operator=(const expected& rhs) noexcept(std::is_nothrow_copy_constructible_v<E> &&
-                                                         std::is_nothrow_copy_assignable_v<E>)
+constexpr expected<T&, E>& expected<T&, E>::operator=(const expected& rhs) noexcept(
+    std::is_reference_v<E> || (std::is_nothrow_copy_constructible_v<E> && std::is_nothrow_copy_assignable_v<E>))
     requires((std::is_reference_v<E> || (std::is_copy_constructible_v<E> && std::is_copy_assignable_v<E>)) &&
              !(std::is_trivially_copy_constructible_v<E> && std::is_trivially_copy_assignable_v<E> &&
                std::is_trivially_destructible_v<E>))
@@ -3964,9 +3962,8 @@ expected<T&, E>::operator=(const expected& rhs) noexcept(std::is_nothrow_copy_co
 //! \seebelow noexcept
 //! \also ref-copy-move-assign
 template <class T, class E>
-constexpr expected<T&, E>&
-expected<T&, E>::operator=(expected&& rhs) noexcept(std::is_nothrow_move_constructible_v<E> &&
-                                                    std::is_nothrow_move_assignable_v<E>)
+constexpr expected<T&, E>& expected<T&, E>::operator=(expected&& rhs) noexcept(
+    std::is_reference_v<E> || (std::is_nothrow_move_constructible_v<E> && std::is_nothrow_move_assignable_v<E>))
     requires((std::is_reference_v<E> || (std::is_move_constructible_v<E> && std::is_move_assignable_v<E>)) &&
              !(std::is_trivially_move_constructible_v<E> && std::is_trivially_move_assignable_v<E> &&
                std::is_trivially_destructible_v<E>))

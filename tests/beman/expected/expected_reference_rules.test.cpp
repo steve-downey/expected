@@ -292,25 +292,26 @@ TEST_CASE("R6: an owned alternative beside a lent one costs what it costs", "[ru
     CHECK_FALSE(nothrow_assigns<expected<int&, int>, unexpected<int>>);
 }
 
-TEST_CASE("R6, pending: copy and move assignment of a lent error are not yet noexcept", "[rules][R6][pending]") {
-    // Not in the plan's stage noexcept, and kept as they are on purpose by
-    // the review of 2026-09-02; expected_review_corrections.test.cpp holds
-    // them there. The specification asks whether E is nothrow assignable,
-    // and a reference to const is not assignable at all, though the
-    // assignment only rebinds a pointer. A reference to non-const passes.
+TEST_CASE("R6: copy and move assignment rebind a lent error", "[rules][R6]") {
+    // Whether or not the referent could be assigned to: a reference to
+    // const cannot, and the assignment never asks.
     CHECK(std::is_nothrow_copy_assignable_v<expected<int, int&>>);
-    CHECK_FALSE(std::is_nothrow_copy_assignable_v<expected<int, const int&>>);
-    CHECK_FALSE(std::is_nothrow_move_assignable_v<expected<int, const int&>>);
-    CHECK_FALSE(std::is_nothrow_copy_assignable_v<expected<void, const int&>>);
-    CHECK_FALSE(std::is_nothrow_move_assignable_v<expected<void, const int&>>);
-    CHECK_FALSE(std::is_nothrow_copy_assignable_v<expected<const int&, const int&>>);
-    CHECK_FALSE(std::is_nothrow_move_assignable_v<expected<const int&, const int&>>);
+    CHECK(std::is_nothrow_copy_assignable_v<expected<int, const int&>>);
+    CHECK(std::is_nothrow_move_assignable_v<expected<int, const int&>>);
+    CHECK(std::is_nothrow_copy_assignable_v<expected<void, const int&>>);
+    CHECK(std::is_nothrow_move_assignable_v<expected<void, const int&>>);
+    CHECK(std::is_nothrow_copy_assignable_v<expected<const int&, const int&>>);
+    CHECK(std::is_nothrow_move_assignable_v<expected<const int&, const int&>>);
+    CHECK(std::is_nothrow_copy_assignable_v<expected<int&, const ThrowingCopy&>>);
+    // An owned alternative beside it still costs what it costs.
+    CHECK_FALSE(std::is_nothrow_copy_assignable_v<expected<ThrowingCopy, const int&>>);
+    CHECK_FALSE(std::is_nothrow_copy_assignable_v<expected<int&, ThrowingCopy>>);
 
-    // Assigning from a different handle is conversion, which is noexcept,
-    // and then move assignment, which is not.
+    // Assigning from a different handle is conversion and then move
+    // assignment, and neither throws.
     CHECK(nothrow_assigns<expected<const int&, int&>, expected<int&, int&>&>);
-    CHECK_FALSE(nothrow_assigns<expected<const int&, const int&>, expected<int&, int&>&>);
-    CHECK_FALSE(nothrow_assigns<expected<void, const int&>, expected<void, int&>&>);
+    CHECK(nothrow_assigns<expected<const int&, const int&>, expected<int&, int&>&>);
+    CHECK(nothrow_assigns<expected<void, const int&>, expected<void, int&>&>);
 }
 
 TEST_CASE("R6, pending: constructing a lent error in place is not yet noexcept", "[rules][R6][pending]") {
