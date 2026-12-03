@@ -259,7 +259,7 @@ TEST_CASE("borrow: a handle source lends in every value category", "[borrow][R4]
     expected<const int&, const int&> a(hv);
     expected<const int&, const int&> b(chv);
     expected<const int&, const int&> c(std::move(hv));
-    expected<const int&, const int&> d(std::move(chv));
+    expected<const int&, const int&> d(static_cast<const expected<int&, int&>&&>(chv));
     CHECK(&*a == &i);
     CHECK(&*b == &i);
     CHECK(&*c == &i);
@@ -268,7 +268,7 @@ TEST_CASE("borrow: a handle source lends in every value category", "[borrow][R4]
     expected<const int&, const int&> p(he);
     expected<const int&, const int&> q(che);
     expected<const int&, const int&> r(std::move(he));
-    expected<const int&, const int&> s(std::move(che));
+    expected<const int&, const int&> s(static_cast<const expected<int&, int&>&&>(che));
     CHECK(&p.error() == &e);
     CHECK(&q.error() == &e);
     CHECK(&r.error() == &e);
@@ -334,7 +334,8 @@ TEST_CASE("borrow: the copy and move constructors still answer for the type itse
     expected<int&, int&> h(i);
     expected<int&, int&> copy(h);
     const auto&          ch = h;
-    expected<int&, int&> from_const_rvalue(std::move(ch));
+    // A cast, not std::move: moving a const lvalue is what -Wredundant-move reports.
+    expected<int&, int&> from_const_rvalue(static_cast<const expected<int&, int&>&&>(ch));
     CHECK(&*copy == &i);
     CHECK(&*from_const_rvalue == &i);
 
