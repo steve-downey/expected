@@ -65,10 +65,12 @@ namespace std {
     constexpr expected(unexpect_t, initializer_list<U>, Args&&...) = delete;
 
     template<class G>
-    constexpr explicit(!is_convertible_v<G&, E>) expected(const expected<void, G&>& rhs);
+    constexpr explicit(!is_convertible_v<G&, E>)
+        expected(const expected<void, G&>& rhs) noexcept(is_nothrow_constructible_v<E, G&>);
 
     template<class G>
-    constexpr explicit(!is_convertible_v<G&, E>) expected(expected<void, G&>&& rhs);
+    constexpr explicit(!is_convertible_v<G&, E>)
+        expected(expected<void, G&>&& rhs) noexcept(is_nothrow_constructible_v<E, G&>);
 
     // \ref{expected.void.dtor}, destructor
 
@@ -84,9 +86,9 @@ namespace std {
 
     template<class G> constexpr expected& operator=(unexpected<G>&& e);
 
-    template<class G> constexpr expected& operator=(const unexpected<G>& e);
+    template<class G> constexpr expected& operator=(const unexpected<G>& e) noexcept;
 
-    template<class G> constexpr expected& operator=(unexpected<G>&& e);
+    template<class G> constexpr expected& operator=(unexpected<G>&& e) noexcept;
 
     template<class G> constexpr expected& operator=(const unexpected<G>&) = delete;
 
@@ -432,9 +434,11 @@ An overload with the same parameter types is defined as deleted when \tcode{E} i
 \indexlibraryctor{expected}%
 \begin{itemdecl}
 template<class G>
-  constexpr explicit(!is_convertible_v<G&, E>) expected(const expected<void, G&>& rhs);
+  constexpr explicit(!is_convertible_v<G&, E>)
+      expected(const expected<void, G&>& rhs) noexcept(is_nothrow_constructible_v<E, G&>);
 template<class G>
-  constexpr explicit(!is_convertible_v<G&, E>) expected(expected<void, G&>&& rhs);
+  constexpr explicit(!is_convertible_v<G&, E>)
+      expected(expected<void, G&>&& rhs) noexcept(is_nothrow_constructible_v<E, G&>);
 \end{itemdecl}
 
 \begin{itemdescr}
@@ -544,9 +548,9 @@ If \tcode{has_value()} is \tcode{true}, equivalent to: \tcode{construct_at(addre
 \indexlibrarymember{operator=}{expected}%
 \begin{itemdecl}
 template<class G>
-  constexpr expected& operator=(const unexpected<G>& e);
+  constexpr expected& operator=(const unexpected<G>& e) noexcept;
 template<class G>
-  constexpr expected& operator=(unexpected<G>&& e);
+  constexpr expected& operator=(unexpected<G>&& e) noexcept;
 \end{itemdecl}
 
 \begin{itemdescr}

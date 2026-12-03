@@ -100,6 +100,18 @@ TEST_CASE("R1: a lent alternative is a pointer, and assignment rebinds", "[rules
     CHECK(a == 1);
 }
 
+TEST_CASE("R1, pending: a handle on a reference to const is not yet trivially assignable", "[rules][R1][pending]") {
+    // The triviality of assignment is keyed on whether E is trivially
+    // assignable, and a reference to const is not assignable at all. The
+    // assignment rebinds a pointer and could be trivial.
+    CHECK(std::is_trivially_copy_assignable_v<expected<int, int&>>);
+    CHECK_FALSE(std::is_trivially_copy_assignable_v<expected<int, const int&>>);
+    CHECK_FALSE(std::is_trivially_copy_assignable_v<expected<int&, const int&>>);
+    CHECK_FALSE(std::is_trivially_copy_assignable_v<expected<void, const int&>>);
+    // The value side has no such gap.
+    CHECK(std::is_trivially_copy_assignable_v<expected<const int&, int>>);
+}
+
 TEST_CASE("R2: access is shallow in const and in value category", "[rules][R2]") {
     // The value side.
     CHECK(std::is_same_v<decltype(*std::declval<expected<int&, int>&>()), int&>);
@@ -238,24 +250,73 @@ TEST_CASE("R6: what only stores a pointer cannot throw", "[rules][R6]") {
     CHECK(nothrow_assigns<expected<int&, int>, const expected<int&, int>&>);
     CHECK(std::is_nothrow_swappable_v<expected<int&, int&>>);
     CHECK(std::is_nothrow_swappable_v<expected<void, int&>>);
+
+    // Assignment of a referent, whatever the error type costs.
+    CHECK(nothrow_assigns<expected<int&, int>, int&>);
+    CHECK(nothrow_assigns<expected<int&, ThrowingCopy>, int&>);
+
+    // The conversions from a handle. Both sides lent: a pointer or two.
+    CHECK(nothrow_constructs<expected<const int&, const int&>, const expected<int&, int&>&>);
+    CHECK(nothrow_constructs<expected<const int&, const int&>, expected<int&, int&>&&>);
+    CHECK(nothrow_constructs<expected<void, const int&>, const expected<void, int&>&>);
+    CHECK(nothrow_constructs<expected<void, const int&>, expected<void, int&>&&>);
+    // Assignment of a lent error.
+    CHECK(nothrow_assigns<expected<int, int&>, unexpected<int&>>);
+    CHECK(nothrow_assigns<expected<int, int&>, const unexpected<int&>&>);
+    CHECK(nothrow_assigns<expected<int&, int&>, unexpected<int&>>);
+    CHECK(nothrow_assigns<expected<int&, int&>, const unexpected<int&>&>);
+    CHECK(nothrow_assigns<expected<void, int&>, unexpected<int&>>);
+    CHECK(nothrow_assigns<expected<void, int&>, const unexpected<int&>&>);
 }
 
-TEST_CASE("R6, pending: operations that store a pointer and are not yet noexcept", "[rules][R6][pending]") {
-    // Stage noexcept. Assignment of a referent.
-    CHECK_FALSE(nothrow_assigns<expected<int&, int>, int&>);
-    // The conversions from a handle, on each side.
-    CHECK_FALSE(nothrow_constructs<expected<const int&, int>, const expected<int&, int>&>);
-    CHECK_FALSE(nothrow_constructs<expected<const int&, int>, expected<int&, int>&&>);
-    CHECK_FALSE(nothrow_assigns<expected<const int&, int>, expected<int&, int>&>);
-    CHECK_FALSE(nothrow_constructs<expected<int, const int&>, const expected<int, int&>&>);
-    CHECK_FALSE(nothrow_constructs<expected<const int&, const int&>, const expected<int&, int&>&>);
-    CHECK_FALSE(nothrow_constructs<expected<void, const int&>, const expected<void, int&>&>);
-    // Assignment of a lent error.
-    CHECK_FALSE(nothrow_assigns<expected<int, int&>, unexpected<int&>>);
-    CHECK_FALSE(nothrow_assigns<expected<int, int&>, const unexpected<int&>&>);
-    CHECK_FALSE(nothrow_assigns<expected<int&, int&>, unexpected<int&>>);
-    CHECK_FALSE(nothrow_assigns<expected<void, int&>, unexpected<int&>>);
-    // Construction of a lent error in place.
+TEST_CASE("R6: an owned alternative beside a lent one costs what it costs", "[rules][R6]") {
+    // A lent value and an owned error: the conversion copies or moves the
+    // error, and is noexcept exactly when that is.
+    CHECK(nothrow_constructs<expected<const int&, int>, const expected<int&, int>&>);
+    CHECK(nothrow_constructs<expected<const int&, int>, expected<int&, int>&&>);
+    CHECK(nothrow_assigns<expected<const int&, int>, expected<int&, int>&>);
+    CHECK_FALSE(nothrow_constructs<expected<const int&, ThrowingCopy>, const expected<int&, ThrowingCopy>&>);
+    CHECK_FALSE(nothrow_constructs<expected<const int&, ThrowingCopy>, expected<int&, ThrowingCopy>&&>);
+    CHECK(nothrow_constructs<expected<const int&, std::string>, expected<int&, std::string>&&>);
+    CHECK_FALSE(nothrow_constructs<expected<const int&, std::string>, const expected<int&, std::string>&>);
+
+    // An owned value and a lent error, the same the other way round.
+    CHECK(nothrow_constructs<expected<int, const int&>, const expected<int, int&>&>);
+    CHECK(nothrow_constructs<expected<int, const int&>, expected<int, int&>&&>);
+    CHECK_FALSE(nothrow_constructs<expected<ThrowingCopy, const int&>, const expected<ThrowingCopy, int&>&>);
+    CHECK(nothrow_constructs<expected<std::string, const int&>, expected<std::string, int&>&&>);
+    CHECK_FALSE(nothrow_constructs<expected<std::string, const int&>, const expected<std::string, int&>&>);
+
+    // Assignment of an owned error is the working draft's declaration, and
+    // is left as the draft has it.
+    CHECK_FALSE(nothrow_assigns<expected<int&, int>, unexpected<int>>);
+}
+
+TEST_CASE("R6, pending: copy and move assignment of a lent error are not yet noexcept", "[rules][R6][pending]") {
+    // Not in the plan's stage noexcept, and kept as they are on purpose by
+    // the review of 2026-09-02; expected_review_corrections.test.cpp holds
+    // them there. The specification asks whether E is nothrow assignable,
+    // and a reference to const is not assignable at all, though the
+    // assignment only rebinds a pointer. A reference to non-const passes.
+    CHECK(std::is_nothrow_copy_assignable_v<expected<int, int&>>);
+    CHECK_FALSE(std::is_nothrow_copy_assignable_v<expected<int, const int&>>);
+    CHECK_FALSE(std::is_nothrow_move_assignable_v<expected<int, const int&>>);
+    CHECK_FALSE(std::is_nothrow_copy_assignable_v<expected<void, const int&>>);
+    CHECK_FALSE(std::is_nothrow_move_assignable_v<expected<void, const int&>>);
+    CHECK_FALSE(std::is_nothrow_copy_assignable_v<expected<const int&, const int&>>);
+    CHECK_FALSE(std::is_nothrow_move_assignable_v<expected<const int&, const int&>>);
+
+    // Assigning from a different handle is conversion, which is noexcept,
+    // and then move assignment, which is not.
+    CHECK(nothrow_assigns<expected<const int&, int&>, expected<int&, int&>&>);
+    CHECK_FALSE(nothrow_assigns<expected<const int&, const int&>, expected<int&, int&>&>);
+    CHECK_FALSE(nothrow_assigns<expected<void, const int&>, expected<void, int&>&>);
+}
+
+TEST_CASE("R6, pending: constructing a lent error in place is not yet noexcept", "[rules][R6][pending]") {
+    // Not in the plan's stage noexcept. The constructor is the one the
+    // working draft declares for an owned error too, so the specification
+    // would show in [expected.object.cons].
     CHECK_FALSE(std::is_nothrow_constructible_v<expected<int, int&>, unexpect_t, int&>);
     CHECK_FALSE(std::is_nothrow_constructible_v<expected<int&, int&>, unexpect_t, int&>);
     CHECK_FALSE(std::is_nothrow_constructible_v<expected<void, int&>, unexpect_t, int&>);

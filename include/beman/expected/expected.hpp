@@ -255,12 +255,15 @@ class expected {
         requires(std::is_reference_v<E> && std::is_reference_v<G> && std::is_constructible_v<T, const U&> &&
                  std::is_convertible_v<G, E>)
     constexpr explicit(!std::is_convertible_v<const U&, T> || !std::is_convertible_v<G, E>)
-        expected(const expected<U, G>& rhs);
+        expected(const expected<U, G>& rhs) noexcept(std::is_nothrow_constructible_v<T, const U&> &&
+                                                     std::is_nothrow_constructible_v<E, G>);
 
     template <class U, class G>
         requires(std::is_reference_v<E> && std::is_reference_v<G> && std::is_constructible_v<T, U&&> &&
                  std::is_convertible_v<G, E>)
-    constexpr explicit(!std::is_convertible_v<U&&, T> || !std::is_convertible_v<G, E>) expected(expected<U, G>&& rhs);
+    constexpr explicit(!std::is_convertible_v<U&&, T> || !std::is_convertible_v<G, E>)
+        expected(expected<U, G>&& rhs) noexcept(std::is_nothrow_constructible_v<T, U&&> &&
+                                                std::is_nothrow_constructible_v<E, G>);
 
     // Constructor from value U&&
     template <class U = std::remove_cv_t<T>>
@@ -466,12 +469,12 @@ class expected {
     template <class G>
         requires(std::is_reference_v<E> && std::is_reference_v<G> && std::is_constructible_v<E, G> &&
                  !detail::reference_constructs_from_temporary_v<E, G>)
-    constexpr expected& operator=(const unexpected<G>& e);
+    constexpr expected& operator=(const unexpected<G>& e) noexcept;
 
     template <class G>
         requires(std::is_reference_v<E> && std::is_reference_v<G> && std::is_constructible_v<E, G> &&
                  !detail::reference_constructs_from_temporary_v<E, G>)
-    constexpr expected& operator=(unexpected<G>&& e);
+    constexpr expected& operator=(unexpected<G>&& e) noexcept;
 
     // Deleted for reference E with value G: would rebind E& to unexpected<G>'s temporary storage.
     //! \group cvt-unexpected-assign-deleted
@@ -799,7 +802,9 @@ template <class T, class E>
 template <class U, class G>
     requires(std::is_reference_v<E> && std::is_reference_v<G> && std::is_constructible_v<T, const U&> &&
              std::is_convertible_v<G, E>)
-constexpr expected<T, E>::expected(const expected<U, G>& rhs) : has_val_(rhs.has_value()) {
+constexpr expected<T, E>::expected(const expected<U, G>& rhs) noexcept(std::is_nothrow_constructible_v<T, const U&> &&
+                                                                       std::is_nothrow_constructible_v<E, G>)
+    : has_val_(rhs.has_value()) {
     if (has_val_)
         std::construct_at(std::addressof(val_), *rhs);
     else
@@ -812,7 +817,9 @@ template <class T, class E>
 template <class U, class G>
     requires(std::is_reference_v<E> && std::is_reference_v<G> && std::is_constructible_v<T, U&&> &&
              std::is_convertible_v<G, E>)
-constexpr expected<T, E>::expected(expected<U, G>&& rhs) : has_val_(rhs.has_value()) {
+constexpr expected<T, E>::expected(expected<U, G>&& rhs) noexcept(std::is_nothrow_constructible_v<T, U&&> &&
+                                                                  std::is_nothrow_constructible_v<E, G>)
+    : has_val_(rhs.has_value()) {
     if (has_val_)
         std::construct_at(std::addressof(val_), *std::move(rhs));
     else
@@ -1153,7 +1160,7 @@ template <class T, class E>
 template <class G>
     requires(std::is_reference_v<E> && std::is_reference_v<G> && std::is_constructible_v<E, G> &&
              !detail::reference_constructs_from_temporary_v<E, G>)
-constexpr expected<T, E>& expected<T, E>::operator=(const unexpected<G>& e) {
+constexpr expected<T, E>& expected<T, E>::operator=(const unexpected<G>& e) noexcept {
     if (has_val_) {
         std::destroy_at(std::addressof(val_));
         std::construct_at(std::addressof(unex_), e.error());
@@ -1169,7 +1176,7 @@ template <class T, class E>
 template <class G>
     requires(std::is_reference_v<E> && std::is_reference_v<G> && std::is_constructible_v<E, G> &&
              !detail::reference_constructs_from_temporary_v<E, G>)
-constexpr expected<T, E>& expected<T, E>::operator=(unexpected<G>&& e) {
+constexpr expected<T, E>& expected<T, E>::operator=(unexpected<G>&& e) noexcept {
     if (has_val_) {
         std::destroy_at(std::addressof(val_));
         std::construct_at(std::addressof(unex_), e.error());
@@ -2069,12 +2076,14 @@ class expected<void, E> {
     template <class G>
         requires(std::is_reference_v<E> && std::is_convertible_v<G&, E> &&
                  !detail::reference_constructs_from_temporary_v<E, G&>)
-    constexpr explicit(!std::is_convertible_v<G&, E>) expected(const expected<void, G&>& rhs);
+    constexpr explicit(!std::is_convertible_v<G&, E>)
+        expected(const expected<void, G&>& rhs) noexcept(std::is_nothrow_constructible_v<E, G&>);
 
     template <class G>
         requires(std::is_reference_v<E> && std::is_convertible_v<G&, E> &&
                  !detail::reference_constructs_from_temporary_v<E, G&>)
-    constexpr explicit(!std::is_convertible_v<G&, E>) expected(expected<void, G&>&& rhs);
+    constexpr explicit(!std::is_convertible_v<G&, E>)
+        expected(expected<void, G&>&& rhs) noexcept(std::is_nothrow_constructible_v<E, G&>);
 
     // \ref{expected.void.dtor}, destructor
 
@@ -2136,12 +2145,12 @@ class expected<void, E> {
     template <class G>
         requires(std::is_reference_v<E> && std::is_reference_v<G> && std::is_constructible_v<E, G> &&
                  !detail::reference_constructs_from_temporary_v<E, G>)
-    constexpr expected& operator=(const unexpected<G>& e);
+    constexpr expected& operator=(const unexpected<G>& e) noexcept;
 
     template <class G>
         requires(std::is_reference_v<E> && std::is_reference_v<G> && std::is_constructible_v<E, G> &&
                  !detail::reference_constructs_from_temporary_v<E, G>)
-    constexpr expected& operator=(unexpected<G>&& e);
+    constexpr expected& operator=(unexpected<G>&& e) noexcept;
 
     // Deleted for reference E with value G: would bind E& to storage inside the temporary unexpected.
     //! \group void-cvt-unexpected-assign-deleted
@@ -2485,7 +2494,8 @@ template <class E>
 template <class G>
     requires(std::is_reference_v<E> && std::is_convertible_v<G&, E> &&
              !detail::reference_constructs_from_temporary_v<E, G&>)
-constexpr expected<void, E>::expected(const expected<void, G&>& rhs) : has_val_(rhs.has_value()), void_() {
+constexpr expected<void, E>::expected(const expected<void, G&>& rhs) noexcept(std::is_nothrow_constructible_v<E, G&>)
+    : has_val_(rhs.has_value()), void_() {
     if (!has_val_)
         std::construct_at(std::addressof(unex_), rhs.error());
 }
@@ -2495,7 +2505,8 @@ template <class E>
 template <class G>
     requires(std::is_reference_v<E> && std::is_convertible_v<G&, E> &&
              !detail::reference_constructs_from_temporary_v<E, G&>)
-constexpr expected<void, E>::expected(expected<void, G&>&& rhs) : has_val_(rhs.has_value()), void_() {
+constexpr expected<void, E>::expected(expected<void, G&>&& rhs) noexcept(std::is_nothrow_constructible_v<E, G&>)
+    : has_val_(rhs.has_value()), void_() {
     if (!has_val_)
         std::construct_at(std::addressof(unex_), rhs.error());
 }
@@ -2643,7 +2654,7 @@ template <class E>
 template <class G>
     requires(std::is_reference_v<E> && std::is_reference_v<G> && std::is_constructible_v<E, G> &&
              !detail::reference_constructs_from_temporary_v<E, G>)
-constexpr expected<void, E>& expected<void, E>::operator=(const unexpected<G>& e) {
+constexpr expected<void, E>& expected<void, E>::operator=(const unexpected<G>& e) noexcept {
     std::construct_at(std::addressof(unex_), e.error());
     has_val_ = false;
     return *this;
@@ -2654,7 +2665,7 @@ template <class E>
 template <class G>
     requires(std::is_reference_v<E> && std::is_reference_v<G> && std::is_constructible_v<E, G> &&
              !detail::reference_constructs_from_temporary_v<E, G>)
-constexpr expected<void, E>& expected<void, E>::operator=(unexpected<G>&& e) {
+constexpr expected<void, E>& expected<void, E>::operator=(unexpected<G>&& e) noexcept {
     std::construct_at(std::addressof(unex_), e.error());
     has_val_ = false;
     return *this;
@@ -3302,13 +3313,16 @@ class expected<T&, E> {
         requires(!std::is_reference_v<E> && std::is_constructible_v<T&, U&> && std::is_constructible_v<E, const G&> &&
                  !detail::reference_constructs_from_temporary_v<T&, U&>)
     constexpr explicit(!std::is_convertible_v<U&, T&> || !std::is_convertible_v<const G&, E>)
-        expected(const expected<U&, G>& rhs);
+        expected(const expected<U&, G>& rhs) noexcept(std::is_nothrow_constructible_v<T&, U&> &&
+                                                      std::is_nothrow_constructible_v<E, const G&>);
 
     // Converting constructor from expected<U&, G> (move) — value-E path
     template <class U, class G>
         requires(!std::is_reference_v<E> && std::is_constructible_v<T&, U&> && std::is_constructible_v<E, G> &&
                  !detail::reference_constructs_from_temporary_v<T&, U&>)
-    constexpr explicit(!std::is_convertible_v<U&, T&> || !std::is_convertible_v<G, E>) expected(expected<U&, G>&& rhs);
+    constexpr explicit(!std::is_convertible_v<U&, T&> || !std::is_convertible_v<G, E>)
+        expected(expected<U&, G>&& rhs) noexcept(std::is_nothrow_constructible_v<T&, U&> &&
+                                                 std::is_nothrow_constructible_v<E, G>);
 
     // Converting constructor from expected<U&, G&> (copy/move) — reference-E path: only accepts
     // sources whose error type G is itself a reference convertible to E.
@@ -3316,12 +3330,15 @@ class expected<T&, E> {
         requires(std::is_reference_v<E> && std::is_reference_v<G> && std::is_constructible_v<T&, U&> &&
                  std::is_convertible_v<G, E> && !detail::reference_constructs_from_temporary_v<T&, U&>)
     constexpr explicit(!std::is_convertible_v<U&, T&> || !std::is_convertible_v<G, E>)
-        expected(const expected<U&, G>& rhs);
+        expected(const expected<U&, G>& rhs) noexcept(std::is_nothrow_constructible_v<T&, U&> &&
+                                                      std::is_nothrow_constructible_v<E, G>);
 
     template <class U, class G>
         requires(std::is_reference_v<E> && std::is_reference_v<G> && std::is_constructible_v<T&, U&> &&
                  std::is_convertible_v<G, E> && !detail::reference_constructs_from_temporary_v<T&, U&>)
-    constexpr explicit(!std::is_convertible_v<U&, T&> || !std::is_convertible_v<G, E>) expected(expected<U&, G>&& rhs);
+    constexpr explicit(!std::is_convertible_v<U&, T&> || !std::is_convertible_v<G, E>)
+        expected(expected<U&, G>&& rhs) noexcept(std::is_nothrow_constructible_v<T&, U&> &&
+                                                 std::is_nothrow_constructible_v<E, G>);
 
     // Constructor from unexpected<G> const& / && — value-E path
     template <class G>
@@ -3464,7 +3481,7 @@ class expected<T&, E> {
         requires(!std::is_same_v<std::remove_cvref_t<U>, expected<T&, E>> &&
                  !detail::is_unexpected_specialization<std::remove_cvref_t<U>>::value &&
                  std::is_constructible_v<T&, U> && !detail::reference_constructs_from_temporary_v<T&, U>)
-    constexpr expected& operator=(U&& u) {
+    constexpr expected& operator=(U&& u) noexcept(std::is_nothrow_constructible_v<T&, U>) {
         if (has_val_) {
             T& r = std::forward<U>(u);
             val_ = std::addressof(r);
@@ -3490,12 +3507,12 @@ class expected<T&, E> {
     template <class G>
         requires(std::is_reference_v<E> && std::is_reference_v<G> && std::is_constructible_v<E, G> &&
                  !detail::reference_constructs_from_temporary_v<E, G>)
-    constexpr expected& operator=(const unexpected<G>& e);
+    constexpr expected& operator=(const unexpected<G>& e) noexcept;
 
     template <class G>
         requires(std::is_reference_v<E> && std::is_reference_v<G> && std::is_constructible_v<E, G> &&
                  !detail::reference_constructs_from_temporary_v<E, G>)
-    constexpr expected& operator=(unexpected<G>&& e);
+    constexpr expected& operator=(unexpected<G>&& e) noexcept;
 
     // Deleted for reference E with value G: would rebind E& to unexpected<G>'s temporary storage.
     //! \group ref-cvt-unexpected-assign-deleted
@@ -3728,7 +3745,9 @@ template <class T, class E>
 template <class U, class G>
     requires(!std::is_reference_v<E> && std::is_constructible_v<T&, U&> && std::is_constructible_v<E, const G&> &&
              !detail::reference_constructs_from_temporary_v<T&, U&>)
-constexpr expected<T&, E>::expected(const expected<U&, G>& rhs) : has_val_(rhs.has_value()) {
+constexpr expected<T&, E>::expected(const expected<U&, G>& rhs) noexcept(std::is_nothrow_constructible_v<T&, U&> &&
+                                                                         std::is_nothrow_constructible_v<E, const G&>)
+    : has_val_(rhs.has_value()) {
     if (has_val_) {
         T& r = *rhs;
         val_ = std::addressof(r);
@@ -3743,7 +3762,9 @@ template <class T, class E>
 template <class U, class G>
     requires(!std::is_reference_v<E> && std::is_constructible_v<T&, U&> && std::is_constructible_v<E, G> &&
              !detail::reference_constructs_from_temporary_v<T&, U&>)
-constexpr expected<T&, E>::expected(expected<U&, G>&& rhs) : has_val_(rhs.has_value()) {
+constexpr expected<T&, E>::expected(expected<U&, G>&& rhs) noexcept(std::is_nothrow_constructible_v<T&, U&> &&
+                                                                    std::is_nothrow_constructible_v<E, G>)
+    : has_val_(rhs.has_value()) {
     if (has_val_) {
         T& r = *rhs;
         val_ = std::addressof(r);
@@ -3768,7 +3789,9 @@ template <class T, class E>
 template <class U, class G>
     requires(std::is_reference_v<E> && std::is_reference_v<G> && std::is_constructible_v<T&, U&> &&
              std::is_convertible_v<G, E> && !detail::reference_constructs_from_temporary_v<T&, U&>)
-constexpr expected<T&, E>::expected(const expected<U&, G>& rhs) : has_val_(rhs.has_value()) {
+constexpr expected<T&, E>::expected(const expected<U&, G>& rhs) noexcept(std::is_nothrow_constructible_v<T&, U&> &&
+                                                                         std::is_nothrow_constructible_v<E, G>)
+    : has_val_(rhs.has_value()) {
     if (has_val_) {
         T& r = *rhs;
         val_ = std::addressof(r);
@@ -3783,7 +3806,9 @@ template <class T, class E>
 template <class U, class G>
     requires(std::is_reference_v<E> && std::is_reference_v<G> && std::is_constructible_v<T&, U&> &&
              std::is_convertible_v<G, E> && !detail::reference_constructs_from_temporary_v<T&, U&>)
-constexpr expected<T&, E>::expected(expected<U&, G>&& rhs) : has_val_(rhs.has_value()) {
+constexpr expected<T&, E>::expected(expected<U&, G>&& rhs) noexcept(std::is_nothrow_constructible_v<T&, U&> &&
+                                                                    std::is_nothrow_constructible_v<E, G>)
+    : has_val_(rhs.has_value()) {
     if (has_val_) {
         T& r = *rhs;
         val_ = std::addressof(r);
@@ -4001,7 +4026,7 @@ template <class T, class E>
 template <class G>
     requires(std::is_reference_v<E> && std::is_reference_v<G> && std::is_constructible_v<E, G> &&
              !detail::reference_constructs_from_temporary_v<E, G>)
-constexpr expected<T&, E>& expected<T&, E>::operator=(const unexpected<G>& e) {
+constexpr expected<T&, E>& expected<T&, E>::operator=(const unexpected<G>& e) noexcept {
     std::construct_at(std::addressof(unex_), e.error());
     has_val_ = false;
     return *this;
@@ -4012,7 +4037,7 @@ template <class T, class E>
 template <class G>
     requires(std::is_reference_v<E> && std::is_reference_v<G> && std::is_constructible_v<E, G> &&
              !detail::reference_constructs_from_temporary_v<E, G>)
-constexpr expected<T&, E>& expected<T&, E>::operator=(unexpected<G>&& e) {
+constexpr expected<T&, E>& expected<T&, E>::operator=(unexpected<G>&& e) noexcept {
     std::construct_at(std::addressof(unex_), e.error());
     has_val_ = false;
     return *this;

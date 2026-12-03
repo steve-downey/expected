@@ -8,7 +8,7 @@ on a decision and say so.
 off. This document gives each rule's statement, its place in the model,
 where `optional<T&>` has it, where `expected` has it, whether it holds
 today, and the tests that pin it.
-**Checked at:** the commit this file was added in, GCC 13.3 at C++23. Each
+**Checked at:** the head of `reference-parity-noexcept`, GCC 13.3 at C++23. Each
 "holds" and "missing" below is a check in
 `tests/beman/expected/expected_reference_rules.test.cpp`, one test case per
 rule, with what is missing in the cases tagged `[pending]`.
@@ -43,7 +43,7 @@ operations: *Own* copies, *Give* moves from an owner that is an rvalue,
 | [R3](#r3-no-referent-is-a-temporary) No referent is a temporary | yes, for the overloads that exist |
 | [R4](#r4-a-lent-alternative-may-borrow) A lent alternative may borrow | from a handle only |
 | [R5](#r5-only-an-owner-gives) Only an owner gives | yes |
-| [R6](#r6-what-only-stores-a-pointer-cannot-throw) What only stores a pointer cannot throw | construction from a value and `emplace` only |
+| [R6](#r6-what-only-stores-a-pointer-cannot-throw) What only stores a pointer cannot throw | yes, but for `unexpect` construction and assignment over a `const E&` |
 | [R7](#r7-everything-not-about-reference-ness-is-the-owning-templates) The rest is the owning template's | yes |
 | [R8](#r8-the-referent-is-a-non-array-object-type) The referent is a non-array object type | yes, a stated departure |
 | [R9](#r9-what-leaves-by-exception-is-owned) What leaves by exception is owned | yes, unwritten until now |
@@ -235,17 +235,35 @@ reference-`E` paths of the other three.
 | `expected<int&, int>` from `int&` | `noexcept` |
 | `emplace` on `expected<int&, int>` | `noexcept` |
 | copy assignment of `expected<int&, int>` | `noexcept` |
-| `expected<int&, int> = int&` | **not** `noexcept` |
-| `expected<const int&, int>` from `expected<int&, int>`, copy and move | **not** `noexcept` |
-| `expected<const int&, int> = expected<int&, int>&` | **not** `noexcept` |
-| the same conversions on the error side, and in `expected<void, E&>` | **not** `noexcept` |
-| `expected<T, E&> = unexpected<E&>`, all three specializations | **not** `noexcept` |
+| `expected<int&, int> = int&` | `noexcept` |
+| `expected<const int&, int>` from `expected<int&, int>`, copy and move | `noexcept` when the error's copy or move is |
+| the same conversions on the error side, and in `expected<void, E&>` | `noexcept` when the owned side is |
+| `expected<T, E&> = unexpected<E&>`, all three specializations | `noexcept` |
 | `expected<int, int&>(unexpect, int&)` | **not** `noexcept` |
+| copy and move assignment of `expected<T, const E&>` | **not** `noexcept` |
+| `expected<const int&, const int&> = expected<int&, int&>&` | **not** `noexcept` |
 
-The last row is not in the plan's list. It is the error side's counterpart
-of construction from a value, which is `noexcept`.
+Three rows are left, and none is in the plan's list.
 
-**Tests.** None yet for the missing rows. Stage `noexcept` adds them.
+The constructor from `unexpect` is the error side's counterpart of
+construction from a value, which is `noexcept`. Its declaration is the one
+the working draft has for an owned error, so the specification would show
+in `[expected.object.cons]`.
+
+Copy and move assignment ask whether `E` is nothrow assignable. A
+reference to const is not assignable at all, so the answer is no, though
+the assignment rebinds a pointer. `expected<T, E&>` with a non-const
+referent passes the same test and is `noexcept`. The review of 2026-09-02
+kept these specifications as they are and
+`expected_review_corrections.test.cpp` holds them there. R6 says they
+should be `noexcept`. That is a decision to reverse, not a slip to fix, and
+it is not reversed here.
+
+Assignment from a different handle is conversion followed by move
+assignment, so it inherits the row above it.
+
+**Tests.** `expected_reference_rules.test.cpp`, tags `[R6]` for what holds
+and `[R6][pending]` for the three rows that do not.
 
 ## R7. Everything not about reference-ness is the owning template's
 

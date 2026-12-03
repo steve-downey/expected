@@ -513,9 +513,15 @@ namespace std {
 
     template<class U, class G> constexpr explicit(@\seebelow@) expected(expected<U, G>&& rhs);
 
-    template<class U, class G> constexpr explicit(@\seebelow@) expected(const expected<U, G>& rhs);
+    template<class U, class G>
+    constexpr explicit(@\seebelow@)
+        expected(const expected<U, G>& rhs) noexcept(is_nothrow_constructible_v<T, const U&> &&
+                                                     is_nothrow_constructible_v<E, G>);
 
-    template<class U, class G> constexpr explicit(@\seebelow@) expected(expected<U, G>&& rhs);
+    template<class U, class G>
+    constexpr explicit(@\seebelow@)
+        expected(expected<U, G>&& rhs) noexcept(is_nothrow_constructible_v<T, U&&> &&
+                                                is_nothrow_constructible_v<E, G>);
 
     template<class U = remove_cv_t<T>>
     constexpr explicit(!is_convertible_v<U, T>) expected(U&& v);
@@ -573,9 +579,9 @@ namespace std {
 
     template<class G> constexpr expected& operator=(unexpected<G>&& e);
 
-    template<class G> constexpr expected& operator=(const unexpected<G>& e);
+    template<class G> constexpr expected& operator=(const unexpected<G>& e) noexcept;
 
-    template<class G> constexpr expected& operator=(unexpected<G>&& e);
+    template<class G> constexpr expected& operator=(unexpected<G>&& e) noexcept;
 
     template<class G> constexpr expected& operator=(const unexpected<G>&) = delete;
 
@@ -791,9 +797,13 @@ Any exception thrown by the initialization of \exposid{val} or \exposid{unex}.
 \indexlibraryctor{expected}%
 \begin{itemdecl}
 template<class U, class G>
-  constexpr explicit(@\seebelow@) expected(const expected<U, G>& rhs);
+  constexpr explicit(@\seebelow@)
+      expected(const expected<U, G>& rhs) noexcept(is_nothrow_constructible_v<T, const U&> &&
+                                                   is_nothrow_constructible_v<E, G>);
 template<class U, class G>
-  constexpr explicit(@\seebelow@) expected(expected<U, G>&& rhs);
+  constexpr explicit(@\seebelow@)
+      expected(expected<U, G>&& rhs) noexcept(is_nothrow_constructible_v<T, U&&> &&
+                                              is_nothrow_constructible_v<E, G>);
 \end{itemdecl}
 
 \begin{itemdescr}
@@ -1154,9 +1164,9 @@ If \tcode{has_value()} is \tcode{true}, equivalent to: \tcode{reinit-expected(\e
 \indexlibrarymember{operator=}{expected}%
 \begin{itemdecl}
 template<class G>
-  constexpr expected& operator=(const unexpected<G>& e);
+  constexpr expected& operator=(const unexpected<G>& e) noexcept;
 template<class G>
-  constexpr expected& operator=(unexpected<G>&& e);
+  constexpr expected& operator=(unexpected<G>&& e) noexcept;
 \end{itemdecl}
 
 \begin{itemdescr}
@@ -1823,10 +1833,12 @@ namespace std {
     constexpr expected(unexpect_t, initializer_list<U>, Args&&...) = delete;
 
     template<class G>
-    constexpr explicit(!is_convertible_v<G&, E>) expected(const expected<void, G&>& rhs);
+    constexpr explicit(!is_convertible_v<G&, E>)
+        expected(const expected<void, G&>& rhs) noexcept(is_nothrow_constructible_v<E, G&>);
 
     template<class G>
-    constexpr explicit(!is_convertible_v<G&, E>) expected(expected<void, G&>&& rhs);
+    constexpr explicit(!is_convertible_v<G&, E>)
+        expected(expected<void, G&>&& rhs) noexcept(is_nothrow_constructible_v<E, G&>);
 
     // \ref{expected.void.dtor}, destructor
 
@@ -1842,9 +1854,9 @@ namespace std {
 
     template<class G> constexpr expected& operator=(unexpected<G>&& e);
 
-    template<class G> constexpr expected& operator=(const unexpected<G>& e);
+    template<class G> constexpr expected& operator=(const unexpected<G>& e) noexcept;
 
-    template<class G> constexpr expected& operator=(unexpected<G>&& e);
+    template<class G> constexpr expected& operator=(unexpected<G>&& e) noexcept;
 
     template<class G> constexpr expected& operator=(const unexpected<G>&) = delete;
 
@@ -2190,9 +2202,11 @@ An overload with the same parameter types is defined as deleted when \tcode{E} i
 \indexlibraryctor{expected}%
 \begin{itemdecl}
 template<class G>
-  constexpr explicit(!is_convertible_v<G&, E>) expected(const expected<void, G&>& rhs);
+  constexpr explicit(!is_convertible_v<G&, E>)
+      expected(const expected<void, G&>& rhs) noexcept(is_nothrow_constructible_v<E, G&>);
 template<class G>
-  constexpr explicit(!is_convertible_v<G&, E>) expected(expected<void, G&>&& rhs);
+  constexpr explicit(!is_convertible_v<G&, E>)
+      expected(expected<void, G&>&& rhs) noexcept(is_nothrow_constructible_v<E, G&>);
 \end{itemdecl}
 
 \begin{itemdescr}
@@ -2302,9 +2316,9 @@ If \tcode{has_value()} is \tcode{true}, equivalent to: \tcode{construct_at(addre
 \indexlibrarymember{operator=}{expected}%
 \begin{itemdecl}
 template<class G>
-  constexpr expected& operator=(const unexpected<G>& e);
+  constexpr expected& operator=(const unexpected<G>& e) noexcept;
 template<class G>
-  constexpr expected& operator=(unexpected<G>&& e);
+  constexpr expected& operator=(unexpected<G>&& e) noexcept;
 \end{itemdecl}
 
 \begin{itemdescr}
@@ -2794,13 +2808,25 @@ namespace std {
     template<class U = T>
     constexpr explicit(@\seebelow@) expected(U&& u) noexcept(is_nothrow_constructible_v<T&, U>);
 
-    template<class U, class G> constexpr explicit(@\seebelow@) expected(const expected<U&, G>& rhs);
+    template<class U, class G>
+    constexpr explicit(@\seebelow@)
+        expected(const expected<U&, G>& rhs) noexcept(is_nothrow_constructible_v<T&, U&> &&
+                                                      is_nothrow_constructible_v<E, const G&>);
 
-    template<class U, class G> constexpr explicit(@\seebelow@) expected(expected<U&, G>&& rhs);
+    template<class U, class G>
+    constexpr explicit(@\seebelow@)
+        expected(expected<U&, G>&& rhs) noexcept(is_nothrow_constructible_v<T&, U&> &&
+                                                 is_nothrow_constructible_v<E, G>);
 
-    template<class U, class G> constexpr explicit(@\seebelow@) expected(const expected<U&, G>& rhs);
+    template<class U, class G>
+    constexpr explicit(@\seebelow@)
+        expected(const expected<U&, G>& rhs) noexcept(is_nothrow_constructible_v<T&, U&> &&
+                                                      is_nothrow_constructible_v<E, G>);
 
-    template<class U, class G> constexpr explicit(@\seebelow@) expected(expected<U&, G>&& rhs);
+    template<class U, class G>
+    constexpr explicit(@\seebelow@)
+        expected(expected<U&, G>&& rhs) noexcept(is_nothrow_constructible_v<T&, U&> &&
+                                                 is_nothrow_constructible_v<E, G>);
 
     template<class G> constexpr explicit(@\seebelow@) expected(const unexpected<G>& e);
 
@@ -2842,15 +2868,16 @@ namespace std {
 
     constexpr expected& operator=(expected&& rhs) noexcept(@\seebelow@);
 
-    template<class U = T> constexpr expected& operator=(U&& u);
+    template<class U = T>
+    constexpr expected& operator=(U&& u) noexcept(is_nothrow_constructible_v<T&, U>);
 
     template<class G> constexpr expected& operator=(const unexpected<G>& e);
 
     template<class G> constexpr expected& operator=(unexpected<G>&& e);
 
-    template<class G> constexpr expected& operator=(const unexpected<G>& e);
+    template<class G> constexpr expected& operator=(const unexpected<G>& e) noexcept;
 
-    template<class G> constexpr expected& operator=(unexpected<G>&& e);
+    template<class G> constexpr expected& operator=(unexpected<G>&& e) noexcept;
 
     template<class G> constexpr expected& operator=(const unexpected<G>&) = delete;
 
@@ -3019,9 +3046,13 @@ This constructor is defined as deleted if \tcode{reference_constructs_from_tempo
 \indexlibraryctor{expected}%
 \begin{itemdecl}
 template<class U, class G>
-  constexpr explicit(@\seebelow@) expected(const expected<U&, G>& rhs);
+  constexpr explicit(@\seebelow@)
+      expected(const expected<U&, G>& rhs) noexcept(is_nothrow_constructible_v<T&, U&> &&
+                                                    is_nothrow_constructible_v<E, const G&>);
 template<class U, class G>
-  constexpr explicit(@\seebelow@) expected(expected<U&, G>&& rhs);
+  constexpr explicit(@\seebelow@)
+      expected(expected<U&, G>&& rhs) noexcept(is_nothrow_constructible_v<T&, U&> &&
+                                               is_nothrow_constructible_v<E, G>);
 \end{itemdecl}
 
 \begin{itemdescr}
@@ -3037,9 +3068,13 @@ If \tcode{rhs.has_value()} is \tcode{true}, initializes \exposid{val} with \tcod
 \indexlibraryctor{expected}%
 \begin{itemdecl}
 template<class U, class G>
-  constexpr explicit(@\seebelow@) expected(const expected<U&, G>& rhs);
+  constexpr explicit(@\seebelow@)
+      expected(const expected<U&, G>& rhs) noexcept(is_nothrow_constructible_v<T&, U&> &&
+                                                    is_nothrow_constructible_v<E, G>);
 template<class U, class G>
-  constexpr explicit(@\seebelow@) expected(expected<U&, G>&& rhs);
+  constexpr explicit(@\seebelow@)
+      expected(expected<U&, G>&& rhs) noexcept(is_nothrow_constructible_v<T&, U&> &&
+                                               is_nothrow_constructible_v<E, G>);
 \end{itemdecl}
 
 \begin{itemdescr}
@@ -3242,7 +3277,7 @@ The exception specification of the move assignment operator is equivalent to \tc
 \indexlibrarymember{operator=}{expected}%
 \begin{itemdecl}
 template<class U = T>
-  constexpr expected& operator=(U&& u);
+  constexpr expected& operator=(U&& u) noexcept(is_nothrow_constructible_v<T&, U>);
 \end{itemdecl}
 
 \begin{itemdescr}
@@ -3284,9 +3319,9 @@ Makes \tcode{*this} hold the error of \tcode{e}, reinitializing \exposid{unex} f
 \indexlibrarymember{operator=}{expected}%
 \begin{itemdecl}
 template<class G>
-  constexpr expected& operator=(const unexpected<G>& e);
+  constexpr expected& operator=(const unexpected<G>& e) noexcept;
 template<class G>
-  constexpr expected& operator=(unexpected<G>&& e);
+  constexpr expected& operator=(unexpected<G>&& e) noexcept;
 \end{itemdecl}
 
 \begin{itemdescr}
