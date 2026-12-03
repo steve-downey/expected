@@ -1,0 +1,348 @@
+// tests/beman/expected/expected_reference_rules.test.cpp             -*-C++-*-
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+// Beman-only: the probe of docs/reference-semantics.md.
+//
+// One test case per rule, R1 to R10, each holding the properties that rule
+// asks of expected and that hold today. It is the property comparison of
+// bemanproject/expected#128, extended to the error side and to the cells
+// that issue did not compare, and checked in so that the comparison is
+// rerun by every build.
+//
+// The cases tagged [pending] hold what a rule asks for and expected does
+// not yet do. Each is written as the rule's property, negated. When the
+// stage that makes a property hold lands, its check moves, un-negated, to
+// the rule's own case. A pending check that starts to fail is a property
+// that has started to hold: move it.
+//
+// beman.optional is not a dependency of these tests, so the optional<T&>
+// column of the comparison is not compiled here. It is recorded in
+// docs/own-lend-give.md, under Evidence.
+//
+// Type-level properties are checked at run time, not with static_assert,
+// so that a violated rule is reported by the test run and named.
+
+#include <beman/expected/expected.hpp>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <functional>
+#include <memory>
+#include <string>
+#include <type_traits>
+#include <utility>
+
+using namespace beman::expected;
+
+namespace reference_rules_test {
+
+template <class To, class From>
+concept constructs = std::is_constructible_v<To, From>;
+
+template <class To, class From>
+concept nothrow_constructs = std::is_nothrow_constructible_v<To, From>;
+
+template <class To, class From>
+concept nothrow_assigns = std::is_nothrow_assignable_v<To&, From>;
+
+struct Base {
+    Base()                       = default;
+    Base(const Base&)            = default;
+    Base& operator=(const Base&) = default;
+    virtual ~Base()              = default;
+    virtual const char* name() const { return "Base"; }
+};
+struct Derived : Base {
+    const char* name() const override { return "Derived"; }
+};
+
+struct ThrowingCopy {
+    ThrowingCopy() = default;
+    ThrowingCopy(const ThrowingCopy&) {}
+    ThrowingCopy& operator=(const ThrowingCopy&) { return *this; }
+};
+
+// The spellings that inject a lent error in a return statement.
+expected<int, int&> inject_by_unexpected_ref(int& i) { return unexpected<int&>(i); }
+expected<int, int&> inject_by_naming_the_type(int& i) { return expected<int, int&>(unexpect, i); }
+
+// Whether `return {unexpect, i};` is well-formed in a function returning R:
+// copy-list-initialization of an R from that list.
+template <class R>
+void takes(R);
+template <class R>
+concept returns_braced_unexpect = requires(int& i) { takes<R>({unexpect, i}); };
+
+} // namespace reference_rules_test
+
+using namespace reference_rules_test;
+
+TEST_CASE("R1: a lent alternative is a pointer, and assignment rebinds", "[rules][R1]") {
+    CHECK(std::is_trivially_copyable_v<expected<int&, int>>);
+    CHECK(std::is_trivially_copyable_v<expected<int, int&>>);
+    CHECK(std::is_trivially_copyable_v<expected<int&, int&>>);
+    CHECK(std::is_trivially_copyable_v<expected<void, int&>>);
+    CHECK(std::is_nothrow_swappable_v<expected<int&, int>>);
+    CHECK(std::is_nothrow_swappable_v<expected<int, int&>>);
+
+    int                 a = 1;
+    int                 b = 2;
+    expected<int&, int> x(a);
+    expected<int&, int> y(b);
+    x = y;
+    CHECK(&*x == &b);
+    CHECK(a == 1);
+
+    expected<int, int&> p(unexpect, a);
+    expected<int, int&> q(unexpect, b);
+    p = q;
+    CHECK(&p.error() == &b);
+    CHECK(a == 1);
+}
+
+TEST_CASE("R2: access is shallow in const and in value category", "[rules][R2]") {
+    // The value side.
+    CHECK(std::is_same_v<decltype(*std::declval<expected<int&, int>&>()), int&>);
+    CHECK(std::is_same_v<decltype(*std::declval<const expected<int&, int>&>()), int&>);
+    CHECK(std::is_same_v<decltype(*std::declval<expected<int&, int>&&>()), int&>);
+    CHECK(std::is_same_v<decltype(*std::declval<const expected<int&, int>&&>()), int&>);
+    CHECK(std::is_same_v<decltype(std::declval<expected<int&, int>&&>().value()), int&>);
+
+    // The error side, cell by cell the same.
+    CHECK(std::is_same_v<decltype(std::declval<expected<int, int&>&>().error()), int&>);
+    CHECK(std::is_same_v<decltype(std::declval<const expected<int, int&>&>().error()), int&>);
+    CHECK(std::is_same_v<decltype(std::declval<expected<int, int&>&&>().error()), int&>);
+    CHECK(std::is_same_v<decltype(std::declval<const expected<int, int&>&&>().error()), int&>);
+    CHECK(std::is_same_v<decltype(std::declval<expected<void, int&>&&>().error()), int&>);
+    CHECK(std::is_same_v<decltype(std::declval<expected<int&, int&>&&>().error()), int&>);
+
+    // An owned alternative beside a lent one is deep, as in the primary.
+    CHECK(std::is_same_v<decltype(std::declval<expected<int&, int>&&>().error()), int&&>);
+    CHECK(std::is_same_v<decltype(*std::declval<expected<int, int&>&&>()), int&&>);
+    CHECK(std::is_same_v<decltype(std::declval<const expected<int&, int>&>().error()), const int&>);
+}
+
+TEST_CASE("R3: no referent is a temporary", "[rules][R3]") {
+    // The test, and what tells it from the wrong one. An owner on its way
+    // out is tested as a prvalue. Tested as the xvalue its accessor yields,
+    // nothing would be refused.
+    CHECK(detail::reference_constructs_from_temporary_v<const int&, int>);
+    CHECK(detail::reference_constructs_from_temporary_v<const int&, const int>);
+    CHECK_FALSE(detail::reference_constructs_from_temporary_v<const int&, int&&>);
+    CHECK_FALSE(detail::reference_constructs_from_temporary_v<const int&, const int&&>);
+    CHECK_FALSE(detail::reference_constructs_from_temporary_v<const int&, int&>);
+
+    // From a value, on each side.
+    CHECK(constructs<expected<const int&, int>, int&>);
+    CHECK_FALSE(constructs<expected<const int&, int>, int>);
+    CHECK_FALSE(constructs<expected<const int&, int>, long&>);
+    CHECK(std::is_constructible_v<expected<int, const int&>, unexpect_t, int&>);
+    CHECK_FALSE(std::is_constructible_v<expected<int, const int&>, unexpect_t, int>);
+    CHECK_FALSE(std::is_constructible_v<expected<void, const int&>, unexpect_t, int>);
+    CHECK_FALSE(std::is_constructible_v<expected<int&, const int&>, unexpect_t, int>);
+
+    // The test is on types, so an owned type that is itself a handle lends.
+    CHECK(constructs<expected<int&, int>, std::reference_wrapper<int>>);
+    CHECK(std::is_constructible_v<expected<int, int&>, unexpect_t, std::reference_wrapper<int>>);
+}
+
+TEST_CASE("R4: a lent alternative borrows from a handle, in any category", "[rules][R4]") {
+    // The value side.
+    CHECK(constructs<expected<const int&, int>, expected<int&, int>&>);
+    CHECK(constructs<expected<const int&, int>, const expected<int&, int>&>);
+    CHECK(constructs<expected<const int&, int>, expected<int&, int>&&>);
+    CHECK(constructs<expected<const int&, int>, const expected<int&, int>&&>);
+    // const on a handle is shallow.
+    CHECK(constructs<expected<int&, int>, const expected<int&, int>&>);
+    // A handle passes on fewer rights and never more.
+    CHECK_FALSE(constructs<expected<int&, int>, expected<const int&, int>&>);
+
+    // The error side.
+    CHECK(constructs<expected<int, const int&>, expected<int, int&>&>);
+    CHECK(constructs<expected<int, const int&>, const expected<int, int&>&>);
+    CHECK(constructs<expected<int, const int&>, expected<int, int&>&&>);
+    CHECK(constructs<expected<int, const int&>, const expected<int, int&>&&>);
+    CHECK_FALSE(constructs<expected<int, int&>, expected<int, const int&>&>);
+
+    // expected<void, E&>, the error side's own precedent: optional<E&>.
+    CHECK(constructs<expected<void, const int&>, expected<void, int&>&>);
+    CHECK(constructs<expected<void, const int&>, expected<void, int&>&&>);
+
+    // Both sides lent.
+    CHECK(constructs<expected<const int&, const int&>, expected<int&, int&>&>);
+    CHECK(constructs<expected<const int&, const int&>, expected<int&, int&>&&>);
+
+    int                       i = 1;
+    expected<int&, int>       h(i);
+    expected<const int&, int> from_lvalue(h);
+    expected<const int&, int> from_rvalue(std::move(h));
+    CHECK(&*from_lvalue == &i);
+    CHECK(&*from_rvalue == &i);
+}
+
+TEST_CASE("R4, pending: a lent alternative does not yet borrow from an owner", "[rules][R4][pending]") {
+    // Stage borrow. The value side.
+    CHECK_FALSE(constructs<expected<int&, int>, expected<int, int>&>);
+    CHECK_FALSE(constructs<expected<const int&, int>, const expected<int, int>&>);
+    // The error side, which waits on the decision borrow-error.
+    CHECK_FALSE(constructs<expected<int, int&>, expected<int, int>&>);
+    CHECK_FALSE(constructs<expected<int, const int&>, const expected<int, int>&>);
+    CHECK_FALSE(constructs<expected<void, int&>, expected<void, int>&>);
+    CHECK_FALSE(constructs<expected<int&, int&>, expected<int, int>&>);
+    // A source that is a handle on one side and an owner on the other.
+    CHECK_FALSE(constructs<expected<const int&, const int&>, expected<int&, int>&>);
+    CHECK_FALSE(constructs<expected<const int&, const int&>, expected<int, int&>&>);
+}
+
+TEST_CASE("R3 and R4: an owner on its way out does not lend", "[rules][R3][R4]") {
+    // These hold today because no constructor takes an owner at all. They
+    // have to go on holding once stage borrow adds the lvalue forms, and
+    // for a const target that takes a deleted overload: the const& form
+    // would otherwise accept an rvalue.
+    CHECK_FALSE(constructs<expected<const int&, int>, expected<int, int>&&>);
+    CHECK_FALSE(constructs<expected<const int&, int>, const expected<int, int>&&>);
+    CHECK_FALSE(constructs<expected<int, const int&>, expected<int, int>&&>);
+    CHECK_FALSE(constructs<expected<int, const int&>, const expected<int, int>&&>);
+    CHECK_FALSE(constructs<expected<void, const int&>, expected<void, int>&&>);
+    CHECK_FALSE(constructs<expected<const int&, const int&>, expected<int, int>&&>);
+}
+
+TEST_CASE("R5: only an owner gives", "[rules][R5]") {
+    // A handle converted to an owner is copied, from an rvalue too.
+    std::string                 s = "referent";
+    expected<std::string&, int> h(s);
+    expected<std::string, int>  owned(std::move(h));
+    CHECK(*owned == "referent");
+    CHECK(s == "referent");
+
+    expected<int, std::string&> he(unexpect, s);
+    expected<int, std::string>  owned_error(std::move(he));
+    CHECK(owned_error.error() == "referent");
+    CHECK(s == "referent");
+
+    // An owner that is an rvalue does give.
+    expected<std::string, int> o(std::in_place, "owned");
+    expected<std::string, int> taken(std::move(o));
+    CHECK(*taken == "owned");
+    CHECK(o->empty()); // NOLINT(bugprone-use-after-move): the point of the test
+
+    // value_or and error_or are Owns: they return by value.
+    CHECK(std::is_same_v<decltype(std::declval<expected<std::string&, int>&&>().value_or("")), std::string>);
+    CHECK(std::is_same_v<decltype(std::declval<expected<int, std::string&>&&>().error_or("")), std::string>);
+}
+
+TEST_CASE("R6: what only stores a pointer cannot throw", "[rules][R6]") {
+    CHECK(nothrow_constructs<expected<int&, int>, int&>);
+    CHECK(nothrow_constructs<expected<int&, ThrowingCopy>, int&>);
+    CHECK(noexcept(std::declval<expected<int&, int>&>().emplace(std::declval<int&>())));
+    CHECK(nothrow_assigns<expected<int&, int>, const expected<int&, int>&>);
+    CHECK(std::is_nothrow_swappable_v<expected<int&, int&>>);
+    CHECK(std::is_nothrow_swappable_v<expected<void, int&>>);
+}
+
+TEST_CASE("R6, pending: operations that store a pointer and are not yet noexcept", "[rules][R6][pending]") {
+    // Stage noexcept. Assignment of a referent.
+    CHECK_FALSE(nothrow_assigns<expected<int&, int>, int&>);
+    // The conversions from a handle, on each side.
+    CHECK_FALSE(nothrow_constructs<expected<const int&, int>, const expected<int&, int>&>);
+    CHECK_FALSE(nothrow_constructs<expected<const int&, int>, expected<int&, int>&&>);
+    CHECK_FALSE(nothrow_assigns<expected<const int&, int>, expected<int&, int>&>);
+    CHECK_FALSE(nothrow_constructs<expected<int, const int&>, const expected<int, int&>&>);
+    CHECK_FALSE(nothrow_constructs<expected<const int&, const int&>, const expected<int&, int&>&>);
+    CHECK_FALSE(nothrow_constructs<expected<void, const int&>, const expected<void, int&>&>);
+    // Assignment of a lent error.
+    CHECK_FALSE(nothrow_assigns<expected<int, int&>, unexpected<int&>>);
+    CHECK_FALSE(nothrow_assigns<expected<int, int&>, const unexpected<int&>&>);
+    CHECK_FALSE(nothrow_assigns<expected<int&, int&>, unexpected<int&>>);
+    CHECK_FALSE(nothrow_assigns<expected<void, int&>, unexpected<int&>>);
+    // Construction of a lent error in place.
+    CHECK_FALSE(std::is_nothrow_constructible_v<expected<int, int&>, unexpect_t, int&>);
+    CHECK_FALSE(std::is_nothrow_constructible_v<expected<int&, int&>, unexpect_t, int&>);
+    CHECK_FALSE(std::is_nothrow_constructible_v<expected<void, int&>, unexpect_t, int&>);
+}
+
+TEST_CASE("R7: the monadic operations carry the untouched alternative by the table", "[rules][R7]") {
+    int                 i = 1;
+    expected<int, int&> lent(unexpect, i);
+
+    // A lent error stays lent, from an lvalue and from an rvalue.
+    auto from_lvalue = lent.transform([](int v) { return static_cast<long>(v); });
+    CHECK(std::is_same_v<decltype(from_lvalue), expected<long, int&>>);
+    CHECK(&from_lvalue.error() == &i);
+    auto from_rvalue = std::move(lent).transform([](int v) { return static_cast<long>(v); });
+    CHECK(&from_rvalue.error() == &i);
+
+    // A lent value stays lent across transform_error.
+    expected<int&, int> lent_value(i);
+    auto                mapped = lent_value.transform_error([](int e) { return static_cast<long>(e); });
+    CHECK(std::is_same_v<decltype(mapped), expected<int&, long>>);
+    CHECK(&*mapped == &i);
+
+    // An owned error is copied from an lvalue and given by an rvalue.
+    expected<int, std::string> owned(unexpect, "error");
+    auto                       copied = owned.transform([](int v) { return v; });
+    CHECK(copied.error() == "error");
+    CHECK(owned.error() == "error");
+    auto given = std::move(owned).transform([](int v) { return v; });
+    CHECK(given.error() == "error");
+    CHECK(owned.error().empty()); // NOLINT(bugprone-use-after-move): the point of the test
+}
+
+TEST_CASE("R9: what leaves by exception is owned", "[rules][R9]") {
+    // value() on a lent error throws a copy of the referent, in the
+    // exception type of the referent, never a handle.
+    int                 i = 7;
+    expected<int, int&> e(unexpect, i);
+    try {
+        (void)e.value();
+        FAIL("value() did not throw");
+    } catch (const bad_expected_access<int>& ex) {
+        CHECK(ex.error() == 7);
+        CHECK(&ex.error() != &i);
+    }
+
+    // The copy is of the static type: a referent that is a base is sliced.
+    Derived              d;
+    expected<int, Base&> eb(unexpect, d);
+    CHECK(std::string(eb.error().name()) == "Derived");
+    try {
+        (void)eb.value();
+        FAIL("value() did not throw");
+    } catch (const bad_expected_access<Base>& ex) {
+        CHECK(std::string(ex.error().name()) == "Base");
+    }
+}
+
+TEST_CASE("R10: an injection with a reference payload lends", "[rules][R10]") {
+    CHECK(constructs<expected<int, int&>, unexpected<int&>>);
+    CHECK(constructs<expected<int, int&>, unexpected<int&>&>);
+    CHECK(constructs<expected<int, int&>, const unexpected<int&>&>);
+    CHECK(constructs<expected<int, const int&>, unexpected<int&>>);
+    CHECK_FALSE(constructs<expected<int, int&>, unexpected<const int&>>);
+    CHECK(constructs<expected<void, int&>, unexpected<int&>>);
+    CHECK(constructs<expected<int&, int&>, unexpected<int&>>);
+
+    // unexpected(x) decays, so it owns a copy before any expected sees it.
+    int i = 1;
+    CHECK(std::is_same_v<decltype(unexpected(i)), unexpected<int>>);
+
+    // The spellings that inject a lent error in a return statement.
+    CHECK(&inject_by_unexpected_ref(i).error() == &i);
+    CHECK(&inject_by_naming_the_type(i).error() == &i);
+    // {unexpect, i} would use an explicit constructor.
+    CHECK_FALSE(returns_braced_unexpect<expected<int, int&>>);
+
+    // An rvalue injection that owns its payload is an owner on its way out.
+    CHECK_FALSE(constructs<expected<int, int&>, unexpected<int>>);
+    CHECK_FALSE(constructs<expected<int, const int&>, unexpected<int>>);
+}
+
+TEST_CASE("R10, pending: an injection is held to a stricter rule than R3", "[rules][R10][pending]") {
+    // Waits on the decision injection-payload. Under R3 and R4 an lvalue
+    // unexpected<G> would lend, and an owned payload that is itself a
+    // handle would be accepted, as (unexpect, std::ref(i)) is.
+    CHECK_FALSE(constructs<expected<int, int&>, unexpected<int>&>);
+    CHECK_FALSE(constructs<expected<int, const int&>, const unexpected<int>&>);
+    CHECK_FALSE(constructs<expected<int, int&>, unexpected<std::reference_wrapper<int>>>);
+    CHECK(std::is_constructible_v<expected<int, int&>, unexpect_t, std::reference_wrapper<int>>);
+}

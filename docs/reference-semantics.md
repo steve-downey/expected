@@ -9,8 +9,9 @@ off. This document gives each rule's statement, its place in the model,
 where `optional<T&>` has it, where `expected` has it, whether it holds
 today, and the tests that pin it.
 **Checked at:** the commit this file was added in, GCC 13.3 at C++23. Each
-"holds" and "missing" below was compiled, and the probe that did it becomes
-the `probe` stage's test.
+"holds" and "missing" below is a check in
+`tests/beman/expected/expected_reference_rules.test.cpp`, one test case per
+rule, with what is missing in the cases tagged `[pending]`.
 **Not checked:** the `optional` section names are those of P2988's wording,
 `[optional.optional.ref]` and its subclauses. They were not read against the
 working draft's source.

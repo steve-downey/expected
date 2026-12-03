@@ -496,6 +496,20 @@ which was compiled by hand. Each difference the probe finds either becomes a
 rule violation fixed here, or an R8-style stated departure, or a new issue.
 The probe is also the oracle for the [holder](#holder) refactor.
 
+Done, 3 December 2026, as `tests/beman/expected/expected_reference_rules.test.cpp`:
+one test case per rule, and a case tagged `[pending]` for each rule
+`expected` does not yet meet, holding the rule's properties negated. A stage
+that makes a property hold moves its check to the rule's own case. Three
+things differ from what this stage planned.
+
+- It is not named `expected_optional_parity`, and it does not compile the
+  `optional<T&>` column. beman.optional is not a test dependency. That
+  column stays in the model document's evidence.
+- It follows the suite's convention of run-time `CHECK`s on type
+  properties, not static assertions.
+- It does not cover `and_then`, `or_else` and `swap`'s constraints against
+  `optional`, for the same reason.
+
 ### Stage 4: <a id="noexcept"></a>noexcept
 
 R6. `expected<T&, E>::operator=(U&&)`:
@@ -819,3 +833,5 @@ rewrite is still to do.
   [eq](#eq), with a merge of `specgen-0.58` under them. Stage
   [rules](#rules) is written: `docs/reference-semantics.md`. It records one
   R6 gap this plan did not list, `expected<T, E&>(unexpect, lvalue)`.
+- 2026-12-03. Stage [probe](#probe) checked in, as
+  `expected_reference_rules.test.cpp`.
