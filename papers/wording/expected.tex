@@ -662,11 +662,15 @@ namespace std {
     // \ref{expected.object.eq}, equality operators
 
     template<class T2, class E2>
-      requires(!is_void_v<T2>)
+      requires(!is_void_v<T2>) &&
+              requires(const expected& x, const expected<T2, E2>& y) {
+                { *x == *y } -> convertible_to<bool>;
+                { x.error() == y.error() } -> convertible_to<bool>;
+              }
     friend constexpr bool operator==(const expected& x, const expected<T2, E2>& y);
 
-    template<class T2>
-    friend constexpr bool operator==(const expected& x, const T2& val);
+    template<class T2, same_as<T> T1>
+    friend constexpr bool operator==(const expected<T1, E>& x, const T2& val);
 
     template<class E2>
     friend constexpr bool operator==(const expected& x, const unexpected<E2>& e);
@@ -1690,14 +1694,17 @@ Equivalent to: \tcode{if (has_value()) return G(in_place, std::move(\exposid{val
 \indexlibraryglobal{operator==}%
 \begin{itemdecl}
 template<class T2, class E2>
-  requires(!is_void_v<T2>)
+  requires(!is_void_v<T2>) && requires(const expected& x, const expected<T2, E2>& y) {
+    { *x == *y } -> convertible_to<bool>;
+    { x.error() == y.error() } -> convertible_to<bool>;
+  }
   friend constexpr bool operator==(const expected& x, const expected<T2, E2>& y);
 \end{itemdecl}
 
 \begin{itemdescr}
 \pnum
-\mandates
-The expression \tcode{*x == *y} is well-formed and its result is convertible to \tcode{bool}. The expression \tcode{x.error() == y.error()} is well-formed and its result is convertible to \tcode{bool}.
+\constraints
+The expressions \tcode{*x == *y} and \tcode{x.error() == y.error()} are well-formed and their results are convertible to \tcode{bool}.
 
 \pnum
 \returns
@@ -1706,17 +1713,13 @@ If \tcode{x.has_value() != y.has_value()}, \tcode{false}; otherwise, if \tcode{x
 
 \indexlibraryglobal{operator==}%
 \begin{itemdecl}
-template<class T2>
-  friend constexpr bool operator==(const expected& x, const T2& val);
+template<class T2, same_as<T> T1>
+  friend constexpr bool operator==(const expected<T1, E>& x, const T2& val);
 \end{itemdecl}
 
 \begin{itemdescr}
 \pnum
 \constraints
-\tcode{\exposid{is-expected-specialization}<T2>::value} is \tcode{false}.
-
-\pnum
-\mandates
 \tcode{T2} is not a specialization of \tcode{expected}. The expression \tcode{*x == val} is well-formed and its result is convertible to \tcode{bool}.
 
 \pnum
@@ -1732,7 +1735,7 @@ template<class E2>
 
 \begin{itemdescr}
 \pnum
-\mandates
+\constraints
 The expression \tcode{x.error() == e.error()} is well-formed and its result is convertible to \tcode{bool}.
 
 \pnum
@@ -1898,7 +1901,9 @@ namespace std {
     // \ref{expected.void.eq}, equality operators
 
     template<class T2, class E2>
-      requires is_void_v<T2>
+      requires is_void_v<T2> && requires(const expected& x, const expected<T2, E2>& y) {
+        { x.error() == y.error() } -> convertible_to<bool>;
+      }
     friend constexpr bool operator==(const expected& x, const expected<T2, E2>& y);
 
     template<class E2>
@@ -2701,13 +2706,15 @@ If \tcode{has_value()} is \tcode{true}, \tcode{expected<T, G>()}; otherwise, an 
 \indexlibraryglobal{operator==}%
 \begin{itemdecl}
 template<class T2, class E2>
-  requires is_void_v<T2>
+  requires is_void_v<T2> && requires(const expected& x, const expected<T2, E2>& y) {
+    { x.error() == y.error() } -> convertible_to<bool>;
+  }
   friend constexpr bool operator==(const expected& x, const expected<T2, E2>& y);
 \end{itemdecl}
 
 \begin{itemdescr}
 \pnum
-\mandates
+\constraints
 The expression \tcode{x.error() == y.error()} is well-formed and its result is convertible to \tcode{bool}.
 
 \pnum
@@ -2723,7 +2730,7 @@ template<class E2>
 
 \begin{itemdescr}
 \pnum
-\mandates
+\constraints
 The expression \tcode{x.error() == e.error()} is well-formed and its result is convertible to \tcode{bool}.
 
 \pnum
@@ -2892,11 +2899,15 @@ namespace std {
     // \ref{expected.ref.eq}, equality operators
 
     template<class T2, class E2>
-      requires(!is_void_v<T2>)
+      requires(!is_void_v<T2>) &&
+              requires(const expected& x, const expected<T2, E2>& y) {
+                { *x == *y } -> convertible_to<bool>;
+                { x.error() == y.error() } -> convertible_to<bool>;
+              }
     friend constexpr bool operator==(const expected& x, const expected<T2, E2>& y);
 
-    template<class T2>
-    friend constexpr bool operator==(const expected& x, const T2& val);
+    template<class T2, same_as<T> T1>
+    friend constexpr bool operator==(const expected<T1&, E>& x, const T2& val);
 
     template<class E2>
     friend constexpr bool operator==(const expected& x, const unexpected<E2>& e);
@@ -3714,14 +3725,17 @@ Equivalent to: \tcode{if (has_value()) return G(*\exposid{val}); else return exp
 \indexlibraryglobal{operator==}%
 \begin{itemdecl}
 template<class T2, class E2>
-  requires(!is_void_v<T2>)
+  requires(!is_void_v<T2>) && requires(const expected& x, const expected<T2, E2>& y) {
+    { *x == *y } -> convertible_to<bool>;
+    { x.error() == y.error() } -> convertible_to<bool>;
+  }
   friend constexpr bool operator==(const expected& x, const expected<T2, E2>& y);
 \end{itemdecl}
 
 \begin{itemdescr}
 \pnum
-\mandates
-The expression \tcode{*x == *y} is well-formed and its result is convertible to \tcode{bool}. The expression \tcode{x.error() == y.error()} is well-formed and its result is convertible to \tcode{bool}.
+\constraints
+The expressions \tcode{*x == *y} and \tcode{x.error() == y.error()} are well-formed and their results are convertible to \tcode{bool}.
 
 \pnum
 \returns
@@ -3734,17 +3748,13 @@ The equality operators behave as specified for the primary template, comparing r
 
 \indexlibraryglobal{operator==}%
 \begin{itemdecl}
-template<class T2>
-  friend constexpr bool operator==(const expected& x, const T2& val);
+template<class T2, same_as<T> T1>
+  friend constexpr bool operator==(const expected<T1&, E>& x, const T2& val);
 \end{itemdecl}
 
 \begin{itemdescr}
 \pnum
 \constraints
-\tcode{\exposid{is-expected-specialization}<T2>::value} is \tcode{false}.
-
-\pnum
-\mandates
 \tcode{T2} is not a specialization of \tcode{expected}. The expression \tcode{*x == val} is well-formed and its result is convertible to \tcode{bool}.
 
 \pnum
@@ -3760,7 +3770,7 @@ template<class E2>
 
 \begin{itemdescr}
 \pnum
-\mandates
+\constraints
 The expression \tcode{x.error() == e.error()} is well-formed and its result is convertible to \tcode{bool}.
 
 \pnum

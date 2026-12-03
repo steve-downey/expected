@@ -156,7 +156,9 @@ namespace std {
     // \ref{expected.void.eq}, equality operators
 
     template<class T2, class E2>
-      requires is_void_v<T2>
+      requires is_void_v<T2> && requires(const expected& x, const expected<T2, E2>& y) {
+        { x.error() == y.error() } -> convertible_to<bool>;
+      }
     friend constexpr bool operator==(const expected& x, const expected<T2, E2>& y);
 
     template<class E2>
@@ -959,13 +961,15 @@ If \tcode{has_value()} is \tcode{true}, \tcode{expected<T, G>()}; otherwise, an 
 \indexlibraryglobal{operator==}%
 \begin{itemdecl}
 template<class T2, class E2>
-  requires is_void_v<T2>
+  requires is_void_v<T2> && requires(const expected& x, const expected<T2, E2>& y) {
+    { x.error() == y.error() } -> convertible_to<bool>;
+  }
   friend constexpr bool operator==(const expected& x, const expected<T2, E2>& y);
 \end{itemdecl}
 
 \begin{itemdescr}
 \pnum
-\mandates
+\constraints
 The expression \tcode{x.error() == y.error()} is well-formed and its result is convertible to \tcode{bool}.
 
 \pnum
@@ -981,7 +985,7 @@ template<class E2>
 
 \begin{itemdescr}
 \pnum
-\mandates
+\constraints
 The expression \tcode{x.error() == e.error()} is well-formed and its result is convertible to \tcode{bool}.
 
 \pnum
