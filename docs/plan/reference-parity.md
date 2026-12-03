@@ -678,7 +678,11 @@ matrix #126 ran, rerun with the new sources.
   [#23](https://github.com/steve-downey/expected/issues/23). The checks MSVC
   fails are guarded for it in `expected_borrow.test.cpp`, beside a
   miniature that shows the cause without `expected`. The fix goes to `main`
-  on its own.
+  on its own, after the two feature branches have landed, because it
+  touches the constructors these stages touch. It is an in-class definition
+  guarded for MSVC: the preprocessor hides it from specgen, which goes on
+  reading the out-of-class definition and its docblock. Steve, 3 December
+  2026.
 
 ### Stage 7: <a id="wording"></a>wording
 
@@ -709,6 +713,29 @@ D4280:
 Log the decisions above in `docs/plan/specgen-catchup.md` only where they
 touch generation. Otherwise they live here.
 
+**As built, 3 December 2026.**
+
+- The docblocks were written in [borrow](#borrow). What this stage adds to
+  the headers is `[expected.bad]`: `bad_expected_access` asserts that `E` is
+  not a reference, with `bad_expected_access_ref_fail.test.cpp`, and a note
+  says what `value()` throws for a reference error.
+- `papers/expected-new.tex` now stores the error in the exposition-only
+  `error-holder<E>`, in a subclause of its own, `[expected.holder]`, as the
+  generated wording has it. The paper states the holder in prose. The
+  generated wording gives its synopsis.
+- In the primary template and in `expected<void, E>` the draft's converting
+  constructors, its `unexpected` constructors and its `unexpected`
+  assignments gain "`E` is not an lvalue reference type". The overloads for
+  a reference `E` are added beside them, four to a set.
+- `[expected.ref.cons]` has the four converting constructors from
+  `expected<U, G>`. `[expected.ref.eq]` has the three operators with their
+  *Constraints*.
+- D4280 has the sections listed above. "The held `unexpected<E>` is
+  exposition-only" is rewritten for the holder, and says why the holder is
+  not `unexpected<E>`.
+- The paper's examples were compiled against the library. The paper itself
+  was not built here: this environment has no LaTeX.
+
 ### Stage 8: <a id="upstream"></a>upstream
 
 - File the beman.optional `noexcept(noexcept(...))` bug.
@@ -737,6 +764,7 @@ work lands". A feature branch closes with a merge commit into `main`.
 | `reference-parity-noexcept` | [noexcept](#noexcept) | `reference-rules` |
 | `reference-parity-holder` | [holder](#holder) | `reference-borrow` |
 | `reference-parity-borrow` | [borrow](#borrow) | `reference-borrow` |
+| `reference-parity-wording` | [wording](#wording) | `reference-borrow` |
 
 `reference-rules` starts from `main` with [eq](#eq) and #126 merged
 beneath it, on the branch `reference-parity-base`, so that the stages do
@@ -942,3 +970,6 @@ rewrite is still to do.
   [injection-payload](#injection-payload) and the slicing part of
   [thrown-error](#thrown-error) decided. Stage [borrow](#borrow) built on
   `reference-parity-borrow`.
+- 2026-12-03. Stage [wording](#wording) built on
+  `reference-parity-wording`. The fix for #23 is put after the feature
+  branches.

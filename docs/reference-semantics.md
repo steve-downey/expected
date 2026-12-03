@@ -339,7 +339,7 @@ can run after the lender is gone.
 
 - the referent has to be copy constructible for `value()` to be used;
 - a referent that is a polymorphic base is sliced;
-- `bad_expected_access<E&>` is never thrown.
+- `bad_expected_access<E&>` is never thrown, and is ill-formed.
 
 **Decided.** The plan's
 [thrown-error](plan/reference-parity.md#thrown-error): the slice is

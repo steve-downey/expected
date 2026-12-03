@@ -356,6 +356,11 @@ beman_add_xfail_compile_test(
     LINK_LIBRARIES beman::expected
 )
 beman_add_xfail_compile_test(
+    bad_expected_access_ref_fail
+    SOURCE bad_expected_access_ref_fail.test.cpp
+    LINK_LIBRARIES beman::expected
+)
+beman_add_xfail_compile_test(
     expected_ref_e_array_fail
     SOURCE expected_ref_e_array_fail.test.cpp
     LINK_LIBRARIES beman::expected
