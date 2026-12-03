@@ -39,6 +39,9 @@
 //!   // \ref{expected.unexpected}, class template \tcode{unexpected}
 //!   template<class E> class unexpected;
 //!
+//!   // \ref{expected.un.ref}, partial specialization of \tcode{unexpected} for lvalue reference types
+//!   template<class E> class unexpected<E&>;
+//!
 //!   // \ref{expected.bad}, class template \tcode{bad_expected_access}
 //!   template<class E> class bad_expected_access;
 //!
@@ -56,6 +59,9 @@
 //!
 //!   // \ref{expected.void}, partial specialization of \tcode{expected} for \tcode{void} types
 //!   template<class T, class E> requires is_void_v<T> class expected<T, E>;    // partially freestanding
+//!
+//!   // \ref{expected.ref}, partial specialization of \tcode{expected} for lvalue reference types
+//!   template<class T, class E> class expected<T&, E>;                         // partially freestanding
 //! }
 
 /// END [expected.syn]
@@ -143,12 +149,14 @@ constexpr bool converts_from_any_cvref = std::disjunction_v<std::is_constructibl
 //!
 //! A type `T` is a \term{valid value type for `expected`}, if
 //! `remove_cv_t<T>` is `void` or a complete non-array object type that is not
-//! `in_place_t`, `unexpect_t`, or a specialization of `unexpected`. A program
-//! which instantiates class template `expected<T, E>` with an argument `T`
-//! that is not a valid value type for `expected` is ill-formed. A program that
-//! instantiates the definition of the template `expected<T, E>` with a type
-//! for the `E` parameter that is not a valid template argument for
-//! `unexpected` is ill-formed.
+//! `in_place_t`, `unexpect_t`, or a specialization of `unexpected`, or if `T`
+//! is an lvalue reference to an object type that is not an array
+//! type\iref{expected.ref.general}. A program which instantiates class
+//! template `expected<T, E>` with an argument `T` that is not a valid value
+//! type for `expected` is ill-formed. A program that instantiates the
+//! definition of the template `expected<T, E>` with a type for the `E`
+//! parameter that is not a valid template argument for `unexpected` is
+//! ill-formed.
 //! \covers mandates !is_reference_v<T>
 //! \covers mandates !is_rvalue_reference_v<E>
 //! \covers mandates !is_void_v<remove_reference_t<E>>
@@ -157,6 +165,7 @@ constexpr bool converts_from_any_cvref = std::disjunction_v<std::is_constructibl
 //! \covers mandates !is_array_v<T>
 //! \covers mandates !is-unexpected-specialization<remove_cv_t<T>>::value
 //! \covers mandates !is_array_v<remove_reference_t<E>>
+//! \covers mandates is_object_v<remove_reference_t<E>>
 //!
 //! When `T` is not \cv{} `void`, it shall meet the \oldconcept{Destructible}
 //! requirements (\tref{cpp17.destructible}). If `E` is not an lvalue reference
@@ -172,6 +181,7 @@ class expected {
     static_assert(!detail::is_unexpected_specialization<std::remove_cv_t<T>>::value,
                   "T must not be a specialization of unexpected");
     static_assert(!std::is_array_v<std::remove_reference_t<E>>, "E must not be an array type");
+    static_assert(std::is_object_v<std::remove_reference_t<E>>, "E must be an object type");
 
   private:
     //! \expos
@@ -256,7 +266,7 @@ class expected {
     template <class U = std::remove_cv_t<T>>
         requires(!std::is_same_v<std::remove_cvref_t<U>, std::in_place_t> &&
                  !std::is_same_v<std::remove_cvref_t<U>, unexpect_t> &&
-                 !std::is_same_v<std::remove_cvref_t<U>, expected> && std::is_constructible_v<T, U> &&
+                 !std::is_same_v<std::remove_cvref_t<U>, expected<T, E>> && std::is_constructible_v<T, U> &&
                  !detail::is_unexpected_specialization<std::remove_cvref_t<U>>::value &&
                  (!std::is_same_v<bool, std::remove_cv_t<T>> ||
                   !detail::is_expected_specialization<std::remove_cvref_t<U>>::value))
@@ -430,7 +440,7 @@ class expected {
 
     // Assignment from value U&&
     template <class U = std::remove_cv_t<T>>
-        requires(!std::is_same_v<expected, std::remove_cvref_t<U>> &&
+        requires(!std::is_same_v<expected<T, E>, std::remove_cvref_t<U>> &&
                  !detail::is_unexpected_specialization<std::remove_cvref_t<U>>::value &&
                  std::is_constructible_v<T, U> && std::is_assignable_v<T&, U> &&
                  (std::is_nothrow_constructible_v<T, U> || std::is_nothrow_move_constructible_v<T> ||
@@ -537,11 +547,13 @@ class expected {
     constexpr T value_or(U&& def) &&;
 
     template <class G = error_value_type>
-        requires(std::is_copy_constructible_v<error_value_type> && std::is_convertible_v<G, error_value_type>)
+        requires(std::is_copy_constructible_v<std::remove_cv_t<std::remove_reference_t<E>>> &&
+                 std::is_convertible_v<G, std::remove_cv_t<std::remove_reference_t<E>>>)
     constexpr error_value_type error_or(G&& def) const&;
 
     template <class G = error_value_type>
-        requires(std::is_move_constructible_v<error_value_type> && std::is_convertible_v<G, error_value_type>)
+        requires(std::is_move_constructible_v<std::remove_cv_t<std::remove_reference_t<E>>> &&
+                 std::is_convertible_v<G, std::remove_cv_t<std::remove_reference_t<E>>>)
     constexpr error_value_type error_or(G&& def) &&;
 
     // \ref{expected.object.monadic}, monadic operations
@@ -662,6 +674,7 @@ class expected {
 
 // \rSec3[expected.object.cons]{Constructors}
 
+//! \omit noexcept
 //! \effects Value-initializes `val`.
 //! \ensures `has_value()` is `true`.
 //! \throws Any exception thrown by the initialization of `val`.
@@ -672,6 +685,7 @@ constexpr expected<T, E>::expected() noexcept(std::is_nothrow_default_constructi
     std::construct_at(std::addressof(val_));
 }
 
+//! \omit noexcept
 //! \constraints
 //! \effects If `rhs.has_value()` is `true`, direct-non-list-initializes
 //! `val` with `*rhs`. Otherwise, direct-non-list-initializes `unex` with
@@ -702,7 +716,7 @@ constexpr expected<T, E>::expected(const expected& rhs) noexcept(std::is_nothrow
 //! `true`.
 //! \effects If `rhs.has_value()` is `true`, direct-non-list-initializes
 //! `val` with `std::move(*rhs)`. Otherwise, direct-non-list-initializes
-//! `unex` with `std::move(rhs.error())`.
+//! `unex` with `std::move(rhs.unex)`.
 //! \ensures `rhs.has_value()` is unchanged; `rhs.has_value() ==
 //! this->has_value()` is `true`.
 //! \throws Any exception thrown by the initialization of `val` or `unex`.
@@ -946,6 +960,7 @@ constexpr expected<T, E>::~expected()
 // =============================================================================
 // \rSec3[expected.object.assign]{Assignment}
 
+//! \omit noexcept
 //! \constraints
 //! \effects If `this->has_value() && rhs.has_value()`, equivalent to `val
 //! = *rhs`. Otherwise, if `this->has_value()`, equivalent to
@@ -1008,7 +1023,7 @@ constexpr expected<T, E>& expected<T, E>::operator=(const expected& rhs) noexcep
 //! is_nothrow_move_constructible_v<E>` is `true`.
 //! \effects If `this->has_value() && rhs.has_value()`, equivalent to `val
 //! = std::move(*rhs)`. Otherwise, if `this->has_value()`, equivalent to
-//! `reinit-expected(unex, val, std::move(rhs.error()))`. Otherwise, if
+//! `reinit-expected(unex, val, std::move(rhs.unex))`. Otherwise, if
 //! `rhs.has_value()`, equivalent to `reinit-expected(val, unex,
 //! std::move(*rhs))`. Otherwise, equivalent to `unex =
 //! std::move(rhs.unex)`. Then, if no exception was thrown, equivalent to:
@@ -1361,7 +1376,7 @@ constexpr bool expected<T, E>::has_value() const noexcept {
 
 //! \freestanding-deleted
 //! \group obs-value-lval
-//! \mandates `is_copy_constructible_v<E>` is `true`.
+//! \mandates `is_copy_constructible_v<error_value_type>` is `true`.
 //! \returns `val`, if `has_value()` is `true`.
 //! \throws `bad_expected_access(as_const(error()))` if `has_value()` is
 //! `false`.
@@ -1385,10 +1400,11 @@ constexpr T& expected<T, E>::value() & {
 
 //! \freestanding-deleted
 //! \group obs-value-rval
-//! \mandates `is_copy_constructible_v<E>` is `true` and
-//! `is_constructible_v<E, decltype(std::move(error()))>` is `true`.
+//! \mandates `is_copy_constructible_v<error_value_type>` is `true` and
+//! `is_constructible_v<error_value_type,
+//! decltype(std::move(unex).error())>` is `true`.
 //! \returns `std::move(val)`, if `has_value()` is `true`.
-//! \throws `bad_expected_access(std::move(error()))` if `has_value()` is
+//! \throws `bad_expected_access(std::move(unex).error())` if `has_value()` is
 //! `false`.
 template <class T, class E>
 constexpr const T&& expected<T, E>::value() const&& {
@@ -1396,7 +1412,8 @@ constexpr const T&& expected<T, E>::value() const&& {
         static_assert(std::is_copy_constructible_v<error_value_type> && std::is_move_constructible_v<error_value_type>,
                       "value() const&& requires E to be copy and move constructible");
     } else {
-        static_assert(std::is_copy_constructible_v<E> && std::is_constructible_v<E, decltype(std::move(error()))>,
+        static_assert(std::is_copy_constructible_v<E> &&
+                          std::is_constructible_v<E, decltype(std::move(unex_).error())>,
                       "value() && requires E be copy-constructible and constructible from move(error())");
     }
     if (!has_val_)
@@ -1412,7 +1429,8 @@ constexpr T&& expected<T, E>::value() && {
         static_assert(std::is_copy_constructible_v<error_value_type> && std::is_move_constructible_v<error_value_type>,
                       "value() && requires E to be copy and move constructible");
     } else {
-        static_assert(std::is_copy_constructible_v<E> && std::is_constructible_v<E, decltype(std::move(error()))>,
+        static_assert(std::is_copy_constructible_v<E> &&
+                          std::is_constructible_v<E, decltype(std::move(unex_).error())>,
                       "value() && requires E be copy-constructible and constructible from move(error())");
     }
     if (!has_val_)
@@ -1487,28 +1505,32 @@ constexpr T expected<T, E>::value_or(U&& def) && {
     return static_cast<T>(std::forward<U>(def));
 }
 
+//! \constraints `is_copy_constructible_v<error_value_type>` is `true` and
+//! `is_convertible_v<G, error_value_type>` is `true`.
 //! \mandates `is_copy_constructible_v<error_value_type>` is `true` and
 //! `is_convertible_v<G, error_value_type>` is `true`.
 //! \returns `std::forward<G>(def)` if `has_value()` is `true`, `error()`
 //! otherwise.
 template <class T, class E>
 template <class G>
-    requires(std::is_copy_constructible_v<typename expected<T, E>::error_value_type> &&
-             std::is_convertible_v<G, typename expected<T, E>::error_value_type>)
+    requires(std::is_copy_constructible_v<std::remove_cv_t<std::remove_reference_t<E>>> &&
+             std::is_convertible_v<G, std::remove_cv_t<std::remove_reference_t<E>>>)
 constexpr typename expected<T, E>::error_value_type expected<T, E>::error_or(G&& def) const& {
     if (!has_val_)
         return unex_.error();
     return static_cast<error_value_type>(std::forward<G>(def));
 }
 
+//! \constraints `is_move_constructible_v<error_value_type>` is `true` and
+//! `is_convertible_v<G, error_value_type>` is `true`.
 //! \mandates `is_move_constructible_v<error_value_type>` is `true` and
 //! `is_convertible_v<G, error_value_type>` is `true`.
 //! \returns `std::forward<G>(def)` if `has_value()` is `true`,
-//! `std::move(error())` otherwise.
+//! `std::move(unex).error()` otherwise.
 template <class T, class E>
 template <class G>
-    requires(std::is_move_constructible_v<typename expected<T, E>::error_value_type> &&
-             std::is_convertible_v<G, typename expected<T, E>::error_value_type>)
+    requires(std::is_move_constructible_v<std::remove_cv_t<std::remove_reference_t<E>>> &&
+             std::is_convertible_v<G, std::remove_cv_t<std::remove_reference_t<E>>>)
 constexpr typename expected<T, E>::error_value_type expected<T, E>::error_or(G&& def) && {
     if (!has_val_)
         return std::move(unex_).error();
@@ -1520,17 +1542,15 @@ constexpr typename expected<T, E>::error_value_type expected<T, E>::error_or(G&&
 
 //! \group monadic-and-then-lval
 //! \constraints `is_constructible_v<E, decltype(error())>` is `true`.
-//! \mandates `remove_cvref_t<invoke_result_t<F, decltype((val))>>` is a
-//! specialization of `expected` and its `error_type` is the same type as
-//! `E`.
+//! \mandates `U` is a specialization of `expected` and
+//! `is_same_v<typename U::error_type, E>` is `true`.
 //! \effects Equivalent to: `if (has_value()) return
 //! invoke(std::forward<F>(f), val); else return U(unexpect, error());`
-//! where `U` is `remove_cvref_t<invoke_result_t<F, decltype((val))>>`.
 template <class T, class E>
 template <class F>
     requires std::is_constructible_v<E, E&>
 constexpr auto expected<T, E>::and_then(F&& f) & {
-    using U = std::remove_cvref_t<std::invoke_result_t<F, T&>>;
+    using U = std::remove_cvref_t<std::invoke_result_t<F, decltype((val_))>>;
     static_assert(detail::is_expected_specialization<U>::value,
                   "and_then: F must return a specialization of expected");
     static_assert(std::is_same_v<typename U::error_type, E>,
@@ -1541,20 +1561,18 @@ constexpr auto expected<T, E>::and_then(F&& f) & {
 }
 
 //! \group monadic-and-then-rval
-//! \constraints `is_constructible_v<E, decltype(std::move(error()))>` is
+//! \constraints `is_constructible_v<E, decltype(std::move(unex).error())>` is
 //! `true`.
-//! \mandates `remove_cvref_t<invoke_result_t<F, decltype(std::move(val))>>`
-//! is a specialization of `expected` and its `error_type` is the same
-//! type as `E`.
+//! \mandates `U` is a specialization of `expected` and
+//! `is_same_v<typename U::error_type, E>` is `true`.
 //! \effects Equivalent to: `if (has_value()) return
 //! invoke(std::forward<F>(f), std::move(val)); else return U(unexpect,
-//! std::move(error()));` where `U` is `remove_cvref_t<invoke_result_t<F,
-//! decltype(std::move(val))>>`.
+//! std::move(unex).error());`
 template <class T, class E>
 template <class F>
     requires std::is_constructible_v<E, E&&>
 constexpr auto expected<T, E>::and_then(F&& f) && {
-    using U = std::remove_cvref_t<std::invoke_result_t<F, T&&>>;
+    using U = std::remove_cvref_t<std::invoke_result_t<F, decltype(std::move(val_))>>;
     static_assert(detail::is_expected_specialization<U>::value,
                   "and_then: F must return a specialization of expected");
     static_assert(std::is_same_v<typename U::error_type, E>,
@@ -1569,7 +1587,7 @@ template <class T, class E>
 template <class F>
     requires std::is_constructible_v<E, const E&>
 constexpr auto expected<T, E>::and_then(F&& f) const& {
-    using U = std::remove_cvref_t<std::invoke_result_t<F, const T&>>;
+    using U = std::remove_cvref_t<std::invoke_result_t<F, decltype((val_))>>;
     static_assert(detail::is_expected_specialization<U>::value,
                   "and_then: F must return a specialization of expected");
     static_assert(std::is_same_v<typename U::error_type, E>,
@@ -1584,7 +1602,7 @@ template <class T, class E>
 template <class F>
     requires std::is_constructible_v<E, const E&&>
 constexpr auto expected<T, E>::and_then(F&& f) const&& {
-    using U = std::remove_cvref_t<std::invoke_result_t<F, const T&&>>;
+    using U = std::remove_cvref_t<std::invoke_result_t<F, decltype(std::move(val_))>>;
     static_assert(detail::is_expected_specialization<U>::value,
                   "and_then: F must return a specialization of expected");
     static_assert(std::is_same_v<typename U::error_type, E>,
@@ -1596,20 +1614,17 @@ constexpr auto expected<T, E>::and_then(F&& f) const&& {
 
 //! \group monadic-or-else-lval
 //! \constraints `is_constructible_v<T, decltype((val))>` is `true`.
-//! \mandates `remove_cvref_t<invoke_result_t<F, decltype(error())>>` is a
-//! specialization of `expected` and its `value_type` is the same type as
-//! `T`.
+//! \mandates `G` is `expected<T, X>` for some type `X`.
 //! \effects Equivalent to: `if (has_value()) return G(in_place, val); else
-//! return invoke(std::forward<F>(f), error());` where `G` is
-//! `remove_cvref_t<invoke_result_t<F, decltype(error())>>`.
+//! return invoke(std::forward<F>(f), error());`
 template <class T, class E>
 template <class F>
     requires std::is_constructible_v<T, T&>
 constexpr auto expected<T, E>::or_else(F&& f) & {
-    using G = std::remove_cvref_t<std::invoke_result_t<F, E&>>;
+    using G = std::remove_cvref_t<std::invoke_result_t<F, decltype(error())>>;
     static_assert(detail::is_expected_specialization<G>::value, "or_else: F must return a specialization of expected");
-    static_assert(std::is_same_v<typename G::value_type, T>,
-                  "or_else: F must return expected with the same value_type");
+    static_assert(std::is_same_v<G, expected<T, typename G::error_type>>,
+                  "or_else: F must return expected<T, X> for some X");
     if (has_val_)
         return G(std::in_place, val_);
     return std::invoke(std::forward<F>(f), unex_.error());
@@ -1618,21 +1633,18 @@ constexpr auto expected<T, E>::or_else(F&& f) & {
 //! \group monadic-or-else-rval
 //! \constraints `is_constructible_v<T, decltype(std::move(val))>` is
 //! `true`.
-//! \mandates `remove_cvref_t<invoke_result_t<F,
-//! decltype(std::move(error()))>>` is a specialization of `expected` and
-//! its `value_type` is the same type as `T`.
+//! \mandates `G` is `expected<T, X>` for some type `X`.
 //! \effects Equivalent to: `if (has_value()) return G(in_place,
 //! std::move(val)); else return invoke(std::forward<F>(f),
-//! std::move(error()));` where `G` is `remove_cvref_t<invoke_result_t<F,
-//! decltype(std::move(error()))>>`.
+//! std::move(unex).error());`
 template <class T, class E>
 template <class F>
     requires std::is_constructible_v<T, T&&>
 constexpr auto expected<T, E>::or_else(F&& f) && {
-    using G = std::remove_cvref_t<std::invoke_result_t<F, E&&>>;
+    using G = std::remove_cvref_t<std::invoke_result_t<F, decltype(std::move(unex_).error())>>;
     static_assert(detail::is_expected_specialization<G>::value, "or_else: F must return a specialization of expected");
-    static_assert(std::is_same_v<typename G::value_type, T>,
-                  "or_else: F must return expected with the same value_type");
+    static_assert(std::is_same_v<G, expected<T, typename G::error_type>>,
+                  "or_else: F must return expected<T, X> for some X");
     if (has_val_)
         return G(std::in_place, std::move(val_));
     return std::invoke(std::forward<F>(f), std::move(unex_).error());
@@ -1643,10 +1655,10 @@ template <class T, class E>
 template <class F>
     requires std::is_constructible_v<T, const T&>
 constexpr auto expected<T, E>::or_else(F&& f) const& {
-    using G = std::remove_cvref_t<std::invoke_result_t<F, const E&>>;
+    using G = std::remove_cvref_t<std::invoke_result_t<F, decltype(error())>>;
     static_assert(detail::is_expected_specialization<G>::value, "or_else: F must return a specialization of expected");
-    static_assert(std::is_same_v<typename G::value_type, T>,
-                  "or_else: F must return expected with the same value_type");
+    static_assert(std::is_same_v<G, expected<T, typename G::error_type>>,
+                  "or_else: F must return expected<T, X> for some X");
     if (has_val_)
         return G(std::in_place, val_);
     return std::invoke(std::forward<F>(f), unex_.error());
@@ -1657,27 +1669,33 @@ template <class T, class E>
 template <class F>
     requires std::is_constructible_v<T, const T&&>
 constexpr auto expected<T, E>::or_else(F&& f) const&& {
-    using G = std::remove_cvref_t<std::invoke_result_t<F, const E&&>>;
+    using G = std::remove_cvref_t<std::invoke_result_t<F, decltype(std::move(unex_).error())>>;
     static_assert(detail::is_expected_specialization<G>::value, "or_else: F must return a specialization of expected");
-    static_assert(std::is_same_v<typename G::value_type, T>,
-                  "or_else: F must return expected with the same value_type");
+    static_assert(std::is_same_v<G, expected<T, typename G::error_type>>,
+                  "or_else: F must return expected<T, X> for some X");
     if (has_val_)
         return G(std::in_place, std::move(val_));
     return std::invoke(std::forward<F>(f), std::move(unex_).error());
 }
 
 //! \group monadic-transform-lval
+//! Let `U` be `remove_cv_t<invoke_result_t<F, decltype((val))>>`.
 //! \constraints `is_constructible_v<E, decltype(error())>` is `true`.
-//! \effects Equivalent to: `if (!has_value()) return U(unexpect,
-//! error()); else return expected<U2, E>(in_place,
-//! invoke(std::forward<F>(f), val));` where `U2` is
-//! `remove_cv_t<invoke_result_t<F, decltype((val))>>` and `U` is
-//! `expected<U2, E>`.
+//! \mandates `U` is a valid value type for `expected`. If `is_void_v<U>` is
+//! `false`, the declaration `U u(invoke(std::forward<F>(f), val));` is
+//! well-formed.
+//! \effects If `has_value()` is `false`, returns `expected<U, E>(unexpect,
+//! error())`. Otherwise, if `is_void_v<U>` is `false`, returns an `expected<U,
+//! E>` object whose `has_val` member is `true` and `val` member is
+//! direct-non-list-initialized with `invoke(std::forward<F>(f), val)`; if `U`
+//! is an lvalue reference type, `val` instead points to the object to which
+//! the result of that invocation refers. Otherwise, evaluates
+//! `invoke(std::forward<F>(f), val)` and then returns `expected<U, E>()`.
 template <class T, class E>
 template <class F>
     requires std::is_constructible_v<E, E&>
 constexpr auto expected<T, E>::transform(F&& f) & {
-    using U = std::remove_cv_t<std::invoke_result_t<F, T&>>;
+    using U = std::remove_cv_t<std::invoke_result_t<F, decltype((val_))>>;
     if constexpr (!std::is_void_v<U>) {
         static_assert(!std::is_array_v<U>, "transform: U must not be an array type");
         static_assert(!std::is_same_v<std::remove_cv_t<U>, std::in_place_t>, "transform: U must not be in_place_t");
@@ -1699,18 +1717,25 @@ constexpr auto expected<T, E>::transform(F&& f) & {
 }
 
 //! \group monadic-transform-rval
-//! \constraints `is_constructible_v<E, decltype(std::move(error()))>` is
+//! Let `U` be `remove_cv_t<invoke_result_t<F, decltype(std::move(val))>>`.
+//! \constraints `is_constructible_v<E, decltype(std::move(unex).error())>` is
 //! `true`.
-//! \effects Equivalent to: `if (!has_value()) return
-//! U(unexpect, std::move(error())); else return expected<U2,
-//! E>(in_place, invoke(std::forward<F>(f), std::move(val)));` where `U2`
-//! is `remove_cv_t<invoke_result_t<F, decltype(std::move(val))>>` and `U`
-//! is `expected<U2, E>`.
+//! \mandates `U` is a valid value type for `expected`. If `is_void_v<U>` is
+//! `false`, the declaration `U u(invoke(std::forward<F>(f), std::move(val)));`
+//! is well-formed.
+//! \effects If `has_value()` is `false`, returns `expected<U, E>(unexpect,
+//! std::move(unex).error())`. Otherwise, if `is_void_v<U>` is `false`, returns
+//! an `expected<U, E>` object whose `has_val` member is `true` and `val`
+//! member is direct-non-list-initialized with `invoke(std::forward<F>(f),
+//! std::move(val))`; if `U` is an lvalue reference type, `val` instead points
+//! to the object to which the result of that invocation refers. Otherwise,
+//! evaluates `invoke(std::forward<F>(f), std::move(val))` and then returns
+//! `expected<U, E>()`.
 template <class T, class E>
 template <class F>
     requires std::is_constructible_v<E, E&&>
 constexpr auto expected<T, E>::transform(F&& f) && {
-    using U = std::remove_cv_t<std::invoke_result_t<F, T&&>>;
+    using U = std::remove_cv_t<std::invoke_result_t<F, decltype(std::move(val_))>>;
     if constexpr (!std::is_void_v<U>) {
         static_assert(!std::is_array_v<U>, "transform: U must not be an array type");
         static_assert(!std::is_same_v<std::remove_cv_t<U>, std::in_place_t>, "transform: U must not be in_place_t");
@@ -1736,7 +1761,7 @@ template <class T, class E>
 template <class F>
     requires std::is_constructible_v<E, const E&>
 constexpr auto expected<T, E>::transform(F&& f) const& {
-    using U = std::remove_cv_t<std::invoke_result_t<F, const T&>>;
+    using U = std::remove_cv_t<std::invoke_result_t<F, decltype((val_))>>;
     if constexpr (!std::is_void_v<U>) {
         static_assert(!std::is_array_v<U>, "transform: U must not be an array type");
         static_assert(!std::is_same_v<std::remove_cv_t<U>, std::in_place_t>, "transform: U must not be in_place_t");
@@ -1762,7 +1787,7 @@ template <class T, class E>
 template <class F>
     requires std::is_constructible_v<E, const E&&>
 constexpr auto expected<T, E>::transform(F&& f) const&& {
-    using U = std::remove_cv_t<std::invoke_result_t<F, const T&&>>;
+    using U = std::remove_cv_t<std::invoke_result_t<F, decltype(std::move(val_))>>;
     if constexpr (!std::is_void_v<U>) {
         static_assert(!std::is_array_v<U>, "transform: U must not be an array type");
         static_assert(!std::is_same_v<std::remove_cv_t<U>, std::in_place_t>, "transform: U must not be in_place_t");
@@ -1785,19 +1810,19 @@ constexpr auto expected<T, E>::transform(F&& f) const&& {
 
 //! \group monadic-transform-error-lval
 //! \constraints `is_constructible_v<T, decltype((val))>` is `true`.
-//! \effects Equivalent to: `if (has_value()) return G(in_place, val); else
-//! return expected<T, G2>(unexpect, invoke(std::forward<F>(f),
-//! error()));` where `G2` is `remove_cv_t<invoke_result_t<F,
-//! decltype(error())>>` and `G` is `expected<T, G2>`.
+//! \effects Equivalent to: `if (has_value()) return expected<T,
+//! G>(in_place, val); else return expected<T, G>(unexpect,
+//! invoke(std::forward<F>(f), error()));`
 template <class T, class E>
 template <class F>
     requires std::is_constructible_v<T, T&>
 constexpr auto expected<T, E>::transform_error(F&& f) & {
-    using G = std::remove_cv_t<std::invoke_result_t<F, E&>>;
-    static_assert(std::is_object_v<G>, "transform_error: G must be an object type");
-    static_assert(!std::is_array_v<G>, "transform_error: G must not be an array type");
+    using G = std::remove_cv_t<std::invoke_result_t<F, decltype(error())>>;
+    static_assert(std::is_object_v<std::remove_reference_t<G>> && !std::is_rvalue_reference_v<G>,
+                  "transform_error: G must be an object type or an lvalue reference to one");
+    static_assert(!std::is_array_v<std::remove_reference_t<G>>, "transform_error: G must not be an array type");
     static_assert(std::is_same_v<G, std::remove_cv_t<G>>, "transform_error: G must not be cv-qualified");
-    static_assert(!detail::is_unexpected_specialization<G>::value,
+    static_assert(!detail::is_unexpected_specialization<std::remove_cvref_t<G>>::value,
                   "transform_error: G must not be a specialization of unexpected");
     if (has_val_)
         return expected<T, G>(std::in_place, val_);
@@ -1807,20 +1832,19 @@ constexpr auto expected<T, E>::transform_error(F&& f) & {
 //! \group monadic-transform-error-rval
 //! \constraints `is_constructible_v<T, decltype(std::move(val))>` is
 //! `true`.
-//! \effects Equivalent to: `if (has_value()) return G(in_place,
-//! std::move(val)); else return expected<T, G2>(unexpect,
-//! invoke(std::forward<F>(f), std::move(error())));` where `G2` is
-//! `remove_cv_t<invoke_result_t<F, decltype(std::move(error()))>>` and
-//! `G` is `expected<T, G2>`.
+//! \effects Equivalent to: `if (has_value()) return expected<T,
+//! G>(in_place, std::move(val)); else return expected<T, G>(unexpect,
+//! invoke(std::forward<F>(f), std::move(unex).error()));`
 template <class T, class E>
 template <class F>
     requires std::is_constructible_v<T, T&&>
 constexpr auto expected<T, E>::transform_error(F&& f) && {
-    using G = std::remove_cv_t<std::invoke_result_t<F, E&&>>;
-    static_assert(std::is_object_v<G>, "transform_error: G must be an object type");
-    static_assert(!std::is_array_v<G>, "transform_error: G must not be an array type");
+    using G = std::remove_cv_t<std::invoke_result_t<F, decltype(std::move(unex_).error())>>;
+    static_assert(std::is_object_v<std::remove_reference_t<G>> && !std::is_rvalue_reference_v<G>,
+                  "transform_error: G must be an object type or an lvalue reference to one");
+    static_assert(!std::is_array_v<std::remove_reference_t<G>>, "transform_error: G must not be an array type");
     static_assert(std::is_same_v<G, std::remove_cv_t<G>>, "transform_error: G must not be cv-qualified");
-    static_assert(!detail::is_unexpected_specialization<G>::value,
+    static_assert(!detail::is_unexpected_specialization<std::remove_cvref_t<G>>::value,
                   "transform_error: G must not be a specialization of unexpected");
     if (has_val_)
         return expected<T, G>(std::in_place, std::move(val_));
@@ -1832,11 +1856,12 @@ template <class T, class E>
 template <class F>
     requires std::is_constructible_v<T, const T&>
 constexpr auto expected<T, E>::transform_error(F&& f) const& {
-    using G = std::remove_cv_t<std::invoke_result_t<F, const E&>>;
-    static_assert(std::is_object_v<G>, "transform_error: G must be an object type");
-    static_assert(!std::is_array_v<G>, "transform_error: G must not be an array type");
+    using G = std::remove_cv_t<std::invoke_result_t<F, decltype(error())>>;
+    static_assert(std::is_object_v<std::remove_reference_t<G>> && !std::is_rvalue_reference_v<G>,
+                  "transform_error: G must be an object type or an lvalue reference to one");
+    static_assert(!std::is_array_v<std::remove_reference_t<G>>, "transform_error: G must not be an array type");
     static_assert(std::is_same_v<G, std::remove_cv_t<G>>, "transform_error: G must not be cv-qualified");
-    static_assert(!detail::is_unexpected_specialization<G>::value,
+    static_assert(!detail::is_unexpected_specialization<std::remove_cvref_t<G>>::value,
                   "transform_error: G must not be a specialization of unexpected");
     if (has_val_)
         return expected<T, G>(std::in_place, val_);
@@ -1848,11 +1873,12 @@ template <class T, class E>
 template <class F>
     requires std::is_constructible_v<T, const T&&>
 constexpr auto expected<T, E>::transform_error(F&& f) const&& {
-    using G = std::remove_cv_t<std::invoke_result_t<F, const E&&>>;
-    static_assert(std::is_object_v<G>, "transform_error: G must be an object type");
-    static_assert(!std::is_array_v<G>, "transform_error: G must not be an array type");
+    using G = std::remove_cv_t<std::invoke_result_t<F, decltype(std::move(unex_).error())>>;
+    static_assert(std::is_object_v<std::remove_reference_t<G>> && !std::is_rvalue_reference_v<G>,
+                  "transform_error: G must be an object type or an lvalue reference to one");
+    static_assert(!std::is_array_v<std::remove_reference_t<G>>, "transform_error: G must not be an array type");
     static_assert(std::is_same_v<G, std::remove_cv_t<G>>, "transform_error: G must not be cv-qualified");
-    static_assert(!detail::is_unexpected_specialization<G>::value,
+    static_assert(!detail::is_unexpected_specialization<std::remove_cvref_t<G>>::value,
                   "transform_error: G must not be a specialization of unexpected");
     if (has_val_)
         return expected<T, G>(std::in_place, std::move(val_));
@@ -1884,6 +1910,7 @@ constexpr auto expected<T, E>::transform_error(F&& f) const&& {
 //! \covers mandates !is_rvalue_reference_v<E>
 //! \covers mandates !is_void_v<remove_reference_t<E>>
 //! \covers mandates !is_array_v<remove_reference_t<E>>
+//! \covers mandates is_object_v<remove_reference_t<E>>
 //! \covers mandates is_reference_v<E> || is_same_v<remove_cv_t<E>, E>
 //! \covers mandates !is-unexpected-specialization<remove_cv_t<remove_reference_t<E>>>::value
 //!
@@ -1894,6 +1921,7 @@ class expected<void, E> {
     static_assert(!std::is_rvalue_reference_v<E>, "E must not be an rvalue reference");
     static_assert(!std::is_void_v<std::remove_reference_t<E>>, "E must not be void");
     static_assert(!std::is_array_v<std::remove_reference_t<E>>, "E must not be an array type");
+    static_assert(std::is_object_v<std::remove_reference_t<E>>, "E must be an object type");
     static_assert(std::is_reference_v<E> || std::is_same_v<std::remove_cv_t<E>, E>, "E must not be cv-qualified");
     static_assert(!detail::is_unexpected_specialization<std::remove_cv_t<std::remove_reference_t<E>>>::value,
                   "E must not be an unexpected<X> specialization");
@@ -2297,6 +2325,7 @@ constexpr expected<void, E>::expected() noexcept : has_val_(true), void_() {}
 template <class E>
 constexpr expected<void, E>::expected(std::in_place_t) noexcept : has_val_(true), void_() {}
 
+//! \omit noexcept
 //! \constraints
 //! \effects If `rhs.has_value()` is `false`, direct-non-list-initializes
 //! `unex` with `rhs.error()`.
@@ -2317,7 +2346,7 @@ constexpr expected<void, E>::expected(const expected& rhs) noexcept(std::is_noth
 //! \constraints `is_move_constructible_v<E>` is `true` or
 //! `is_reference_v<E>` is `true`.
 //! \effects If `rhs.has_value()` is `false`, direct-non-list-initializes
-//! `unex` with `std::move(rhs.error())`.
+//! `unex` with `std::move(rhs.unex)`.
 //! \ensures `rhs.has_value()` is unchanged; `rhs.has_value() ==
 //! this->has_value()` is `true`.
 //! \throws Any exception thrown by the initialization of `unex`.
@@ -2488,6 +2517,7 @@ constexpr expected<void, E>::~expected()
 // =============================================================================
 // \rSec3[expected.void.assign]{Assignment}
 
+//! \omit noexcept
 //! \constraints
 //! \effects If `this->has_value() && rhs.has_value()`, no effects.
 //! Otherwise, if `this->has_value()`, equivalent to:
@@ -2703,7 +2733,7 @@ constexpr void expected<void, E>::operator*() const noexcept {
 }
 
 //! \freestanding-deleted
-//! \mandates `is_copy_constructible_v<E>` is `true`.
+//! \mandates `is_copy_constructible_v<error_value_type>` is `true`.
 //! \throws `bad_expected_access(error())` if `has_value()` is `false`.
 template <class E>
 constexpr void expected<void, E>::value() const& {
@@ -2713,9 +2743,9 @@ constexpr void expected<void, E>::value() const& {
 }
 
 //! \freestanding-deleted
-//! \mandates `is_copy_constructible_v<E>` is `true` and
-//! `is_move_constructible_v<E>` is `true`.
-//! \throws `bad_expected_access(std::move(error()))` if `has_value()` is
+//! \mandates `is_copy_constructible_v<error_value_type>` is `true` and
+//! `is_move_constructible_v<error_value_type>` is `true`.
+//! \throws `bad_expected_access(std::move(unex).error())` if `has_value()` is
 //! `false`.
 template <class E>
 constexpr void expected<void, E>::value() && {
@@ -2786,7 +2816,7 @@ constexpr typename expected<void, E>::error_value_type expected<void, E>::error_
 //! \mandates `is_move_constructible_v<error_value_type>` is `true` and
 //! `is_convertible_v<G, error_value_type>` is `true`.
 //! \returns `std::forward<G>(def)` if `has_value()` is `true`,
-//! `std::move(error())` otherwise.
+//! `std::move(unex).error()` otherwise.
 template <class E>
 template <class G>
     requires(std::is_move_constructible_v<std::remove_cv_t<std::remove_reference_t<E>>> &&
@@ -2801,11 +2831,10 @@ constexpr typename expected<void, E>::error_value_type expected<void, E>::error_
 
 //! \group void-monadic-and-then-lval
 //! \constraints `is_constructible_v<E, decltype(error())>` is `true`.
-//! \mandates `remove_cvref_t<invoke_result_t<F>>` is a specialization of
-//! `expected` and its `error_type` is the same type as `E`.
+//! \mandates `U` is a specialization of `expected` and
+//! `is_same_v<typename U::error_type, E>` is `true`.
 //! \effects Equivalent to: `if (has_value()) return
-//! invoke(std::forward<F>(f)); else return U(unexpect, error());` where
-//! `U` is `remove_cvref_t<invoke_result_t<F>>`.
+//! invoke(std::forward<F>(f)); else return U(unexpect, error());`
 template <class E>
 template <class F>
     requires std::is_constructible_v<E, E&>
@@ -2821,13 +2850,13 @@ constexpr auto expected<void, E>::and_then(F&& f) & {
 }
 
 //! \group void-monadic-and-then-rval
-//! \constraints `is_constructible_v<E, decltype(std::move(error()))>` is
+//! \constraints `is_constructible_v<E, decltype(std::move(unex).error())>` is
 //! `true`.
-//! \mandates `remove_cvref_t<invoke_result_t<F>>` is a specialization of
-//! `expected` and its `error_type` is the same type as `E`.
+//! \mandates `U` is a specialization of `expected` and
+//! `is_same_v<typename U::error_type, E>` is `true`.
 //! \effects Equivalent to: `if (has_value()) return
 //! invoke(std::forward<F>(f)); else return U(unexpect,
-//! std::move(error()));` where `U` is `remove_cvref_t<invoke_result_t<F>>`.
+//! std::move(unex).error());`
 template <class E>
 template <class F>
     requires std::is_constructible_v<E, E&&>
@@ -2873,16 +2902,14 @@ constexpr auto expected<void, E>::and_then(F&& f) const&& {
 }
 
 //! \group void-monadic-or-else-lval
-//! \mandates `remove_cvref_t<invoke_result_t<F, decltype(error())>>` is a
-//! specialization of `expected` and its `value_type` is the same type as
-//! `T`.
+//! \mandates `G` is a specialization of `expected` and its `value_type` is
+//! the same type as `T`.
 //! \effects Equivalent to: `if (has_value()) return G(); else return
-//! invoke(std::forward<F>(f), error());` where `G` is
-//! `remove_cvref_t<invoke_result_t<F, decltype(error())>>`.
+//! invoke(std::forward<F>(f), error());`
 template <class E>
 template <class F>
 constexpr auto expected<void, E>::or_else(F&& f) & {
-    using G = std::remove_cvref_t<std::invoke_result_t<F, E&>>;
+    using G = std::remove_cvref_t<std::invoke_result_t<F, decltype(error())>>;
     static_assert(detail::is_expected_specialization<G>::value, "or_else: F must return a specialization of expected");
     static_assert(std::is_same_v<typename G::value_type, void>,
                   "or_else: F must return expected with the same value_type");
@@ -2892,16 +2919,14 @@ constexpr auto expected<void, E>::or_else(F&& f) & {
 }
 
 //! \group void-monadic-or-else-rval
-//! \mandates `remove_cvref_t<invoke_result_t<F,
-//! decltype(std::move(error()))>>` is a specialization of `expected` and
-//! its `value_type` is the same type as `T`.
+//! \mandates `G` is a specialization of `expected` and its `value_type` is
+//! the same type as `T`.
 //! \effects Equivalent to: `if (has_value()) return G(); else return
-//! invoke(std::forward<F>(f), std::move(error()));` where `G` is
-//! `remove_cvref_t<invoke_result_t<F, decltype(std::move(error()))>>`.
+//! invoke(std::forward<F>(f), std::move(unex).error());`
 template <class E>
 template <class F>
 constexpr auto expected<void, E>::or_else(F&& f) && {
-    using G = std::remove_cvref_t<std::invoke_result_t<F, E&&>>;
+    using G = std::remove_cvref_t<std::invoke_result_t<F, decltype(std::move(unex_).error())>>;
     static_assert(detail::is_expected_specialization<G>::value, "or_else: F must return a specialization of expected");
     static_assert(std::is_same_v<typename G::value_type, void>,
                   "or_else: F must return expected with the same value_type");
@@ -2914,7 +2939,7 @@ constexpr auto expected<void, E>::or_else(F&& f) && {
 template <class E>
 template <class F>
 constexpr auto expected<void, E>::or_else(F&& f) const& {
-    using G = std::remove_cvref_t<std::invoke_result_t<F, const E&>>;
+    using G = std::remove_cvref_t<std::invoke_result_t<F, decltype(error())>>;
     static_assert(detail::is_expected_specialization<G>::value, "or_else: F must return a specialization of expected");
     static_assert(std::is_same_v<typename G::value_type, void>,
                   "or_else: F must return expected with the same value_type");
@@ -2927,7 +2952,7 @@ constexpr auto expected<void, E>::or_else(F&& f) const& {
 template <class E>
 template <class F>
 constexpr auto expected<void, E>::or_else(F&& f) const&& {
-    using G = std::remove_cvref_t<std::invoke_result_t<F, const E&&>>;
+    using G = std::remove_cvref_t<std::invoke_result_t<F, decltype(std::move(unex_).error())>>;
     static_assert(detail::is_expected_specialization<G>::value, "or_else: F must return a specialization of expected");
     static_assert(std::is_same_v<typename G::value_type, void>,
                   "or_else: F must return expected with the same value_type");
@@ -2937,15 +2962,17 @@ constexpr auto expected<void, E>::or_else(F&& f) const&& {
 }
 
 //! \group void-monadic-transform-lval
+//! Let `U` be `remove_cv_t<invoke_result_t<F>>`.
 //! \constraints `is_constructible_v<E, decltype(error())>` is `true`.
-//! \mandates `U` is a valid value type for `expected`, where `U` is
-//! `remove_cv_t<invoke_result_t<F>>`.
+//! \mandates `U` is a valid value type for `expected`. If `is_void_v<U>` is
+//! `false`, the declaration `U u(invoke(std::forward<F>(f)));` is well-formed.
 //! \effects If `has_value()` is `false`, returns `expected<U, E>(unexpect,
-//! error())`. Otherwise, if `is_void_v<U>` is `false`, returns an
-//! `expected<U, E>` object whose `has_val` member is `true` and `val`
-//! member is direct-non-list-initialized with `invoke(std::forward<F>(f))`.
-//! Otherwise, evaluates `invoke(std::forward<F>(f))` and then returns
-//! `expected<U, E>()`.
+//! error())`. Otherwise, if `is_void_v<U>` is `false`, returns an `expected<U,
+//! E>` object whose `has_val` member is `true` and `val` member is
+//! direct-non-list-initialized with `invoke(std::forward<F>(f))`; if `U` is an
+//! lvalue reference type, `val` instead points to the object to which the
+//! result of that invocation refers. Otherwise, evaluates
+//! `invoke(std::forward<F>(f))` and then returns `expected<U, E>()`.
 template <class E>
 template <class F>
     requires std::is_constructible_v<E, E&>
@@ -2972,16 +2999,18 @@ constexpr auto expected<void, E>::transform(F&& f) & {
 }
 
 //! \group void-monadic-transform-rval
-//! \constraints `is_constructible_v<E, decltype(std::move(error()))>` is
+//! Let `U` be `remove_cv_t<invoke_result_t<F>>`.
+//! \constraints `is_constructible_v<E, decltype(std::move(unex).error())>` is
 //! `true`.
-//! \mandates `U` is a valid value type for `expected`, where `U` is
-//! `remove_cv_t<invoke_result_t<F>>`.
+//! \mandates `U` is a valid value type for `expected`. If `is_void_v<U>` is
+//! `false`, the declaration `U u(invoke(std::forward<F>(f)));` is well-formed.
 //! \effects If `has_value()` is `false`, returns `expected<U, E>(unexpect,
-//! std::move(error()))`. Otherwise, if `is_void_v<U>` is `false`, returns
+//! std::move(unex).error())`. Otherwise, if `is_void_v<U>` is `false`, returns
 //! an `expected<U, E>` object whose `has_val` member is `true` and `val`
-//! member is direct-non-list-initialized with `invoke(std::forward<F>(f))`.
-//! Otherwise, evaluates `invoke(std::forward<F>(f))` and then returns
-//! `expected<U, E>()`.
+//! member is direct-non-list-initialized with `invoke(std::forward<F>(f))`; if
+//! `U` is an lvalue reference type, `val` instead points to the object to
+//! which the result of that invocation refers. Otherwise, evaluates
+//! `invoke(std::forward<F>(f))` and then returns `expected<U, E>()`.
 template <class E>
 template <class F>
     requires std::is_constructible_v<E, E&&>
@@ -3062,8 +3091,7 @@ constexpr auto expected<void, E>::transform(F&& f) const&& {
 //! \group void-monadic-transform-error-lval
 //! \mandates `G` is a valid template argument for `unexpected` and the
 //! declaration `G g(invoke(std::forward<F>(f), error()));` is
-//! well-formed, where `G` is `remove_cv_t<invoke_result_t<F,
-//! decltype(error())>>`.
+//! well-formed.
 //! \returns If `has_value()` is `true`, `expected<T, G>()`; otherwise, an
 //! `expected<T, G>` object whose `has_val` member is `false` and `unex`
 //! member is direct-non-list-initialized with `invoke(std::forward<F>(f),
@@ -3071,11 +3099,12 @@ constexpr auto expected<void, E>::transform(F&& f) const&& {
 template <class E>
 template <class F>
 constexpr auto expected<void, E>::transform_error(F&& f) & {
-    using G = std::remove_cv_t<std::invoke_result_t<F, E&>>;
-    static_assert(std::is_object_v<G>, "transform_error: G must be an object type");
-    static_assert(!std::is_array_v<G>, "transform_error: G must not be an array type");
+    using G = std::remove_cv_t<std::invoke_result_t<F, decltype(error())>>;
+    static_assert(std::is_object_v<std::remove_reference_t<G>> && !std::is_rvalue_reference_v<G>,
+                  "transform_error: G must be an object type or an lvalue reference to one");
+    static_assert(!std::is_array_v<std::remove_reference_t<G>>, "transform_error: G must not be an array type");
     static_assert(std::is_same_v<G, std::remove_cv_t<G>>, "transform_error: G must not be cv-qualified");
-    static_assert(!detail::is_unexpected_specialization<G>::value,
+    static_assert(!detail::is_unexpected_specialization<std::remove_cvref_t<G>>::value,
                   "transform_error: G must not be a specialization of unexpected");
     if (has_val_)
         return expected<void, G>();
@@ -3084,21 +3113,21 @@ constexpr auto expected<void, E>::transform_error(F&& f) & {
 
 //! \group void-monadic-transform-error-rval
 //! \mandates `G` is a valid template argument for `unexpected` and the
-//! declaration `G g(invoke(std::forward<F>(f), std::move(error())));` is
-//! well-formed, where `G` is `remove_cv_t<invoke_result_t<F,
-//! decltype(std::move(error()))>>`.
+//! declaration `G g(invoke(std::forward<F>(f), std::move(unex).error()));` is
+//! well-formed.
 //! \returns If `has_value()` is `true`, `expected<T, G>()`; otherwise, an
 //! `expected<T, G>` object whose `has_val` member is `false` and `unex`
 //! member is direct-non-list-initialized with `invoke(std::forward<F>(f),
-//! std::move(error()))`.
+//! std::move(unex).error())`.
 template <class E>
 template <class F>
 constexpr auto expected<void, E>::transform_error(F&& f) && {
-    using G = std::remove_cv_t<std::invoke_result_t<F, E&&>>;
-    static_assert(std::is_object_v<G>, "transform_error: G must be an object type");
-    static_assert(!std::is_array_v<G>, "transform_error: G must not be an array type");
+    using G = std::remove_cv_t<std::invoke_result_t<F, decltype(std::move(unex_).error())>>;
+    static_assert(std::is_object_v<std::remove_reference_t<G>> && !std::is_rvalue_reference_v<G>,
+                  "transform_error: G must be an object type or an lvalue reference to one");
+    static_assert(!std::is_array_v<std::remove_reference_t<G>>, "transform_error: G must not be an array type");
     static_assert(std::is_same_v<G, std::remove_cv_t<G>>, "transform_error: G must not be cv-qualified");
-    static_assert(!detail::is_unexpected_specialization<G>::value,
+    static_assert(!detail::is_unexpected_specialization<std::remove_cvref_t<G>>::value,
                   "transform_error: G must not be a specialization of unexpected");
     if (has_val_)
         return expected<void, G>();
@@ -3109,11 +3138,12 @@ constexpr auto expected<void, E>::transform_error(F&& f) && {
 template <class E>
 template <class F>
 constexpr auto expected<void, E>::transform_error(F&& f) const& {
-    using G = std::remove_cv_t<std::invoke_result_t<F, const E&>>;
-    static_assert(std::is_object_v<G>, "transform_error: G must be an object type");
-    static_assert(!std::is_array_v<G>, "transform_error: G must not be an array type");
+    using G = std::remove_cv_t<std::invoke_result_t<F, decltype(error())>>;
+    static_assert(std::is_object_v<std::remove_reference_t<G>> && !std::is_rvalue_reference_v<G>,
+                  "transform_error: G must be an object type or an lvalue reference to one");
+    static_assert(!std::is_array_v<std::remove_reference_t<G>>, "transform_error: G must not be an array type");
     static_assert(std::is_same_v<G, std::remove_cv_t<G>>, "transform_error: G must not be cv-qualified");
-    static_assert(!detail::is_unexpected_specialization<G>::value,
+    static_assert(!detail::is_unexpected_specialization<std::remove_cvref_t<G>>::value,
                   "transform_error: G must not be a specialization of unexpected");
     if (has_val_)
         return expected<void, G>();
@@ -3124,11 +3154,12 @@ constexpr auto expected<void, E>::transform_error(F&& f) const& {
 template <class E>
 template <class F>
 constexpr auto expected<void, E>::transform_error(F&& f) const&& {
-    using G = std::remove_cv_t<std::invoke_result_t<F, const E&&>>;
-    static_assert(std::is_object_v<G>, "transform_error: G must be an object type");
-    static_assert(!std::is_array_v<G>, "transform_error: G must not be an array type");
+    using G = std::remove_cv_t<std::invoke_result_t<F, decltype(std::move(unex_).error())>>;
+    static_assert(std::is_object_v<std::remove_reference_t<G>> && !std::is_rvalue_reference_v<G>,
+                  "transform_error: G must be an object type or an lvalue reference to one");
+    static_assert(!std::is_array_v<std::remove_reference_t<G>>, "transform_error: G must not be an array type");
     static_assert(std::is_same_v<G, std::remove_cv_t<G>>, "transform_error: G must not be cv-qualified");
-    static_assert(!detail::is_unexpected_specialization<G>::value,
+    static_assert(!detail::is_unexpected_specialization<std::remove_cvref_t<G>>::value,
                   "transform_error: G must not be a specialization of unexpected");
     if (has_val_)
         return expected<void, G>();
@@ -3193,7 +3224,7 @@ class expected<T&, E> {
     using error_value_type = std::remove_cv_t<std::remove_reference_t<E>>;
 
   public:
-    using value_type      = T&;
+    using value_type      = T;
     using error_type      = E;
     using unexpected_type = unexpected<E>;
 
@@ -3236,12 +3267,13 @@ class expected<T&, E> {
     // Value constructor — takes U that can bind to T&
     //! \seebelow explicit
     //! \constraints `remove_cvref_t<U>` is not `in_place_t`, `expected`, or
-    //! a specialization of `unexpected`; `is_constructible_v<T&, U>` is
-    //! `true`; and `reference_constructs_from_temporary_v<T&, U>` is
-    //! `false`.
+    //! a specialization of `unexpected`; and `is_constructible_v<T&, U>` is
+    //! `true`.
     //! \effects Let `r` be the lvalue result of `T& r =
     //! std::forward<U>(u);`. Initializes `val` with `addressof(r)`.
     //! \ensures `has_value()` is `true`.
+    //! \remarks This constructor is defined as deleted if
+    //! `reference_constructs_from_temporary_v<T&, U>` is `true`.
     template <class U = T>
         requires(!std::is_same_v<std::remove_cvref_t<U>, std::in_place_t> &&
                  !std::is_same_v<std::remove_cvref_t<U>, expected<T&, E>> &&
@@ -3253,12 +3285,15 @@ class expected<T&, E> {
         val_ = std::addressof(r);
     }
 
-    // Deleted: binding a temporary to T& creates a dangling reference
-    //! \remarks A constructor for which
-    //! `reference_constructs_from_temporary_v<T&, U>` is `true` — one that
-    //! would bind `T&` to a temporary — is defined as deleted.
+    // Deleted: binding a temporary to T& creates a dangling reference.
+    // Represented in wording by the enabled overload above, whose \remarks
+    // says when it is deleted.
+    //! \merge
     template <class U>
-        requires(detail::reference_constructs_from_temporary_v<T&, U>)
+        requires(!std::is_same_v<std::remove_cvref_t<U>, std::in_place_t> &&
+                 !std::is_same_v<std::remove_cvref_t<U>, expected<T&, E>> &&
+                 !detail::is_unexpected_specialization<std::remove_cvref_t<U>>::value &&
+                 detail::reference_constructs_from_temporary_v<T&, U>)
     constexpr expected(U&&) = BEMAN_EXPECTED_DELETE_MSG(
         "expected<T&,E>: argument would bind a temporary that dangles; pass an lvalue reference");
 
@@ -4080,6 +4115,8 @@ constexpr bool expected<T&, E>::has_value() const noexcept {
     return has_val_;
 }
 
+//! \freestanding-deleted
+//! \mandates `is_copy_constructible_v<error_value_type>` is `true`.
 //! \returns `*val` if `has_value()` is `true`.
 //! \throws `bad_expected_access(as_const(error()))` if `has_value()` is
 //! `false`.
@@ -4091,8 +4128,12 @@ constexpr T& expected<T&, E>::value() const& {
     return *val_;
 }
 
+//! \freestanding-deleted
+//! \mandates `is_copy_constructible_v<error_value_type>` is `true` and
+//! `is_constructible_v<error_value_type,
+//! decltype(std::move(unex).error())>` is `true`.
 //! \returns `*val` if `has_value()` is `true`.
-//! \throws `bad_expected_access(std::move(error()))` if `has_value()` is
+//! \throws `bad_expected_access(std::move(unex).error())` if `has_value()` is
 //! `false`.
 template <class T, class E>
 constexpr T& expected<T&, E>::value() && {
@@ -4151,11 +4192,11 @@ constexpr E&& expected<T&, E>::error() && noexcept {
     return std::move(unex_).error();
 }
 
-//! \mandates `is_convertible_v<T&, remove_cv_t<T>>` and
-//! `is_convertible_v<U, remove_cv_t<T>>` are `true`.
-//! \returns `has_value() ? static_cast<remove_cv_t<T>>(*val) :
-//! static_cast<remove_cv_t<T>>(std::forward<U>(def))`. The result is an
-//! object, never a reference.
+//! \mandates `is_convertible_v<T&, X>` and `is_convertible_v<U, X>` are
+//! `true`.
+//! \returns `has_value() ? static_cast<X>(*val) :
+//! static_cast<X>(std::forward<U>(def))`. The result is an object, never a
+//! reference.
 template <class T, class E>
 template <class U>
     requires(std::is_object_v<T> && !std::is_array_v<T>)
@@ -4181,7 +4222,7 @@ constexpr typename expected<T&, E>::error_value_type expected<T&, E>::error_or(G
 }
 
 //! \returns `std::forward<G>(def)` if `has_value()` is `true`,
-//! `std::move(error())` otherwise. The result is an object, never a
+//! `std::move(unex).error()` otherwise. The result is an object, never a
 //! reference.
 template <class T, class E>
 template <class G>
@@ -4197,11 +4238,10 @@ constexpr typename expected<T&, E>::error_value_type expected<T&, E>::error_or(G
 
 //! \group ref-monadic-and-then-lval
 //! \constraints `is_constructible_v<E, decltype(error())>` is `true`.
-//! \mandates `remove_cvref_t<invoke_result_t<F, T&>>` is a specialization
-//! of `expected` and its `error_type` is the same type as `E`.
+//! \mandates `U` is a specialization of `expected` and
+//! `is_same_v<typename U::error_type, E>` is `true`.
 //! \effects Equivalent to: `if (has_value()) return
 //! invoke(std::forward<F>(f), *val); else return U(unexpect, error());`
-//! where `U` is `remove_cvref_t<invoke_result_t<F, T&>>`.
 //! \remarks The member templates `and_then`, `or_else`, `transform`, and
 //! `transform_error` behave as specified for the primary template, with
 //! one difference: the value is passed to the callable as `T&` for every
@@ -4223,14 +4263,13 @@ constexpr auto expected<T&, E>::and_then(F&& f) & {
 }
 
 //! \group ref-monadic-and-then-rval
-//! \constraints `is_constructible_v<E, decltype(std::move(error()))>` is
+//! \constraints `is_constructible_v<E, decltype(std::move(unex).error())>` is
 //! `true`.
-//! \mandates `remove_cvref_t<invoke_result_t<F, T&>>` is a specialization
-//! of `expected` and its `error_type` is the same type as `E`.
+//! \mandates `U` is a specialization of `expected` and
+//! `is_same_v<typename U::error_type, E>` is `true`.
 //! \effects Equivalent to: `if (has_value()) return
 //! invoke(std::forward<F>(f), *val); else return U(unexpect,
-//! std::move(error()));` where `U` is `remove_cvref_t<invoke_result_t<F,
-//! T&>>`.
+//! std::move(unex).error());`
 template <class T, class E>
 template <class F>
     requires std::is_constructible_v<E, E&&>
@@ -4276,38 +4315,32 @@ constexpr auto expected<T&, E>::and_then(F&& f) const&& {
 }
 
 //! \group ref-monadic-or-else-lval
-//! \mandates `remove_cvref_t<invoke_result_t<F, decltype(error())>>` is a
-//! specialization of `expected` and its `value_type` is the same type as
-//! `T&`.
+//! \mandates `G` is `expected<T&, X>` for some type `X`.
 //! \effects Equivalent to: `if (has_value()) return G(*val); else return
-//! invoke(std::forward<F>(f), error());` where `G` is
-//! `remove_cvref_t<invoke_result_t<F, decltype(error())>>`.
+//! invoke(std::forward<F>(f), error());`
 template <class T, class E>
 template <class F>
 constexpr auto expected<T&, E>::or_else(F&& f) & {
-    using G = std::remove_cvref_t<std::invoke_result_t<F, E&>>;
+    using G = std::remove_cvref_t<std::invoke_result_t<F, decltype(error())>>;
     static_assert(detail::is_expected_specialization<G>::value, "or_else: F must return a specialization of expected");
-    static_assert(std::is_same_v<typename G::value_type, value_type>,
-                  "or_else: F must return expected with the same value_type");
+    static_assert(std::is_same_v<G, expected<T&, typename G::error_type>>,
+                  "or_else: F must return expected<T&, X> for some X");
     if (has_val_)
         return G(*val_);
     return std::invoke(std::forward<F>(f), unex_.error());
 }
 
 //! \group ref-monadic-or-else-rval
-//! \mandates `remove_cvref_t<invoke_result_t<F,
-//! decltype(std::move(error()))>>` is a specialization of `expected` and
-//! its `value_type` is the same type as `T&`.
+//! \mandates `G` is `expected<T&, X>` for some type `X`.
 //! \effects Equivalent to: `if (has_value()) return G(*val); else return
-//! invoke(std::forward<F>(f), std::move(error()));` where `G` is
-//! `remove_cvref_t<invoke_result_t<F, decltype(std::move(error()))>>`.
+//! invoke(std::forward<F>(f), std::move(unex).error());`
 template <class T, class E>
 template <class F>
 constexpr auto expected<T&, E>::or_else(F&& f) && {
-    using G = std::remove_cvref_t<std::invoke_result_t<F, E&&>>;
+    using G = std::remove_cvref_t<std::invoke_result_t<F, decltype(std::move(unex_).error())>>;
     static_assert(detail::is_expected_specialization<G>::value, "or_else: F must return a specialization of expected");
-    static_assert(std::is_same_v<typename G::value_type, value_type>,
-                  "or_else: F must return expected with the same value_type");
+    static_assert(std::is_same_v<G, expected<T&, typename G::error_type>>,
+                  "or_else: F must return expected<T&, X> for some X");
     if (has_val_)
         return G(*val_);
     return std::invoke(std::forward<F>(f), std::move(unex_).error());
@@ -4317,10 +4350,10 @@ constexpr auto expected<T&, E>::or_else(F&& f) && {
 template <class T, class E>
 template <class F>
 constexpr auto expected<T&, E>::or_else(F&& f) const& {
-    using G = std::remove_cvref_t<std::invoke_result_t<F, const E&>>;
+    using G = std::remove_cvref_t<std::invoke_result_t<F, decltype(error())>>;
     static_assert(detail::is_expected_specialization<G>::value, "or_else: F must return a specialization of expected");
-    static_assert(std::is_same_v<typename G::value_type, value_type>,
-                  "or_else: F must return expected with the same value_type");
+    static_assert(std::is_same_v<G, expected<T&, typename G::error_type>>,
+                  "or_else: F must return expected<T&, X> for some X");
     if (has_val_)
         return G(*val_);
     return std::invoke(std::forward<F>(f), unex_.error());
@@ -4330,21 +4363,28 @@ constexpr auto expected<T&, E>::or_else(F&& f) const& {
 template <class T, class E>
 template <class F>
 constexpr auto expected<T&, E>::or_else(F&& f) const&& {
-    using G = std::remove_cvref_t<std::invoke_result_t<F, const E&&>>;
+    using G = std::remove_cvref_t<std::invoke_result_t<F, decltype(std::move(unex_).error())>>;
     static_assert(detail::is_expected_specialization<G>::value, "or_else: F must return a specialization of expected");
-    static_assert(std::is_same_v<typename G::value_type, value_type>,
-                  "or_else: F must return expected with the same value_type");
+    static_assert(std::is_same_v<G, expected<T&, typename G::error_type>>,
+                  "or_else: F must return expected<T&, X> for some X");
     if (has_val_)
         return G(*val_);
     return std::invoke(std::forward<F>(f), std::move(unex_).error());
 }
 
 //! \group ref-monadic-transform-lval
+//! Let `U` be `remove_cv_t<invoke_result_t<F, T&>>`.
 //! \constraints `is_constructible_v<E, decltype(error())>` is `true`.
-//! \effects Equivalent to: `if (!has_value()) return U(unexpect,
-//! error()); else return expected<U2, E>(in_place,
-//! invoke(std::forward<F>(f), *val));` where `U2` is
-//! `remove_cv_t<invoke_result_t<F, T&>>` and `U` is `expected<U2, E>`.
+//! \mandates `U` is a valid value type for `expected`. If `is_void_v<U>` is
+//! `false`, the declaration `U u(invoke(std::forward<F>(f), *val));` is
+//! well-formed.
+//! \effects If `has_value()` is `false`, returns `expected<U, E>(unexpect,
+//! error())`. Otherwise, if `is_void_v<U>` is `false`, returns an `expected<U,
+//! E>` object whose `has_val` member is `true` and `val` member is
+//! direct-non-list-initialized with `invoke(std::forward<F>(f), *val)`; if `U`
+//! is an lvalue reference type, `val` instead points to the object to which
+//! the result of that invocation refers. Otherwise, evaluates
+//! `invoke(std::forward<F>(f), *val)` and then returns `expected<U, E>()`.
 template <class T, class E>
 template <class F>
     requires std::is_constructible_v<E, E&>
@@ -4371,12 +4411,19 @@ constexpr auto expected<T&, E>::transform(F&& f) & {
 }
 
 //! \group ref-monadic-transform-rval
-//! \constraints `is_constructible_v<E, decltype(std::move(error()))>` is
+//! Let `U` be `remove_cv_t<invoke_result_t<F, T&>>`.
+//! \constraints `is_constructible_v<E, decltype(std::move(unex).error())>` is
 //! `true`.
-//! \effects Equivalent to: `if (!has_value()) return U(unexpect,
-//! std::move(error())); else return expected<U2, E>(in_place,
-//! invoke(std::forward<F>(f), *val));` where `U2` is
-//! `remove_cv_t<invoke_result_t<F, T&>>` and `U` is `expected<U2, E>`.
+//! \mandates `U` is a valid value type for `expected`. If `is_void_v<U>` is
+//! `false`, the declaration `U u(invoke(std::forward<F>(f), *val));` is
+//! well-formed.
+//! \effects If `has_value()` is `false`, returns `expected<U, E>(unexpect,
+//! std::move(unex).error())`. Otherwise, if `is_void_v<U>` is `false`, returns
+//! an `expected<U, E>` object whose `has_val` member is `true` and `val`
+//! member is direct-non-list-initialized with `invoke(std::forward<F>(f),
+//! *val)`; if `U` is an lvalue reference type, `val` instead points to the
+//! object to which the result of that invocation refers. Otherwise, evaluates
+//! `invoke(std::forward<F>(f), *val)` and then returns `expected<U, E>()`.
 template <class T, class E>
 template <class F>
     requires std::is_constructible_v<E, E&&>
@@ -4455,18 +4502,18 @@ constexpr auto expected<T&, E>::transform(F&& f) const&& {
 }
 
 //! \group ref-monadic-transform-error-lval
-//! \effects Equivalent to: `if (has_value()) return G(*val); else return
-//! expected<T&, G2>(unexpect, invoke(std::forward<F>(f), error()));`
-//! where `G2` is `remove_cv_t<invoke_result_t<F, decltype(error())>>` and
-//! `G` is `expected<T&, G2>`.
+//! \effects Equivalent to: `if (has_value()) return expected<T&, G>(*val);
+//! else return expected<T&, G>(unexpect, invoke(std::forward<F>(f),
+//! error()));`
 template <class T, class E>
 template <class F>
 constexpr auto expected<T&, E>::transform_error(F&& f) & {
-    using G = std::remove_cv_t<std::invoke_result_t<F, E&>>;
-    static_assert(std::is_object_v<G>, "transform_error: G must be an object type");
-    static_assert(!std::is_array_v<G>, "transform_error: G must not be an array type");
+    using G = std::remove_cv_t<std::invoke_result_t<F, decltype(error())>>;
+    static_assert(std::is_object_v<std::remove_reference_t<G>> && !std::is_rvalue_reference_v<G>,
+                  "transform_error: G must be an object type or an lvalue reference to one");
+    static_assert(!std::is_array_v<std::remove_reference_t<G>>, "transform_error: G must not be an array type");
     static_assert(std::is_same_v<G, std::remove_cv_t<G>>, "transform_error: G must not be cv-qualified");
-    static_assert(!detail::is_unexpected_specialization<G>::value,
+    static_assert(!detail::is_unexpected_specialization<std::remove_cvref_t<G>>::value,
                   "transform_error: G must not be a specialization of unexpected");
     if (has_val_)
         return expected<T&, G>(*val_);
@@ -4474,19 +4521,18 @@ constexpr auto expected<T&, E>::transform_error(F&& f) & {
 }
 
 //! \group ref-monadic-transform-error-rval
-//! \effects Equivalent to: `if (has_value()) return G(*val); else return
-//! expected<T&, G2>(unexpect, invoke(std::forward<F>(f),
-//! std::move(error())));` where `G2` is
-//! `remove_cv_t<invoke_result_t<F, decltype(std::move(error()))>>` and
-//! `G` is `expected<T&, G2>`.
+//! \effects Equivalent to: `if (has_value()) return expected<T&, G>(*val);
+//! else return expected<T&, G>(unexpect, invoke(std::forward<F>(f),
+//! std::move(unex).error()));`
 template <class T, class E>
 template <class F>
 constexpr auto expected<T&, E>::transform_error(F&& f) && {
-    using G = std::remove_cv_t<std::invoke_result_t<F, E&&>>;
-    static_assert(std::is_object_v<G>, "transform_error: G must be an object type");
-    static_assert(!std::is_array_v<G>, "transform_error: G must not be an array type");
+    using G = std::remove_cv_t<std::invoke_result_t<F, decltype(std::move(unex_).error())>>;
+    static_assert(std::is_object_v<std::remove_reference_t<G>> && !std::is_rvalue_reference_v<G>,
+                  "transform_error: G must be an object type or an lvalue reference to one");
+    static_assert(!std::is_array_v<std::remove_reference_t<G>>, "transform_error: G must not be an array type");
     static_assert(std::is_same_v<G, std::remove_cv_t<G>>, "transform_error: G must not be cv-qualified");
-    static_assert(!detail::is_unexpected_specialization<G>::value,
+    static_assert(!detail::is_unexpected_specialization<std::remove_cvref_t<G>>::value,
                   "transform_error: G must not be a specialization of unexpected");
     if (has_val_)
         return expected<T&, G>(*val_);
@@ -4497,11 +4543,12 @@ constexpr auto expected<T&, E>::transform_error(F&& f) && {
 template <class T, class E>
 template <class F>
 constexpr auto expected<T&, E>::transform_error(F&& f) const& {
-    using G = std::remove_cv_t<std::invoke_result_t<F, const E&>>;
-    static_assert(std::is_object_v<G>, "transform_error: G must be an object type");
-    static_assert(!std::is_array_v<G>, "transform_error: G must not be an array type");
+    using G = std::remove_cv_t<std::invoke_result_t<F, decltype(error())>>;
+    static_assert(std::is_object_v<std::remove_reference_t<G>> && !std::is_rvalue_reference_v<G>,
+                  "transform_error: G must be an object type or an lvalue reference to one");
+    static_assert(!std::is_array_v<std::remove_reference_t<G>>, "transform_error: G must not be an array type");
     static_assert(std::is_same_v<G, std::remove_cv_t<G>>, "transform_error: G must not be cv-qualified");
-    static_assert(!detail::is_unexpected_specialization<G>::value,
+    static_assert(!detail::is_unexpected_specialization<std::remove_cvref_t<G>>::value,
                   "transform_error: G must not be a specialization of unexpected");
     if (has_val_)
         return expected<T&, G>(*val_);
@@ -4512,11 +4559,12 @@ constexpr auto expected<T&, E>::transform_error(F&& f) const& {
 template <class T, class E>
 template <class F>
 constexpr auto expected<T&, E>::transform_error(F&& f) const&& {
-    using G = std::remove_cv_t<std::invoke_result_t<F, const E&&>>;
-    static_assert(std::is_object_v<G>, "transform_error: G must be an object type");
-    static_assert(!std::is_array_v<G>, "transform_error: G must not be an array type");
+    using G = std::remove_cv_t<std::invoke_result_t<F, decltype(std::move(unex_).error())>>;
+    static_assert(std::is_object_v<std::remove_reference_t<G>> && !std::is_rvalue_reference_v<G>,
+                  "transform_error: G must be an object type or an lvalue reference to one");
+    static_assert(!std::is_array_v<std::remove_reference_t<G>>, "transform_error: G must not be an array type");
     static_assert(std::is_same_v<G, std::remove_cv_t<G>>, "transform_error: G must not be cv-qualified");
-    static_assert(!detail::is_unexpected_specialization<G>::value,
+    static_assert(!detail::is_unexpected_specialization<std::remove_cvref_t<G>>::value,
                   "transform_error: G must not be a specialization of unexpected");
     if (has_val_)
         return expected<T&, G>(*val_);

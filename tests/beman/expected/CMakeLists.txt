@@ -215,8 +215,13 @@ beman_add_xfail_compile_test(
     LINK_LIBRARIES beman::expected
 )
 beman_add_xfail_compile_test(
-    transform_error_ref_result_fail
-    SOURCE transform_error_ref_result_fail.test.cpp
+    or_else_returns_reference_fail
+    SOURCE or_else_returns_reference_fail.test.cpp
+    LINK_LIBRARIES beman::expected
+)
+beman_add_xfail_compile_test(
+    transform_error_rvalue_ref_result_fail
+    SOURCE transform_error_rvalue_ref_result_fail.test.cpp
     LINK_LIBRARIES beman::expected
 )
 
@@ -294,6 +299,11 @@ beman_add_xfail_compile_test(
     SOURCE expected_ref_or_else_wrong_value_type_fail.test.cpp
     LINK_LIBRARIES beman::expected
 )
+beman_add_xfail_compile_test(
+    expected_ref_or_else_returns_value_fail
+    SOURCE expected_ref_or_else_returns_value_fail.test.cpp
+    LINK_LIBRARIES beman::expected
+)
 
 # Step 9 — expected<T&, E&> dangling prevention and no-default constraint
 beman_add_xfail_compile_test(
@@ -361,8 +371,8 @@ beman_add_xfail_compile_test(
     LINK_LIBRARIES beman::expected
 )
 beman_add_xfail_compile_test(
-    expected_ref_transform_error_ref_result_fail
-    SOURCE expected_ref_transform_error_ref_result_fail.test.cpp
+    expected_ref_transform_error_rvalue_ref_result_fail
+    SOURCE expected_ref_transform_error_rvalue_ref_result_fail.test.cpp
     LINK_LIBRARIES beman::expected
 )
 
@@ -410,8 +420,8 @@ beman_add_xfail_compile_test(
     LINK_LIBRARIES beman::expected
 )
 beman_add_xfail_compile_test(
-    expected_ref_e_transform_error_ref_result_fail
-    SOURCE expected_ref_e_transform_error_ref_result_fail.test.cpp
+    expected_ref_e_transform_error_rvalue_ref_result_fail
+    SOURCE expected_ref_e_transform_error_rvalue_ref_result_fail.test.cpp
     LINK_LIBRARIES beman::expected
 )
 
@@ -459,8 +469,8 @@ beman_add_xfail_compile_test(
     LINK_LIBRARIES beman::expected
 )
 beman_add_xfail_compile_test(
-    expected_ref_both_transform_error_ref_result_fail
-    SOURCE expected_ref_both_transform_error_ref_result_fail.test.cpp
+    expected_ref_both_transform_error_rvalue_ref_result_fail
+    SOURCE expected_ref_both_transform_error_rvalue_ref_result_fail.test.cpp
     LINK_LIBRARIES beman::expected
 )
 

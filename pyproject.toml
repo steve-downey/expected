@@ -14,7 +14,7 @@ dev = [
     "pre-commit>=4.5.1",
     # Generates papers/wording from the headers. The version is the one the
     # checked-in wording was generated with; see SPECGEN in the Makefile.
-    "beman-specgen==0.47.2; sys_platform == 'linux' and platform_machine == 'x86_64'",
+    "beman-specgen==0.58.9; sys_platform == 'linux' and platform_machine == 'x86_64'",
 ]
 
 [tool.codespell]
