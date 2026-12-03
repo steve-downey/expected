@@ -632,16 +632,22 @@ handler that needs the dynamic type should test \tcode{has_value()} and use
 \tcode{error()}, which returns the reference.
 
 What \tcode{bad_expected_access<E>} asks of an object \tcode{E} is a question
-the working draft already has \cite{LWG3688}, and this paper does not answer
-it differently. For a reference error the same requirements fall on the type
-referred to, and nothing is added to them.
+the working draft already has. \cite{LWG3843} settled that \tcode{value()} is
+ill-formed where the error cannot be copied into the exception, and
+\cite{LWG3688}, on the exception specifications of
+\tcode{bad_expected_access}'s copy and move members when \tcode{E}'s can
+throw, is open. This paper answers neither differently. For a reference error
+the same requirements fall on the type referred to, and nothing is added to
+them.
 
 \section{No change to existing exception specifications}
 
 The operations this paper adds that only store a pointer are
 \keyword{noexcept}: binding a reference value or a reference error, and
-rebinding one. They cannot throw, and \tcode{optional<T\&>} declares its own
-the same way.
+rebinding one. They cannot throw. \tcode{optional<T\&>} does the same: its
+converting constructors and \tcode{emplace} have a conditional exception
+specification, and its copy, its assignment and \tcode{swap} are
+\keyword{noexcept}.
 
 The declarations the working draft already has are not touched. Construction
 and assignment from \tcode{unexpected<G>} for an object \tcode{E}, the

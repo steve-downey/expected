@@ -357,8 +357,11 @@ not it is engaged.
 **Log.**
 
 - 2026-12-03. Confirmed. Steve: a difference in behaviour that depends on
-  the run-time state is what decided rebind for `optional<T&>`, and
-  JeanHeyd Meneide's survey, P1683, calls assign-through a bug farm for it.
+  the run-time state is what decided rebind for `optional<T&>`, with
+  JeanHeyd Meneide's survey calling it a bug farm. Checked against
+  P1683R0 the same day: it calls assign-through "harmful to programmers
+  due to its change-of-behavior depending purely on a runtime property
+  (engaged vs. unengaged)" and "bug-prone". "Bug farm" is not its wording.
   The same reason rules out a source that is accepted or refused by what it
   holds.
 
