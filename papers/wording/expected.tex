@@ -483,6 +483,206 @@ constexpr const char* what() const noexcept override;
 An \impldef{return value of \tcode{bad_expected_access<void>::what}} \ntbs{}, which during constant evaluation is encoded with the ordinary literal encoding\iref{lex.ccon}.
 \end{itemdescr}
 
+\rSec2[expected.holder]{Exposition-only class template \tcode{error-holder}}
+
+\begin{codeblock}
+namespace std {
+  template<class E>
+  class @\exposid{error-holder}@ {
+  public:
+    template<class Err = E> constexpr explicit @\exposid{error-holder}@(Err&& e);
+
+    template<class... Args> constexpr explicit @\exposid{error-holder}@(in_place_t, Args&&... args);
+
+    template<class U, class... Args>
+    constexpr explicit @\exposid{error-holder}@(in_place_t, initializer_list<U> il, Args&&... args);
+
+    constexpr const E& error() const& noexcept;
+    constexpr E& error() & noexcept;
+    constexpr const E&& error() const&& noexcept;
+    constexpr E&& error() && noexcept;
+
+    friend constexpr void swap(@\exposid{error-holder}@& x,
+                               @\exposid{error-holder}@& y) noexcept(is_nothrow_swappable_v<E>);
+  }; // \expos
+}
+\end{codeblock}
+
+\pnum
+The class template \tcode{error-holder} is how an \tcode{expected} object stores its error. An object of type \tcode{error-holder<E>} contains an object of type \tcode{E}.
+
+\pnum
+A program that instantiates the definition of \tcode{error-holder} for a type that is not a valid template argument for \tcode{unexpected} is ill-formed.
+
+\indexlibraryctor{error_holder}%
+\begin{itemdecl}
+template<class Err = E>
+  constexpr explicit @\exposid{error-holder}@(Err&& e);
+\end{itemdecl}
+
+\begin{itemdescr}
+\pnum
+\constraints
+\begin{itemize}
+\item \tcode{is_same_v<remove_cvref_t<Err>, error-holder>} is \tcode{false}; and
+\item \tcode{is_same_v<remove_cvref_t<Err>, in_place_t>} is \tcode{false}; and
+\item \tcode{is_constructible_v<E, Err>} is \tcode{true}.
+\end{itemize}
+
+\pnum
+\effects
+Direct-non-list-initializes the contained object with \tcode{std::forward<Err>(e)}.
+\end{itemdescr}
+
+\indexlibraryctor{error_holder}%
+\begin{itemdecl}
+template<class... Args>
+  constexpr explicit @\exposid{error-holder}@(in_place_t, Args&&... args);
+\end{itemdecl}
+
+\begin{itemdescr}
+\pnum
+\constraints
+\tcode{is_constructible_v<E, Args...>} is \tcode{true}.
+
+\pnum
+\effects
+Direct-non-list-initializes the contained object with \tcode{std::forward<Args>(args)...}.
+\end{itemdescr}
+
+\indexlibraryctor{error_holder}%
+\begin{itemdecl}
+template<class U, class... Args>
+  constexpr explicit @\exposid{error-holder}@(in_place_t, initializer_list<U> il, Args&&... args);
+\end{itemdecl}
+
+\begin{itemdescr}
+\pnum
+\constraints
+\tcode{is_constructible_v<E, initializer_list<U>\&, Args...>} is \tcode{true}.
+
+\pnum
+\effects
+Direct-non-list-initializes the contained object with \tcode{il, std::forward<Args>(args)...}.
+\end{itemdescr}
+
+\indexlibrarymember{error}{error_holder}%
+\begin{itemdecl}
+constexpr const E& error() const& noexcept;
+constexpr E& error() & noexcept;
+\end{itemdecl}
+
+\begin{itemdescr}
+\pnum
+\returns
+The contained object.
+\end{itemdescr}
+
+\indexlibrarymember{error}{error_holder}%
+\begin{itemdecl}
+constexpr const E&& error() const&& noexcept;
+constexpr E&& error() && noexcept;
+\end{itemdecl}
+
+\begin{itemdescr}
+\pnum
+\returns
+\tcode{std::move} of the contained object.
+\end{itemdescr}
+
+\indexlibraryglobal{swap}%
+\begin{itemdecl}
+friend constexpr void swap(@\exposid{error-holder}@& x, @\exposid{error-holder}@& y) noexcept(is_nothrow_swappable_v<E>);
+\end{itemdecl}
+
+\begin{itemdescr}
+\pnum
+\constraints
+\tcode{is_swappable_v<E>} is \tcode{true}.
+
+\pnum
+\effects
+Swaps the contained objects of \tcode{x} and \tcode{y}.
+\end{itemdescr}
+
+\begin{codeblock}
+namespace std {
+  template<class E>
+  class @\exposid{error-holder}@<E&> {
+  public:
+    template<class G> constexpr explicit @\exposid{error-holder}@(G&& e) noexcept;
+
+    template<class G> constexpr explicit @\exposid{error-holder}@(in_place_t, G&& e) noexcept;
+
+    constexpr E& error() const noexcept;
+
+    friend constexpr void swap(@\exposid{error-holder}@& x, @\exposid{error-holder}@& y) noexcept;
+  }; // \expos
+}
+\end{codeblock}
+
+\pnum
+An object of type \tcode{error-holder<E\&>} holds a pointer to an object of type \tcode{E}, which it does not own. Copying, assigning and swapping it change which object it refers to, and do not access that object.
+
+\indexlibraryctor{error_holder}%
+\begin{itemdecl}
+template<class G>
+  constexpr explicit @\exposid{error-holder}@(G&& e) noexcept;
+\end{itemdecl}
+
+\begin{itemdescr}
+\pnum
+\constraints
+\begin{itemize}
+\item \tcode{is_same_v<remove_cvref_t<G>, error-holder>} is \tcode{false}; and
+\item \tcode{is_same_v<remove_cvref_t<G>, in_place_t>} is \tcode{false}; and
+\item \tcode{is_constructible_v<E\&, G>} is \tcode{true}; and
+\item \tcode{reference_constructs_from_temporary_v<E\&, G>} is \tcode{false}.
+\end{itemize}
+
+\pnum
+\effects
+The holder refers to the object that \tcode{static_cast<E\&>( std::forward<G>(e))} refers to.
+\end{itemdescr}
+
+\indexlibraryctor{error_holder}%
+\begin{itemdecl}
+template<class G>
+  constexpr explicit @\exposid{error-holder}@(in_place_t, G&& e) noexcept;
+\end{itemdecl}
+
+\begin{itemdescr}
+\pnum
+\constraints
+\tcode{is_constructible_v<E\&, G>} is \tcode{true} and \tcode{reference_constructs_from_temporary_v<E\&, G>} is \tcode{false}.
+
+\pnum
+\effects
+The holder refers to the object that \tcode{static_cast<E\&>( std::forward<G>(e))} refers to.
+\end{itemdescr}
+
+\indexlibrarymember{error}{error_holder}%
+\begin{itemdecl}
+constexpr E& error() const noexcept;
+\end{itemdecl}
+
+\begin{itemdescr}
+\pnum
+\returns
+A reference to the object the holder refers to.
+\end{itemdescr}
+
+\indexlibraryglobal{swap}%
+\begin{itemdecl}
+friend constexpr void swap(@\exposid{error-holder}@& x, @\exposid{error-holder}@& y) noexcept;
+\end{itemdecl}
+
+\begin{itemdescr}
+\pnum
+\effects
+Exchanges which objects \tcode{x} and \tcode{y} refer to.
+\end{itemdescr}
+
 \rSec2[expected.expected]{Class template \tcode{expected}}
 
 \rSec3[expected.object.general]{General}
@@ -671,8 +871,8 @@ namespace std {
   private:
     bool @\exposid{has_val}@; // \expos
     union {
-      T @\exposid{val}@;              // \expos
-      unexpected<E> @\exposid{unex}@; // \expos
+      T @\exposid{val}@;                // \expos
+      @\exposid{error-holder}@<E> @\exposid{unex}@; // \expos
     };
   };
 }
@@ -682,7 +882,7 @@ namespace std {
 Any object of type \tcode{expected<T, E>} either contains a value of type \tcode{T} or a value of type \tcode{E} nested within\iref{intro.object} it. Member \exposid{has_val} indicates whether the \tcode{expected<T, E>} object contains an object of type \tcode{T}.
 
 \pnum
-When \tcode{has_value()} is \tcode{false}, the error is \tcode{\exposid{unex}.error()}. The error is held as an \tcode{unexpected<E>}, and not as an \tcode{E}, so that \tcode{E} may be an lvalue reference type: an \tcode{E\&} cannot be a union member, whereas \tcode{unexpected<E\&>} holds a pointer to an external object\iref{expected.un.ref}.
+When \tcode{has_value()} is \tcode{false}, the error is \tcode{\exposid{unex}.error()}. The error is held in an \tcode{error-holder<E>}\iref{expected.holder}, and not as an \tcode{E}, so that \tcode{E} may be an lvalue reference type: an \tcode{E\&} cannot be a union member, whereas \tcode{error-holder<E\&>} holds a pointer to an external object.
 
 \pnum
 A type \tcode{T} is a \term{valid value type for \tcode{expected}}, if \tcode{remove_cv_t<T>} is \tcode{void} or a complete non-array object type that is not \tcode{in_place_t}, \tcode{unexpect_t}, or a specialization of \tcode{unexpected}, or if \tcode{T} is an lvalue reference to an object type that is not an array type\iref{expected.ref.general}. A program which instantiates class template \tcode{expected<T, E>} with an argument \tcode{T} that is not a valid value type for \tcode{expected} is ill-formed. A program that instantiates the definition of the template \tcode{expected<T, E>} with a type for the \tcode{E} parameter that is not a valid template argument for \tcode{unexpected} is ill-formed.
@@ -1154,7 +1354,7 @@ template<class G>
 
 \pnum
 \effects
-If \tcode{has_value()} is \tcode{true}, equivalent to: \tcode{reinit-expected(\exposid{unex}, \exposid{val}, e.error()); \exposid{has_val} = false;} Otherwise, equivalent to: \tcode{\exposid{unex} = unexpected<E>(e.error());}
+If \tcode{has_value()} is \tcode{true}, equivalent to: \tcode{reinit-expected(\exposid{unex}, \exposid{val}, e.error()); \exposid{has_val} = false;} Otherwise, equivalent to: \tcode{\exposid{unex}.error() = e.error();}
 
 \pnum
 \returns
@@ -1929,7 +2129,7 @@ namespace std {
   private:
     bool @\exposid{has_val}@; // \expos
     union {
-      unexpected<E> @\exposid{unex}@; // \expos
+      @\exposid{error-holder}@<E> @\exposid{unex}@; // \expos
     };
   };
 }
@@ -1939,7 +2139,7 @@ namespace std {
 Any object of type \tcode{expected<T, E>} either represents a value of type \tcode{T}, or contains a value of type \tcode{E} nested within\iref{intro.object} it. Member \exposid{has_val} indicates whether the \tcode{expected<T, E>} object represents a value of type \tcode{T}.
 
 \pnum
-When \tcode{has_value()} is \tcode{false}, the error is \tcode{\exposid{unex}.error()}. The error is held as an \tcode{unexpected<E>}, and not as an \tcode{E}, so that \tcode{E} may be an lvalue reference type: an \tcode{E\&} cannot be a union member, whereas \tcode{unexpected<E\&>} holds a pointer to an external object\iref{expected.un.ref}.
+When \tcode{has_value()} is \tcode{false}, the error is \tcode{\exposid{unex}.error()}. The error is held in an \tcode{error-holder<E>}\iref{expected.holder}, and not as an \tcode{E}, so that \tcode{E} may be an lvalue reference type: an \tcode{E\&} cannot be a union member, whereas \tcode{error-holder<E\&>} holds a pointer to an external object.
 
 \pnum
 A program that instantiates the definition of the template \tcode{expected<T, E>} with a type for the \tcode{E} parameter that is not a valid template argument for \tcode{unexpected} is ill-formed.
@@ -2306,7 +2506,7 @@ template<class G>
 
 \pnum
 \effects
-If \tcode{has_value()} is \tcode{true}, equivalent to: \tcode{construct_at(addressof(\exposid{unex}), e.error()); \exposid{has_val} = false;} Otherwise, equivalent to: \tcode{\exposid{unex} = unexpected<E>(e.error());}
+If \tcode{has_value()} is \tcode{true}, equivalent to: \tcode{construct_at(addressof(\exposid{unex}), e.error()); \exposid{has_val} = false;} Otherwise, equivalent to: \tcode{\exposid{unex}.error() = e.error();}
 
 \pnum
 \returns
@@ -2956,8 +3156,8 @@ namespace std {
   private:
     bool @\exposid{has_val}@; // \expos
     union {
-      T* @\exposid{val}@;             // \expos
-      unexpected<E> @\exposid{unex}@; // \expos
+      T* @\exposid{val}@;               // \expos
+      @\exposid{error-holder}@<E> @\exposid{unex}@; // \expos
     };
   };
 }
@@ -2967,7 +3167,7 @@ namespace std {
 An object of type \tcode{expected<T\&, E>} either represents a reference to an object of type \tcode{T}, or holds an error. Member \exposid{has_val} indicates whether the object represents a reference. When it represents a reference, member \exposid{val} points to the referenced object, which is not owned by the \tcode{expected} object. Otherwise, the error is \tcode{\exposid{unex}.error()}.
 
 \pnum
-The error is held as an \tcode{unexpected<E>}, and not as an \tcode{E}, so that \tcode{E} can be an lvalue reference type: an \tcode{E\&} cannot be a union member, whereas \tcode{unexpected<E\&>} holds a pointer to an external object\iref{expected.un.ref}.
+The error is held in an \tcode{error-holder<E>}\iref{expected.holder}, and not as an \tcode{E}, so that \tcode{E} can be an lvalue reference type: an \tcode{E\&} cannot be a union member, whereas \tcode{error-holder<E\&>} holds a pointer to an external object.
 
 \pnum
 A program that instantiates the definition of \tcode{expected<T\&, E>} with a type for the \tcode{E} parameter that is not a valid template argument for \tcode{unexpected} is ill-formed.

@@ -26,9 +26,9 @@ primary covers `expected<T, E>` and `expected<T, E&>`.
 
 | Template | Value storage | Error storage |
 |----------------|-------|---------|
-| `expected<T, E>` (primary) | `union { T val_; unexpected<E> unex_; }` + bool | `unexpected<E>` (pointer when `E` is `E&`) |
-| `expected<void, E>` | `union { unexpected<E> unex_; }` + bool | `unexpected<E>` |
-| `expected<T&, E>` | `union { T* val_; unexpected<E> unex_; }` + bool | `unexpected<E>` |
+| `expected<T, E>` (primary) | `union { T val_; detail::error_holder<E> unex_; }` + bool | `error_holder<E>` (pointer when `E` is `E&`) |
+| `expected<void, E>` | `union { detail::error_holder<E> unex_; }` + bool | `error_holder<E>` |
+| `expected<T&, E>` | `union { T* val_; detail::error_holder<E> unex_; }` + bool | `error_holder<E>` |
 | `unexpected<E>` | — | `E` by value |
 | `unexpected<E&>` | — | `E*` |
 

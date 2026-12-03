@@ -544,6 +544,26 @@ This stage is not required for #128. It is placed before
 time presses it moves after [wording](#wording), at the cost of rewriting
 those paragraphs.
 
+Done on `reference-parity-holder`. `detail::error_holder<E>` is an `E` for
+an object type and a pointer for a reference, with the accessor
+`unexpected` had. The three templates store it where they stored
+`unexpected<E>`; nothing else in them changed, and every test and the
+probe pass as they were. The holder carries the two *Mandates* that came
+with instantiating `unexpected<E>`: no cv-qualified `E`, no specialization
+of `unexpected`.
+
+In the generated wording the holder is an exposition-only class template
+with a subclause of its own, `[expected.holder]`, placed before
+`[expected.expected]`; specgen wants an exposition-only class specified
+like any other. The draft would more likely state it in prose inside
+`[expected.object.general]`. That is a choice for [wording](#wording). The
+hand-marked wording, `papers/expected-new.tex`, and D4280's prose still
+say `unexpected<E>`; they change in [wording](#wording) too.
+
+Two *Effects* said `unex = unexpected<E>(e.error())` where the code
+assigns the error. They now say `unex.error() = e.error()`, which is what
+the working draft's `unex = e.error()` becomes with a holder.
+
 ### Stage 6: <a id="borrow"></a>borrow
 
 R4, per alternative. Each `expected` template gets converting constructors
@@ -651,10 +671,10 @@ before it:
 | `reference-parity-rules` | this plan, the model, and [rules](#rules) |
 | `reference-parity-probe` | [probe](#probe) |
 | `reference-parity-noexcept` | [noexcept](#noexcept) |
+| `reference-parity-holder` | [holder](#holder) |
 
-[holder](#holder), [borrow](#borrow) and [wording](#wording) are not
-started. The first is a refactor of all three templates, and the other two
-wait on the OPEN decisions.
+[borrow](#borrow) and [wording](#wording) are not started. They wait on
+the OPEN decisions.
 
 The two OPEN decisions are [borrow-error](#borrow-error) and
 [injection-payload](#injection-payload). [upstream](#upstream) runs

@@ -619,8 +619,8 @@ reading. What it lacks for the rest is in the plan's
   has little use. Plan: `injection-payload`.
 - **Slicing on the exit by exception.** Accept and document, or change
   what a lent error throws. Plan: `thrown-error`.
-- **The stored error.** `unexpected<E> unex`, or a private holder. Plan:
-  `error-storage`.
+- **The stored error.** Was `unexpected<E> unex`; is a private holder,
+  `error-holder<E> unex`, since stage `holder`. Plan: `error-storage`.
 - **Assignment.** The table is stated for construction. Assignment is
   conversion followed by copy or move assignment of the wrapper, which
   rebinds a lent alternative. Whether every assignment `expected` declares
@@ -719,7 +719,8 @@ four lend constructors and their deleted twins:
   the error out.
 
 Working draft, `papers/expected-base.tex`: the exposition-only member of
-`expected<T, E>` is `E unex`. D4280's wording has `unexpected<E> unex`.
+`expected<T, E>` is `E unex`. D4280's wording has `unexpected<E> unex`; the
+generated wording has `error-holder<E> unex` since stage `holder`.
 
 The standard library, libstdc++ 13.3 at C++23, 3 December 2026. One
 translation unit of static assertions and a short run; it is not checked

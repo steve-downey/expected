@@ -135,6 +135,154 @@ constexpr bool converts_from_any_cvref = std::disjunction_v<std::is_constructibl
                                                             std::is_convertible<const W, T>>;
 } // namespace detail
 
+namespace detail {
+
+// error_holder<E>: how expected stores its error. An E when E is an object
+// type, a pointer when E is an lvalue reference type, so that the error can be
+// a union member either way. It is private to expected: unexpected<E> is the
+// type a caller injects an error with, and is not what expected keeps.
+//
+// The one accessor, error(), is deep for an object and shallow for a
+// reference. On an rvalue holder it yields E&& for an owned E, so that the
+// error can be given away, and E& for a lent one, whose referent is not the
+// holder's to give. Everything in expected that reads the error goes through
+// it, which is what keeps a referenced error from being moved from.
+// \rSec2[expected.holder]{Exposition-only class template `error-holder`}
+//! \expos
+//! \at expected.holder
+//! The class template `error-holder` is how an `expected` object stores its
+//! error. An object of type `error-holder<E>` contains an object of type `E`.
+//! \synopsis-here
+//! A program that instantiates the definition of `error-holder` for a type
+//! that is not a valid template argument for `unexpected` is ill-formed.
+//! \covers mandates is_same_v<E, remove_cv_t<E>>
+//! \covers mandates !is-unexpected-specialization<E>::value
+template <class E>
+class error_holder {
+    // What makes E a valid template argument for unexpected; the draft
+    // requires that of expected's E.
+    static_assert(std::is_same_v<E, std::remove_cv_t<E>>, "unexpected<E>: E must not be cv-qualified");
+    static_assert(!is_unexpected_specialization<E>::value,
+                  "unexpected<E>: E must not be a specialization of unexpected");
+
+  public:
+    //! \at expected.holder
+    //! \omit noexcept
+    //! \constraints
+    //! \item `is_same_v<remove_cvref_t<Err>, error-holder>` is `false`; and
+    //! \item `is_same_v<remove_cvref_t<Err>, in_place_t>` is `false`; and
+    //! \item `is_constructible_v<E, Err>` is `true`.
+    //! \effects Direct-non-list-initializes the contained object with
+    //! `std::forward<Err>(e)`.
+    template <class Err = E>
+        requires(!std::is_same_v<std::remove_cvref_t<Err>, error_holder> &&
+                 !std::is_same_v<std::remove_cvref_t<Err>, std::in_place_t> && std::is_constructible_v<E, Err>)
+    constexpr explicit error_holder(Err&& e) noexcept(std::is_nothrow_constructible_v<E, Err>)
+        : unex_(std::forward<Err>(e)) {}
+
+    //! \at expected.holder
+    //! \omit noexcept
+    //! \constraints `is_constructible_v<E, Args...>` is `true`.
+    //! \effects Direct-non-list-initializes the contained object with
+    //! `std::forward<Args>(args)...`.
+    template <class... Args>
+        requires std::is_constructible_v<E, Args...>
+    constexpr explicit error_holder(std::in_place_t,
+                                    Args&&... args) noexcept(std::is_nothrow_constructible_v<E, Args...>)
+        : unex_(std::forward<Args>(args)...) {}
+
+    //! \at expected.holder
+    //! \omit noexcept
+    //! \constraints `is_constructible_v<E, initializer_list<U>&, Args...>` is
+    //! `true`.
+    //! \effects Direct-non-list-initializes the contained object with `il,
+    //! std::forward<Args>(args)...`.
+    template <class U, class... Args>
+        requires std::is_constructible_v<E, std::initializer_list<U>&, Args...>
+    constexpr explicit error_holder(std::in_place_t, std::initializer_list<U> il, Args&&... args) noexcept(
+        std::is_nothrow_constructible_v<E, std::initializer_list<U>&, Args...>)
+        : unex_(il, std::forward<Args>(args)...) {}
+
+    //! \at expected.holder
+    //! \group holder-error
+    //! \returns The contained object.
+    constexpr const E& error() const& noexcept { return unex_; }
+    //! \at expected.holder
+    //! \also holder-error
+    constexpr E& error() & noexcept { return unex_; }
+    //! \at expected.holder
+    //! \group holder-error-rvalue
+    //! \returns `std::move` of the contained object.
+    constexpr const E&& error() const&& noexcept { return std::move(unex_); }
+    //! \at expected.holder
+    //! \also holder-error-rvalue
+    constexpr E&& error() && noexcept { return std::move(unex_); }
+
+    //! \at expected.holder
+    //! \constraints `is_swappable_v<E>` is `true`.
+    //! \effects Swaps the contained objects of `x` and `y`.
+    friend constexpr void swap(error_holder& x, error_holder& y) noexcept(std::is_nothrow_swappable_v<E>)
+        requires std::is_swappable_v<E>
+    {
+        using std::swap;
+        swap(x.unex_, y.unex_);
+    }
+
+  private:
+    E unex_;
+};
+
+// A lent error. Copying, assigning and swapping rebind the pointer; none of
+// them reaches the referent.
+//! \at expected.holder
+//! An object of type `error-holder<E&>` holds a pointer to an object of type
+//! `E`, which it does not own. Copying, assigning and swapping it change
+//! which object it refers to, and do not access that object.
+//! \covers mandates !is-unexpected-specialization<remove_cv_t<E>>::value
+template <class E>
+class error_holder<E&> {
+    static_assert(!is_unexpected_specialization<std::remove_cv_t<E>>::value,
+                  "unexpected<E&>: referenced type must not be a specialization of unexpected");
+
+  public:
+    //! \at expected.holder
+    //! \constraints
+    //! \item `is_same_v<remove_cvref_t<G>, error-holder>` is `false`; and
+    //! \item `is_same_v<remove_cvref_t<G>, in_place_t>` is `false`; and
+    //! \item `is_constructible_v<E&, G>` is `true`; and
+    //! \item `reference_constructs_from_temporary_v<E&, G>` is `false`.
+    //! \effects The holder refers to the object that `static_cast<E&>(
+    //! std::forward<G>(e))` refers to.
+    template <class G>
+        requires(!std::is_same_v<std::remove_cvref_t<G>, error_holder> &&
+                 !std::is_same_v<std::remove_cvref_t<G>, std::in_place_t> && std::is_constructible_v<E&, G&&> &&
+                 !reference_constructs_from_temporary_v<E&, G>)
+    constexpr explicit error_holder(G&& e) noexcept : ptr_(std::addressof(static_cast<E&>(std::forward<G>(e)))) {}
+
+    //! \at expected.holder
+    //! \constraints `is_constructible_v<E&, G>` is `true` and
+    //! `reference_constructs_from_temporary_v<E&, G>` is `false`.
+    //! \effects The holder refers to the object that `static_cast<E&>(
+    //! std::forward<G>(e))` refers to.
+    template <class G>
+        requires(std::is_constructible_v<E&, G&&> && !reference_constructs_from_temporary_v<E&, G>)
+    constexpr explicit error_holder(std::in_place_t, G&& e) noexcept
+        : ptr_(std::addressof(static_cast<E&>(std::forward<G>(e)))) {}
+
+    //! \at expected.holder
+    //! \returns A reference to the object the holder refers to.
+    constexpr E& error() const noexcept { return *ptr_; }
+
+    //! \at expected.holder
+    //! \effects Exchanges which objects `x` and `y` refer to.
+    friend constexpr void swap(error_holder& x, error_holder& y) noexcept { std::swap(x.ptr_, y.ptr_); }
+
+  private:
+    E* ptr_;
+};
+
+} // namespace detail
+
 // \rSec2[expected.expected]{Class template `expected`}
 // \rSec3[expected.object.general]{General}
 //! Any object of type `expected<T, E>` either contains a value of type `T` or
@@ -143,9 +291,9 @@ constexpr bool converts_from_any_cvref = std::disjunction_v<std::is_constructibl
 //! `T`.
 //!
 //! When `has_value()` is `false`, the error is `unex.error()`. The error is
-//! held as an `unexpected<E>`, and not as an `E`, so that `E` may be an lvalue
-//! reference type: an `E&` cannot be a union member, whereas `unexpected<E&>`
-//! holds a pointer to an external object\iref{expected.un.ref}.
+//! held in an `error-holder<E>`\iref{expected.holder}, and not as an `E`, so
+//! that `E` may be an lvalue reference type: an `E&` cannot be a union member,
+//! whereas `error-holder<E&>` holds a pointer to an external object.
 //!
 //! A type `T` is a \term{valid value type for `expected`}, if
 //! `remove_cv_t<T>` is `void` or a complete non-array object type that is not
@@ -674,7 +822,7 @@ class expected {
         //! \expos
         T val_;
         //! \expos
-        unexpected<E> unex_;
+        detail::error_holder<E> unex_;
     };
 };
 
@@ -1112,7 +1260,7 @@ constexpr expected<T, E>& expected<T, E>::operator=(U&& v) {
 //! is_nothrow_move_constructible_v<E>` is `true`.
 //! \effects If `has_value()` is `true`, equivalent to:
 //! `reinit-expected(unex, val, e.error()); has_val = false;` Otherwise,
-//! equivalent to: `unex = unexpected<E>(e.error());`
+//! equivalent to: `unex.error() = e.error();`
 //! \returns `*this`.
 template <class T, class E>
 template <class G>
@@ -1145,7 +1293,7 @@ constexpr expected<T, E>& expected<T, E>::operator=(unexpected<G>&& e) {
     return *this;
 }
 
-// Rebinding assignment for reference E from reference G. Repoints unex_ (unexpected<E&>) to the
+// Rebinding assignment for reference E from reference G. Repoints unex_ (error_holder<E&>) to the
 // external referent via construct_at — NOT `unex_.error() = ...`, which would mutate the old
 // pointee instead of rebinding. Binding is noexcept; e.error() is the shallow external E&.
 //! \group cvt-unexpected-assign-ref
@@ -1265,7 +1413,7 @@ constexpr void expected<T, E>::swap(expected& rhs) noexcept(std::is_nothrow_move
     } else if (has_val_) {
         // this has value, rhs has error
         if constexpr (std::is_nothrow_move_constructible_v<E>) {
-            unexpected<E> tmp(std::move(rhs.unex_));
+            detail::error_holder<E> tmp(std::move(rhs.unex_));
             std::destroy_at(std::addressof(rhs.unex_));
             if constexpr (std::is_nothrow_move_constructible_v<T>) {
                 std::construct_at(std::addressof(rhs.val_), std::move(val_));
@@ -1909,9 +2057,9 @@ constexpr auto expected<T, E>::transform_error(F&& f) const&& {
 //! of type `T`.
 //!
 //! When `has_value()` is `false`, the error is `unex.error()`. The error is
-//! held as an `unexpected<E>`, and not as an `E`, so that `E` may be an lvalue
-//! reference type: an `E&` cannot be a union member, whereas `unexpected<E&>`
-//! holds a pointer to an external object\iref{expected.un.ref}.
+//! held in an `error-holder<E>`\iref{expected.holder}, and not as an `E`, so
+//! that `E` may be an lvalue reference type: an `E&` cannot be a union member,
+//! whereas `error-holder<E&>` holds a pointer to an external object.
 //!
 //! A program that instantiates the definition of the template `expected<T, E>`
 //! with a type for the `E` parameter that is not a valid template argument for
@@ -2323,7 +2471,7 @@ class expected<void, E> {
         struct {
         } void_;
         //! \expos
-        unexpected<E> unex_;
+        detail::error_holder<E> unex_;
     };
 };
 
@@ -2612,7 +2760,7 @@ constexpr expected<void, E>& expected<void, E>::operator=(expected&& rhs) noexce
 //! `is_assignable_v<E&, const G&>` is `true`.
 //! \effects If `has_value()` is `true`, equivalent to:
 //! `construct_at(addressof(unex), e.error()); has_val = false;`
-//! Otherwise, equivalent to: `unex = unexpected<E>(e.error());`
+//! Otherwise, equivalent to: `unex.error() = e.error();`
 //! \returns `*this`.
 template <class E>
 template <class G>
@@ -3195,10 +3343,10 @@ constexpr auto expected<void, E>::transform_error(F&& f) const&& {
 //! `val` points to the referenced object, which is not owned by the `expected`
 //! object. Otherwise, the error is `unex.error()`.
 //!
-//! The error is held as an `unexpected<E>`, and not as an `E`, so that `E` can
-//! be an lvalue reference type: an `E&` cannot be a union member, whereas
-//! `unexpected<E&>` holds a pointer to an external
-//! object\iref{expected.un.ref}.
+//! The error is held in an `error-holder<E>`\iref{expected.holder}, and not as
+//! an `E`, so that `E` can be an lvalue reference type: an `E&` cannot be a
+//! union member, whereas `error-holder<E&>` holds a pointer to an external
+//! object.
 //!
 //! A program that instantiates the definition of `expected<T&, E>` with a type
 //! for the `E` parameter that is not a valid template argument for
@@ -3701,7 +3849,7 @@ class expected<T&, E> {
         //! \expos
         T* val_;
         //! \expos
-        unexpected<E> unex_;
+        detail::error_holder<E> unex_;
     };
 };
 
