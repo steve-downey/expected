@@ -9,9 +9,10 @@ racing it.
 **Addresses:** [#128](https://github.com/bemanproject/expected/issues/128).
 **Compared against:** beman.optional `a3cfc75`, the `optional<T&>` in
 `include/beman/optional/optional.hpp`.
-**Read first:** D4280 sections "Rebind on assignment", "Dangling constructors
-are deleted", "An rvalue `expected` must not let its referent be stolen";
-`docs/human-design-review-guide.md` Decisions 2–5;
+**Read first:** [`docs/own-lend-give.md`](../own-lend-give.md), the model the
+rules here are read off; D4280 sections "Rebind on assignment", "Dangling
+constructors are deleted", "An rvalue `expected` must not let its referent be
+stolen"; `docs/human-design-review-guide.md` Decisions 2–5;
 `~/src/steve-downey/proposals/main/optional_ref_retro.org`, "Reification
 Principles".
 
@@ -19,13 +20,17 @@ Principles".
 
 ## Goal
 
-Two things, the second the reason for the first.
+Three things, each the reason for the one before.
 
 1. Close the nine differences #128 found between `expected<T&, E>` and
    `optional<T&>`, and the conformance gap in `operator==` it turned up.
 2. Write down the rules a rebindable reference wrapper follows, so that the
    next type (`variant<T&>`, `views::single`) is checked against a text, not
    against whichever of `optional` and `expected` was finished last.
+3. Say what the rules are rules of. [`docs/own-lend-give.md`](../own-lend-give.md)
+   reads a wrapper as a sum of alternatives, each owned or lent, with three
+   operations between them: own, lend, give. The rules follow from that, and
+   so does the error side, which no comparison with `optional` reaches.
 
 `optional<T&>` is the first type in the standard with rebindable reference
 value semantics and `expected<T&, E>` is the second. Two instances are
@@ -36,6 +41,12 @@ P2988 wording, in D4280's decision sections, in the review guide, and in the
 retro talk outline. None of them says *why the overload set is the shape it
 is*, so a missing overload set (group 1) or a missing `noexcept` (group 2) is
 not visibly a violation of anything.
+
+`expected` is also not `optional` with an error attached. It is biased
+toward its value, its error enters through an injection type, and its error
+can leave by exception. Each of those is a place where a rule taken from
+`optional<T&>` has no precedent to rest on. The model is there to cover
+them.
 
 ## Where things stand
 
@@ -57,9 +68,10 @@ What the code has, relevant to each:
   constructors from `optional<U>`: one per value category of the source
   (`&`, `const&`, `&&`, `const&&`), each propagating that category to the
   contained `U` when it binds `T&`, each paired with a deleted twin when
-  `reference_constructs_from_temporary_v` holds. It has **no** converting
-  assignment. `o = src` converts and then copy-assigns, which is why its
-  assignments come out `noexcept` for free.
+  `reference_constructs_from_temporary_v` holds. `U` may itself be a
+  reference, so the same eight serve an owning source and a reference one.
+  It has **no** converting assignment. `o = src` converts and then
+  copy-assigns, which is why its assignments come out `noexcept` for free.
 - **Group 2.** `expected<T&, E>::operator=(U&&)` has no exception
   specification. The converting constructors from `expected<U&, G>` have
   none either, so assigning from a different reference `expected` (convert,
@@ -73,6 +85,33 @@ What the code has, relevant to each:
   makes "`*x == *y` / `*x == v` / `x.error() == e.error()` is well-formed and
   convertible to `bool`" a *Constraints* element. The docblocks already say
   so. `[expected.un.eq]` is *Mandates* and is right as it is.
+
+Found when the plan was reviewed against the model, 2 December 2026. Each
+is observed at `860e981`; the observations are in the model document's
+[Evidence](../own-lend-give.md#evidence).
+
+- **Group 1 is wider than #128 measured.** The lend is missing on the error
+  side too, and for a source that is a handle on one side and an owner on
+  the other. `expected<const int&, const int&>` is not constructible from an
+  lvalue `expected<int&, int>`. `expected<void, int&>` is not constructible
+  from an lvalue `expected<void, int>`, where `optional<int&>` is from an
+  lvalue `optional<int>`.
+- **The exit by exception is unwritten.** `value()` on a reference error
+  throws `bad_expected_access<remove_cvref_t<E>>` holding a copy of the
+  referent. The code is right and no rule says so. A polymorphic referent is
+  sliced. An abstract or move-only referent makes `value()` ill-formed.
+  `bad_expected_access<E&>` instantiates and cannot be constructed.
+- **The injection is held to a stricter rule than everything else.**
+  Construction from `unexpected<G>` requires `G` to be a reference. The
+  value side, and the `unexpect` constructor on the error side, use
+  `reference_constructs_from_temporary_v`.
+- **D4280's own example does not compile.** "An error you do not own"
+  returns `std::unexpected(d.report(s))` into an
+  `expected<Node&, Diagnostic&>`. The deduction guide decays, so that is an
+  rvalue `unexpected<Diagnostic>`, and the constructor it selects is
+  deleted.
+- **The two sides are stored differently.** The value side is `T* val`. The
+  error side is `unexpected<E> unex`, where the working draft has `E unex`.
 
 Two things found on the way that this plan does not fix in place:
 
@@ -91,52 +130,60 @@ Two things found on the way that this plan does not fix in place:
 ## The rules
 
 This is the draft of the written basis: stage [rules](#rules) turns it
-into `docs/reference-semantics.md`, and D4280 cites it. A *reference
-wrapper* is `W<T&>` for `W` in {`optional`, `expected`}, or the reference
-error side of `expected<T, E&>`. An *owning wrapper* is the same template
-with an object type. Each rule says what it is, where `optional<T&>` has it
-(the precedent), and where `expected` has it.
+into `docs/reference-semantics.md`, and D4280 cites it. The vocabulary is
+the model's. A wrapper is a sum of *alternatives*. An alternative is *owned*
+(an object type `X`, held by the wrapper) or *lent* (a reference type `X&`,
+held as a pointer to an `X` something else owns). A wrapper is a *handle* on
+a side whose alternative is lent, and an *owner* on a side whose alternative
+is owned. `expected<T&, E>` is both. Every rule is per alternative. Each
+says what it is, where `optional<T&>` has it (the precedent), and where
+`expected` has it.
 
-**R1. It is a handle.** The state is a (possibly absent) pointer.
-Copy, move, assignment and `swap` act on the pointer. Assignment rebinds and
-never assigns through. *optional:* P2988. *expected:* D4280 "Rebind on
-assignment". Holds.
+**R1. It is a handle.** The state of a lent alternative is a (possibly
+absent) pointer. Copy, move, assignment and `swap` act on the pointer.
+Assignment rebinds and never assigns through. *optional:* P2988. *expected:*
+D4280 "Rebind on assignment". Holds.
 
 **R2. Access is shallow in `const` and in value category.** What a handle
-yields is `T&` whatever the cv-qualification and value category of the
-handle: `const` on the handle is `T* const`, and an rvalue handle does not
+yields is `X&` whatever the cv-qualification and value category of the
+handle: `const` on the handle is `X* const`, and an rvalue handle does not
 make the referent an rvalue. *optional:* `operator*() const -> T&`, one
 overload. *expected:* D4280 "Shallow `const`", "Monadic operations are
 uniform". Holds.
 
-**R3. No referent is a temporary.** Any binding whose source would be
-a temporary is refused, decided on types with
-`reference_constructs_from_temporary_v`. A prvalue and an xvalue source
-deduce the same type, so both are refused. The refusal is a deleted
-overload, not a missing one, so a worse candidate cannot win. *optional:*
-every binding constructor has a deleted twin. *expected:* D4280 "Dangling
-constructors are deleted". Holds for the overloads that exist.
+**R3. No referent is a temporary.** An owner that is an rvalue can give and
+cannot lend. Any binding whose source would be a temporary is refused,
+decided on types with `reference_constructs_from_temporary_v`. A prvalue and
+an xvalue source deduce the same type, so both are refused. The refusal is a
+deleted overload, not a missing one, so a worse candidate cannot win.
+*optional:* every binding constructor has a deleted twin. *expected:* D4280
+"Dangling constructors are deleted". Holds for the overloads that exist.
+The injection is refused on a stricter test than this one
+([injection-payload](#injection-payload)).
 
-**R4. A handle may borrow from an owning lvalue.** A reference wrapper
-binds to the contents of an owning wrapper given as an lvalue. The value
-category of the source wrapper is the value category of its contents for the
-purpose of the binding, so an rvalue owning wrapper is refused by R3. One
-overload per value category, each with a deleted twin. *optional:* the eight
-`optional(optional<U>...)` constructors. *expected:* **missing**:
-group 1. The error side is where `expected` has to decide something
+**R4. A lent alternative may borrow.** It binds to the matching alternative
+of a source wrapper when that alternative is owned and the wrapper is an
+lvalue, and when that alternative is itself lent, in any category. The right
+to lend passes on, because what is lent on is the owner's object. One rule
+states both: bind to what the ref-qualified accessor yields from
+`std::forward<Src>(rhs)`, unless R3 refuses it. One overload per value
+category of the source, each with a deleted twin. *optional:* the eight
+`optional(optional<U>...)` constructors, for any `U`. *expected:*
+**missing**: group 1, on the value side, on the error side, and for mixed
+sources. The error side is where `expected` has to decide something
 `optional` never did ([borrow-error](#borrow-error)).
 
-**R5. Copying out never moves out.** Converting a reference wrapper to an
-owning one copies the referent, even from an rvalue handle. The rule that
-guarantees it is move-the-wrapper-then-access, `*std::move(r)` /
-`std::move(unex).error()`, and never access-then-move. *optional:* P2988 and
-the follow-up issues. *expected:* D4280 "An rvalue `expected` must not let
-its referent be stolen", #126. Holds after #126.
+**R5. Only an owner gives.** Converting a handle to an owner copies the
+referent, even from an rvalue handle. The rule that guarantees it is
+move-the-wrapper-then-access, `*std::move(r)` / `std::move(unex).error()`,
+and never access-then-move. *optional:* P2988 and the follow-up issues.
+*expected:* D4280 "An rvalue `expected` must not let its referent be
+stolen", #126. Holds after #126.
 
 **R6. What only stores a pointer cannot throw.** Every operation whose
-effect on the reference side is storing or copying a pointer is `noexcept`,
+effect on a lent alternative is storing or copying a pointer is `noexcept`,
 conditioned only on the bind (`is_nothrow_constructible_v<T&, U>`). Where
-the same operation also constructs or assigns an owned `E` it is
+the same operation also constructs or assigns an owned alternative it is
 conditionally `noexcept` on exactly those operations. *optional:* `noexcept`
 on construction, copy assignment, `emplace`, `swap`; assignment from `U` is
 noexcept because it is conversion plus copy assignment. *expected:* holds
@@ -146,21 +193,38 @@ converting constructors: group 2.
 **R7. Everything not about reference-ness is the owning template's.**
 Equality, the monadic signatures, `swap`'s constraints and the observers'
 *Mandates* are the primary template's, with the reference rules applied, and
-nothing added or dropped. *expected:* group 3 is a violation that is in the
-primary template too. That is why it went unnoticed.
+nothing added or dropped. The one observer this does not cover is `value()`,
+whose *Mandates* fall on the referent type (R9). *expected:* group 3 is a
+violation that is in the primary template too. That is why it went
+unnoticed.
 
 **R8. The referent is a non-array object type** (`expected` only). This is a
 deliberate departure from `optional<T&>`, which admits arrays and functions
-(LWG4304). D4280 "A referent is a non-array object type". This is the one place
-the two are meant to differ, and the rules document has to say so, or the
-next comparison will report it again.
+(LWG4304). D4280 "A referent is a non-array object type". This is one of the
+places the two are meant to differ, and the rules document has to say so, or
+the next comparison will report it again.
 
-Two more come out of R1–R7 and are worth stating, because a reader will ask:
+**R9. What leaves by exception is owned** (`expected` only). `value()` on a
+lent error throws a copy of the referent, in a
+`bad_expected_access<remove_cvref_t<E>>`, never a handle. An exception's
+handler can run after the lender is gone. *optional:* no precedent;
+`bad_optional_access` carries nothing. *expected:* the code does this. The
+rule, and what it costs, are unwritten ([thrown-error](#thrown-error)).
 
-- *Mirror symmetry.* The reference error side of `expected<T, E&>` follows
-  the same rules as the reference value side of `expected<T&, E>`, with
-  `unexpected<G>` in the place of `U`. That gives the error side something to
-  be compared with even though `optional` has no error side.
+**R10. An injection forwards its payload** (`expected` only).
+`unexpected<G>` is not an alternative and not a wrapper. It is the argument
+of the right injection, and the alternatives of `expected<T, E&>` are `T`
+and `E&`. A lent error binds to what `std::forward<Src>(u).error()` yields,
+by R3 and R4 as for any other source. *optional:* no precedent; its only
+injection is implicit. *expected:* holds for a reference `G`. Stricter than
+R3 for an owned `G` ([injection-payload](#injection-payload)).
+
+Two more come out of the rules and are worth stating, because a reader will
+ask:
+
+- *The error side has a precedent.* `expected<void, E&>` is `1 + E&`, which
+  is `optional<E&>` with the bias the other way round. The comparison #128
+  made on the value side can be run there on the error side.
 - *Assignment is derived, not declared.* Where conversion plus copy/move
   assignment gives the right result (`optional`'s choice), a separate
   converting assignment is a second place to get R3 and R6 wrong. `expected`
@@ -171,27 +235,64 @@ Two more come out of R1–R7 and are worth stating, because a reader will ask:
 
 ## Decisions
 
+### alternatives
+
+**Question.** What are the alternatives of an `expected` with a reference
+error: `E&`, or `unexpected<E&>`?
+**Status.** PROPOSED. Steve's reading of 2 December 2026; to be confirmed
+when stage [rules](#rules) is written.
+**Decision.** `E&`. On the outside `expected<T&, E&>` is `T& + E&`.
+`unexpected` exists to distinguish construction. It is an injection, and
+R10 says how it behaves. `unexpected<E&>` came into D4280 to simplify the
+template expansion, which is a fact about [error-storage](#error-storage)
+and not a reason for the public type. Its public reason is that it is the
+only way to inject a lent error in a return statement without naming the
+`expected` type.
+
 ### borrow-error
 
-**Question.** When `expected<T&, E&>` or `expected<T, E&>` borrows from an
-lvalue `expected<U, G>` whose `G` is an object type, or is constructed from
-an lvalue `unexpected<G>`, does `E&` bind to the source's error?
+**Question.** When an `expected` with a reference error is constructed from
+an lvalue `expected<U, G>` whose `G` is an object type, does `E&` bind to
+the source's error?
 **Status.** OPEN. Steve to decide.
 **Options.**
-- *(a) Borrow (R4 on both sides).* `E&` binds to `rhs.error()` /
-  `e.error()` when the source is an lvalue. It is refused (deleted) when the
-  source is an rvalue. This reverses review-guide Decision 4 for lvalues, and
-  that decision's stated reason ("the (typically temporary) `unexpected`") is
-  exactly the case R3 already refuses.
+
+- *(a) Borrow (R4 on both sides).* `E&` binds to `rhs.error()` when the
+  source is an lvalue. It is refused (deleted) when the source is an rvalue.
 - *(b) Value side only.* R4 for `T&`. A reference `E` still requires a
   reference `G`, as today. `expected<int&, int&>` then borrows from an lvalue
   `expected<int, int&>` but not from an lvalue `expected<int, int>`, and the
   rules document has to say why the error side is stricter.
-**Recommendation.** (a). The same principle should produce both sides, and
-(b) needs an exception written into R4 whose only justification is the
-temporary case R3 handles. The cost is a larger overload set in
-`[expected.ref.cons]` and in the primary template's `E&` constructors, and a
-review-guide edit.
+
+**Recommendation.** (a), on three grounds the first draft of this plan did
+not have.
+
+- It is the canonical map. A reference to a sum gives a sum of references,
+  `(T + E)& -> T& + E&`. Stopping at the value side is that map followed by
+  a copy.
+- It is the only full lend. Without it, borrowing from an owning `expected`
+  copies the error whenever there is one, and does not exist for a move-only
+  `E` ([error-on-borrow](#error-on-borrow)).
+- It has the `optional` precedent the first draft thought was missing:
+  `expected<void, E&>` against `optional<E&>`.
+
+The cost is a larger overload set in every template that admits a reference
+`E`, and a review-guide edit. This question was first asked together with
+the one about `unexpected<G>` sources. That part is now
+[injection-payload](#injection-payload).
+
+### sub-lend
+
+**Question.** Does a handle lend? May a lent alternative bind to the
+referent of another handle, and does the handle's value category matter?
+**Status.** PROPOSED.
+**Decision.** Yes, in any category, and no. The loan is the owner's, so a
+handle passes it on and an rvalue handle is as good a source as an lvalue
+one. `optional<T&>` does this with one overload set over `optional<U>` for
+any `U`. `expected` specifies R4 the same way: one set over `expected<U, G>`
+for any `U` and `G`, with the existing conversions from `expected<U&, G>` as
+its lent-source cases. A source that is a handle on one side and an owner on
+the other needs nothing more.
 
 ### error-on-borrow
 
@@ -199,9 +300,13 @@ review-guide edit.
 `expected<U, G>` that holds an error, what happens to the error?
 **Status.** PROPOSED.
 **Decision.** `E` is direct-non-list-initialized from
-`std::forward<Src>(rhs).error()`: a copy from an lvalue source. This is what
-#128 calls the obvious reading, and it is what the existing
-`expected<U&, G>` conversion does.
+`std::forward<Src>(rhs).error()`: a copy from an lvalue source. This is
+what #128 calls the obvious reading, and it is what the existing
+`expected<U&, G>` conversion does. In the model it is not a separate choice:
+it is the lend followed by an Own on the error side. Two costs go with it
+and D4280 should state both. The conversion copies an `E` when the source
+holds one, so it is not the pointer copy the `optional<T&>` conversion always
+is. And it is not viable from an lvalue for a move-only `E`.
 
 ### rvalue-owning-source
 
@@ -212,6 +317,64 @@ an *error*: the value side would dangle, but there is no value.
 property and the overload set is not. This is the same as
 `optional<const int&>` from `optional<int>&&`, which is deleted whether or
 not it is engaged.
+
+### injection-payload
+
+**Question.** When may `E&` bind to the payload of an `unexpected<G>`?
+**Status.** OPEN. Steve to decide.
+**Options.**
+
+- *(a) Only when `G` is a reference.* Today's rule, review-guide Decision 4.
+- *(b) R3, as everywhere else.* Bind to what
+  `std::forward<Src>(u).error()` yields unless
+  `reference_constructs_from_temporary_v` refuses it. An lvalue
+  `unexpected<G>` with an owned `G` lends. An rvalue one is refused, unless
+  `G` is itself handle-like, as `reference_wrapper<E>` is.
+
+**Recommendation.** (b) if [borrow-error](#borrow-error) is (a). R10 is then
+R3 and R4 with nothing added, and the error side's two constructors agree:
+today `(unexpect, std::ref(i))` is accepted and `unexpected(std::ref(i))`
+is deleted. If (a) is kept, record it as a stated departure, as R8 is, with
+its reason: an `unexpected` is nearly always a temporary, and the trait
+cannot see a `G` whose conversion returns a reference into itself. Either
+way the lvalue case has little use, since nobody keeps an `unexpected`.
+
+### thrown-error
+
+**Question.** What does `value()` throw when the error is lent?
+**Status.** PROPOSED, with the slicing part OPEN.
+**Decision.** What the code does: a `bad_expected_access<remove_cvref_t<E>>`
+holding a copy of the referent (R9). `value()`'s *Mandates* are on the
+referent type. `bad_expected_access<E&>` is not a valid specialization;
+`[expected.bad]` says so and the class asserts it.
+**Open.** A referent that is a polymorphic base is sliced.
+
+- *(a) Accept and document.* The exit is an Own, and an Own of a base is a
+  slice everywhere else in the language.
+- *(b) A lent error is not carried.* `value()` throws an exception with no
+  error in it, as `bad_optional_access` carries nothing. No copy, no
+  *Mandates* on the referent, no slice. The handler loses the error, and
+  the catch clause differs between an owned and a lent `E`.
+- *(c) Mandate a non-polymorphic referent.* Refuses `value()` for an error
+  hierarchy held by reference to its base, which is a natural use of a
+  reference `E`.
+
+**Recommendation.** (a). It keeps one catch clause for an owned and a lent
+`E`. D4280 has to be plain about the cost: its motivating case is an error
+too large to copy, and `value()` copies it.
+
+### error-storage
+
+**Question.** Is the stored error an `unexpected<E>`, or something private?
+**Status.** PROPOSED.
+**Decision.** A private, exposition-only holder: an `E` for an object type,
+a pointer for a reference, with one ref-qualified accessor that is deep for
+the first and shallow for the second. `unexpected<E&>` stays public as the
+injection. The wording then reads as a sum of `T&` and `E&`, the value side
+and the error side are stored the same way, and the diff against the
+working draft's `E unex` gets smaller. Nothing observable changes, so this
+is a refactor ([holder](#holder)) and not part of any behaviour change.
+The holder has to keep the accessor contract R5 rests on.
 
 ### noexcept-scope
 
@@ -259,13 +422,16 @@ Constrain every `operator==` in `expected<T, E>`, `expected<void, E>` and
 
 ### Stage 2: <a id="rules"></a>rules
 
-Write `docs/reference-semantics.md` from [The rules](#the-rules):
-each rule with its statement, its reason, the `optional<T&>` precedent (by
-draft section), the `expected` realization (by section and overload), and the
-tests that pin it. Update review-guide Decision 4 to whatever
-[borrow-error](#borrow-error) decides. This document is what the rest of
-the stages are checked against, and it is where the [probe](#probe)
-results are recorded.
+Settle [alternatives](#alternatives), then write
+`docs/reference-semantics.md` from [The rules](#the-rules) and
+[`docs/own-lend-give.md`](../own-lend-give.md): each rule with its
+statement, its place in the model, the `optional<T&>` precedent (by draft
+section), the `expected` realization (by section and overload), and the
+tests that pin it. The model document says why; the rules document is what
+a type is checked against. Update review-guide Decision 4 to whatever
+[borrow-error](#borrow-error) and [injection-payload](#injection-payload)
+decide. The rules document is what the rest of the stages are checked
+against, and it is where the [probe](#probe) results are recorded.
 
 ### Stage 3: <a id="probe"></a>probe
 
@@ -279,11 +445,20 @@ compare:
 - `and_then`, `or_else`, `transform_error` on `expected<T&, E>` against
   `optional<T&>::and_then` / `or_else` where there is a counterpart;
 - `swap`: constraints and effects, not only `noexcept`;
+- `expected<void, E&>` against `optional<E&>`, the error side's own
+  precedent;
 - the error side of `expected<T, E&>` against the value side of
-  `expected<T&, E>`, the mirror-symmetry check.
+  `expected<T&, E>`, cell by cell of the model's table;
+- sources that are a handle on one side and an owner on the other;
+- a handle as a source in every value category;
+- the type `value()` throws for a reference `E`, and its *Mandates*;
+- the spellings that inject a lent error in a return statement;
+- what the monadic operations do with the alternative they do not touch.
 
-Each difference it finds either becomes a rule violation fixed here, or an
-R8-style stated departure, or a new issue.
+Start from the model document's [Evidence](../own-lend-give.md#evidence),
+which was compiled by hand. Each difference the probe finds either becomes a
+rule violation fixed here, or an R8-style stated departure, or a new issue.
+The probe is also the oracle for the [holder](#holder) refactor.
 
 ### Stage 4: <a id="noexcept"></a>noexcept
 
@@ -297,49 +472,95 @@ in all three specializations. Tests: the #128 group 2 assertions, plus the
 `unexpected<int&>` assignment it mentions, plus `false` where `E`'s copy
 can throw.
 
-### Stage 5: <a id="borrow"></a>borrow
+### Stage 5: <a id="holder"></a>holder
 
-R4, value side. Four converting constructors on `expected<T&, E>` from
-`expected<U, G>&`, `const&`, `&&` and `const&&`, with `U` an object type.
-Each binds `T&` to `*std::forward<Src>(rhs)` and initializes the error per
-[error-on-borrow](#error-on-borrow). Each has a deleted twin under
-`reference_constructs_from_temporary_v<T&, Uq>`, with `Uq` carrying the
-source's category, and is `explicit` exactly when the bind or the error
-conversion is not implicit. Constrain them away from `U` a reference (the
-existing `expected<U&, G>` overloads) and from `expected<T&, E>` itself.
+[error-storage](#error-storage). Replace `unexpected<E> unex_` in the three
+templates with the private holder, and the exposition-only member in the
+wording with it. No behaviour changes: every test, positive and negative,
+and the probe pass unchanged, and the public surface of `unexpected` is
+untouched. Own pull request, after #126 merges, since #126 is what
+establishes `std::move(unex).error()` across the wording.
+
+This stage is not required for #128. It is placed before
+[borrow](#borrow) so that the new *Effects* paragraphs are written once. If
+time presses it moves after [wording](#wording), at the cost of rewriting
+those paragraphs.
+
+### Stage 6: <a id="borrow"></a>borrow
+
+R4, per alternative. Each `expected` template gets converting constructors
+from `expected<U, G>&`, `const&`, `&&` and `const&&`, for `U` and `G` each
+an object type or a reference. Let `Uq` be the type of
+`*std::forward<Src>(rhs)` and `Gq` the type of
+`std::forward<Src>(rhs).error()`. On each side, a lent target binds to that
+and an owned target is direct-non-list-initialized from it
+([error-on-borrow](#error-on-borrow)). Each constructor has a deleted twin
+when either side's bind satisfies `reference_constructs_from_temporary_v`
+([rvalue-owning-source](#rvalue-owning-source)), and is `explicit` exactly
+when either side's conversion is not implicit. Constrain them away from the
+type itself, and from the cases the working draft's own converting
+constructors already cover, which keep the draft's declarations.
+
+The four existing constructors from `expected<U&, G>` are the lent-source
+cases of this set ([sub-lend](#sub-lend)). Whether the code keeps them as
+separate overloads is an implementation choice. The wording is one set,
+written as `optional` writes its four.
 
 No converting assignment. `W<int&> = W<int>&` then works by conversion and
 move assignment, and is `noexcept` by stage 4.
 
-Then the error side, if [borrow-error](#borrow-error) is (a): the
-reference-`E` paths of the same four constructors bind `E&` to
-`std::forward<Src>(rhs).error()`. The primary template's `expected<T, E&>`
-gets the matching constructors from `expected<U, G>` with an object `G`.
-`const unexpected<G>&` and `unexpected<G>&` become borrowing constructors for
-a reference `E`, with the rvalue forms staying deleted. That last one changes
-two deleted-function tests per specialization from "always rejected" to
-"rejected when an rvalue". Rename them so the name says which.
+How much of the set is built depends on [borrow-error](#borrow-error). With
+(b), only the value side lends, and a reference `E` still requires a
+reference `G`. With (a), the error side lends as well: the primary
+template's `expected<T, E&>` and `expected<void, E&>` get the constructors
+from an `expected` with an object `G`. Then, by
+[injection-payload](#injection-payload), `const unexpected<G>&` and
+`unexpected<G>&` may become borrowing constructors for a reference `E`, with
+the rvalue forms staying deleted. That last one changes two deleted-function
+tests per specialization from "always rejected" to "rejected when an
+rvalue". Rename them so the name says which.
 
 Tests, each for every specialization that admits the case: address identity
 (the handle refers to the source's contents); the error copied or bound per
 the decision; the source unchanged; a later assignment rebinds and does not
-write through to the source; the rvalue-source deletions as xfail-compile
-tests with the MSVC alternative in their `EXPECT` (#126's lesson); the 400-case
-conversion matrix #126 ran, rerun with the new sources.
+write through to the source; a handle source in every value category; a
+source that is a handle on one side and an owner on the other;
+`expected<void, E&>` from `expected<void, G>&` beside `optional<E&>` from
+`optional<G>&`; a move-only `E`, where the half lend is not viable and the
+full lend is; the rvalue-source deletions as xfail-compile tests with the
+MSVC alternative in their `EXPECT` (#126's lesson); the 400-case conversion
+matrix #126 ran, rerun with the new sources.
 
-### Stage 6: <a id="wording"></a>wording
+### Stage 7: <a id="wording"></a>wording
 
 Docblocks for the new and changed declarations, then `make wording`,
 `make wording-check`. Mark the same in `papers/expected-new.tex`.
 `[expected.ref.cons]` gains the borrowing constructors, written as `optional`
-writes its four. `[expected.ref.eq]` gains the *Constraints*. D4280 gets a
-section, "A reference `expected` may borrow from an lvalue owning one", that
-states R4 and cites the rules document. "Dangling constructors are deleted"
-gets one sentence on why an rvalue owning source is refused whatever its
-state. Log the decisions above in `docs/plan/specgen-catchup.md` only where
-they touch generation. Otherwise they live here.
+writes its four. `[expected.ref.eq]` gains the *Constraints*.
+`[expected.bad]` says a reference is not a valid argument.
 
-### Stage 7: <a id="upstream"></a>upstream
+D4280:
+
+- A section, "A reference `expected` may borrow from an lvalue owning one",
+  that states R4 and cites the rules document. It says what the half lend
+  costs.
+- "Dangling constructors are deleted" gets one sentence on why an rvalue
+  owning source is refused whatever its state.
+- A section on the exit by exception: what `value()` throws for a reference
+  error, that it copies, and what that asks of the referent (R9,
+  [thrown-error](#thrown-error)).
+- "`unexpected<E&>`, and the reference-only rule" is rewritten around
+  [alternatives](#alternatives): `unexpected<E&>` is the injection for a
+  lent error. The sentence that `unexpected` "has to be able to hold one" to
+  construct such an `expected` goes; `(unexpect, lvalue)` already does that.
+- The example in "An error you do not own" is corrected to
+  `std::unexpected<Diagnostic&>(d.report(s))`, with a sentence on why
+  `std::unexpected(x)` copies.
+
+Log the decisions above in `docs/plan/specgen-catchup.md` only where they
+touch generation. Otherwise they live here.
+
+### Stage 8: <a id="upstream"></a>upstream
 
 - File the beman.optional `noexcept(noexcept(...))` bug.
 - If the probe found `optional` on the wrong side of a rule, file that too.
@@ -351,17 +572,120 @@ they touch generation. Otherwise they live here.
 | PR | Stages | Waits on |
 | --- | --- | --- |
 | A | [eq](#eq) | nothing; can go now, on `main` |
-| B | [rules](#rules), [probe](#probe), [noexcept](#noexcept) | #126 merged |
-| C | [borrow](#borrow), [wording](#wording) | B; [borrow-error](#borrow-error) decided |
+| B | [rules](#rules), [probe](#probe), [noexcept](#noexcept) | #126 merged; [alternatives](#alternatives) confirmed |
+| H | [holder](#holder) | B |
+| C | [borrow](#borrow), [wording](#wording) | H; the two OPEN decisions |
 
-[upstream](#upstream) runs whenever the finding is in hand.
+The two OPEN decisions are [borrow-error](#borrow-error) and
+[injection-payload](#injection-payload). [upstream](#upstream) runs
+whenever the finding is in hand. H and C swap if
+the paper is needed before the refactor. The [Lean check](#lean-check) is
+outside this table and blocks nothing in it.
+
+Three constraints give that order. The model decision comes before the
+rules document and before [borrow-error](#borrow-error), because both are
+stated in its terms. The probe comes before the holder refactor, because it
+is what shows the refactor changed nothing. The refactor comes before the
+borrow wording only to avoid writing that wording twice.
+
+## Lean check
+
+Separate work, in [steve-downey/overload](https://github.com/steve-downey/overload).
+It does not block any stage here. The C++ probe is this plan's oracle. The
+Lean model is a second opinion on the operations: whether the overload sets
+the rules call for select what the model's table says, by the Standard's
+rules and not by two compilers' agreement.
+
+Looked at on 2 December 2026: `main` at `0ab9bef`, phases 0 to 15 closed,
+and the object model of phase 16 on the branch
+`claude/cpp-object-model-lean-gec6xk`.
+
+What it can already say.
+
+- Own and Give for an owner of class type: which special member an lvalue,
+  an rvalue and a `const` rvalue of the class select
+  (`Overload/Special.lean`, the `resolveCtor_` and `resolveAssign_` lemmas
+  under `decisions.md#value-nature`).
+- R1 as a theorem. A class holding a pointer keeps value nature
+  (`pointer_member_keeps_value_nature`), and one holding a reference does
+  not (`value_nature_iff`). That is rebind against assign-through.
+- Implicit conversion sequences with user-defined conversions and their
+  ranking, `explicit`, and `is_constructible` and `is_convertible` as
+  judgements of a program (`Overload/Ranking.lean`, `Overload/Traits.lean`).
+
+What it lacks for this, by its own decision log and open areas. This is the
+work on conversions.
+
+- Constructor templates. Every lend constructor is one. They are out of the
+  fragment by `decisions.md#user-defined-conversions`.
+- Conversion functions that return a reference, out by the same decision.
+  They are what makes `reference_wrapper` a handle.
+- `reference_constructs_from_temporary`, and the binding of a reference to a
+  temporary that it tests. Deleted twins rest on it.
+- Conditional `explicit`. A search of the model finds none.
+- Partial specializations of class templates (`template-definitions`).
+  `optional<T&>` and `expected<T&, E>` are partial specializations. A
+  reference wrapper can be modelled as a template of its own until then.
+- The type and value category of `*std::forward<Src>(rhs)`
+  (`expression-fragment`). Declared return types of ref-qualified members
+  may be enough for the accessor table.
+- Deduction guides (`deduction-guides`), recorded there as needed by
+  nothing. The decay of `unexpected(x)` is the first thing that needs them.
+
+What to ask it, once it can be asked.
+
+1. For each cell of the model's table and each value category of the
+   source, the overload set selects the one intended constructor, and no
+   call is ambiguous.
+2. A deleted twin is selected, making the program ill-formed, and never
+   loses to a worse viable candidate. That is R3's reason for a deleted
+   overload over a missing one.
+3. Adding the lend set does not change what the existing sets select: copy
+   and move of the same type, construction from `U`, construction from
+   `unexpected<G>`.
+4. `const` on a handle drops out by reference collapsing, as in
+   `optional<T&>`.
+5. The model's `is_constructible` answers agree with the probe's, through
+   the differential run that repository already has.
+
+The term of a loan is not a question about selection. It is about
+lifetime, and the object model on the phase 16 branch is where it could be
+stated.
+
+The deliverable is a plan in that repository, with results cited from the
+model document here. Nothing has been written there yet.
 
 ## Out of scope
 
 - Admitting array and function referents (R8, D4280).
 - A converting constructor for `unexpected<E&>` from `unexpected<G&>`.
 - `noexcept` strengthening of the working draft's own value-`E` overloads.
+- Removing or replacing `unexpected` as the injection. The bias that makes
+  it necessary is `std::expected`'s.
+- What `bad_expected_access<E>` asks of an object `E` (LWG 3688 and the
+  rest). R9 records that it falls on the referent; it does not try to fix
+  it.
 - A standalone paper on the rules. The rules document is written so it can
   become one (with the retro talk's "Reification Principles" as the seed)
   when `variant<T&>` or `views::single` is next. Not before there is a third
   instance to check it against.
+
+## Revisions
+
+- 2026-12-02. First draft, `860e981`.
+- 2026-12-02. Reviewed against the working draft's `[expected]`, the design
+  history of `std::expected` (N4015 to P0323R12, Boost.Outcome, P1028), and
+  beman.optional `a3cfc75`.
+  - Added the model, `docs/own-lend-give.md`, and restated the rules per
+    alternative in its terms.
+  - R4 now covers a handle as a source and mixed sources. R5 is renamed.
+    R7 excepts `value()`. R9 and R10 are new. The "mirror symmetry" remark
+    is replaced by the `expected<void, E&>` precedent.
+  - New decisions: [alternatives](#alternatives), [sub-lend](#sub-lend),
+    [injection-payload](#injection-payload), [thrown-error](#thrown-error),
+    [error-storage](#error-storage). [borrow-error](#borrow-error) is
+    narrowed to `expected` sources and its recommendation given grounds.
+  - New stage [holder](#holder), new PR H, and the stages after it
+    renumbered. [borrow](#borrow) is restated as one overload set.
+    [wording](#wording) gains the paper corrections.
+  - New track, [Lean check](#lean-check), which blocks nothing.
