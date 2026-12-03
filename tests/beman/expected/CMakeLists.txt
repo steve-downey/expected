@@ -41,6 +41,7 @@ set(beman_expected_beman_only_tests
     expected_review_corrections.test.cpp
     expected_eq_constraints.test.cpp
     expected_reference_rules.test.cpp
+    expected_borrow.test.cpp
     expected_smf_regressions.test.cpp
     header_idempotence.test.cpp
     type_name.test.cpp
@@ -281,16 +282,16 @@ beman_add_xfail_compile_test(
     LINK_LIBRARIES beman::expected
 )
 
-# Step 8 — expected<T, E&>: no constructor or assignment from unexpected<G>
-# (would bind E& to storage inside the temporary unexpected — dangling)
+# Step 8 — expected<T, E&>: no constructor or assignment from an rvalue
+# unexpected<G> that owns its error (E& would dangle). An lvalue one lends.
 beman_add_xfail_compile_test(
-    expected_ref_e_construct_from_unexpected_fail
-    SOURCE expected_ref_e_construct_from_unexpected_fail.test.cpp
+    expected_ref_e_construct_from_rvalue_unexpected_fail
+    SOURCE expected_ref_e_construct_from_rvalue_unexpected_fail.test.cpp
     LINK_LIBRARIES beman::expected
 )
 beman_add_xfail_compile_test(
-    expected_ref_e_assign_unexpected_fail
-    SOURCE expected_ref_e_assign_unexpected_fail.test.cpp
+    expected_ref_e_assign_rvalue_unexpected_fail
+    SOURCE expected_ref_e_assign_rvalue_unexpected_fail.test.cpp
     LINK_LIBRARIES beman::expected
 )
 
@@ -323,16 +324,16 @@ beman_add_xfail_compile_test(
     LINK_LIBRARIES beman::expected
 )
 
-# Step 9 — expected<T&, E&>: no constructor or assignment from unexpected<G>
-# (would bind E& to storage inside the temporary unexpected — dangling)
+# Step 9 — expected<T&, E&>: no constructor or assignment from an rvalue
+# unexpected<G> that owns its error (E& would dangle). An lvalue one lends.
 beman_add_xfail_compile_test(
-    expected_ref_both_construct_from_unexpected_fail
-    SOURCE expected_ref_both_construct_from_unexpected_fail.test.cpp
+    expected_ref_both_construct_from_rvalue_unexpected_fail
+    SOURCE expected_ref_both_construct_from_rvalue_unexpected_fail.test.cpp
     LINK_LIBRARIES beman::expected
 )
 beman_add_xfail_compile_test(
-    expected_ref_both_assign_unexpected_fail
-    SOURCE expected_ref_both_assign_unexpected_fail.test.cpp
+    expected_ref_both_assign_rvalue_unexpected_fail
+    SOURCE expected_ref_both_assign_rvalue_unexpected_fail.test.cpp
     LINK_LIBRARIES beman::expected
 )
 
@@ -492,13 +493,13 @@ beman_add_xfail_compile_test(
     LINK_LIBRARIES beman::expected
 )
 beman_add_xfail_compile_test(
-    expected_void_ref_e_construct_from_unexpected_fail
-    SOURCE expected_void_ref_e_construct_from_unexpected_fail.test.cpp
+    expected_void_ref_e_construct_from_rvalue_unexpected_fail
+    SOURCE expected_void_ref_e_construct_from_rvalue_unexpected_fail.test.cpp
     LINK_LIBRARIES beman::expected
 )
 beman_add_xfail_compile_test(
-    expected_void_ref_e_assign_unexpected_fail
-    SOURCE expected_void_ref_e_assign_unexpected_fail.test.cpp
+    expected_void_ref_e_assign_rvalue_unexpected_fail
+    SOURCE expected_void_ref_e_assign_rvalue_unexpected_fail.test.cpp
     LINK_LIBRARIES beman::expected
 )
 beman_add_xfail_compile_test(
@@ -526,3 +527,41 @@ target_compile_definitions(
     PRIVATE BEMAN_EXPECTED_HARDENED
 )
 catch_discover_tests(beman.expected.tests.hardened DISCOVERY_MODE PRE_TEST)
+
+# Stage borrow — an owner on its way out does not lend: each rvalue form is a
+# deleted constructor, for && and for const&&.
+beman_add_xfail_compile_test(
+    expected_ref_rvalue_owner_fail
+    SOURCE expected_ref_rvalue_owner_fail.test.cpp
+    LINK_LIBRARIES beman::expected
+)
+beman_add_xfail_compile_test(
+    expected_ref_const_rvalue_owner_fail
+    SOURCE expected_ref_const_rvalue_owner_fail.test.cpp
+    LINK_LIBRARIES beman::expected
+)
+beman_add_xfail_compile_test(
+    expected_ref_e_rvalue_owner_fail
+    SOURCE expected_ref_e_rvalue_owner_fail.test.cpp
+    LINK_LIBRARIES beman::expected
+)
+beman_add_xfail_compile_test(
+    expected_ref_e_const_rvalue_owner_fail
+    SOURCE expected_ref_e_const_rvalue_owner_fail.test.cpp
+    LINK_LIBRARIES beman::expected
+)
+beman_add_xfail_compile_test(
+    expected_void_ref_e_rvalue_owner_fail
+    SOURCE expected_void_ref_e_rvalue_owner_fail.test.cpp
+    LINK_LIBRARIES beman::expected
+)
+beman_add_xfail_compile_test(
+    expected_ref_both_rvalue_owner_fail
+    SOURCE expected_ref_both_rvalue_owner_fail.test.cpp
+    LINK_LIBRARIES beman::expected
+)
+beman_add_xfail_compile_test(
+    expected_ref_return_local_owner_fail
+    SOURCE expected_ref_return_local_owner_fail.test.cpp
+    LINK_LIBRARIES beman::expected
+)

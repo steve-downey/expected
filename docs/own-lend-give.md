@@ -239,12 +239,12 @@ For references this has three consequences.
   that constructor is explicit.
 - **An injection forwards its payload.** It is subject to the same rule
   as a wrapper: bind `E&` to what `std::forward<Src>(u).error()` yields,
-  refused by the same test on `G` qualified as the `unexpected` is. Today
-  the rule for
-  `unexpected<G>` is stricter than that. It requires `G` to be a
-  reference, while the value side and the `unexpect` constructor both use
-  the trait. `expected<int, int&>` accepts `(unexpect, std::ref(i))` and
-  refuses `unexpected(std::ref(i))`.
+  refused by the same test on `G` qualified as the `unexpected` is. Until
+  3 December 2026 the rule for
+  `unexpected<G>` was stricter than that. It required `G` to be a
+  reference, while the value side and the `unexpect` constructor both used
+  the trait: `expected<int, int&>` accepted `(unexpect, std::ref(i))` and
+  refused `unexpected(std::ref(i))`. It now accepts both.
 
 The two jobs `unexpected<E&>` does can be separated. Storage is the
 template-expansion convenience, and can be a private holder that is an `E`
@@ -614,11 +614,13 @@ reading. What it lacks for the rest is in the plan's
   copy, Give moves from an owner that is an rvalue, Lend binds. Whether
   "Own" is the right word for the copy, and whether Give should also name
   the exit by exception, is not settled.
-- **Lending from an lvalue `unexpected<G>`.** R10 allows it. Nobody keeps
-  an `unexpected` as an lvalue, so it follows from the uniform rule and
-  has little use. Plan: `injection-payload`.
-- **Slicing on the exit by exception.** Accept and document, or change
-  what a lent error throws. Plan: `thrown-error`.
+- **Lending from an lvalue `unexpected<G>`.** Settled, 3 December 2026:
+  R10 allows it, and it is built. Nobody keeps an `unexpected` as an
+  lvalue, so it follows from the uniform rule and has little use. Plan:
+  [injection-payload](plan/reference-parity.md#injection-payload).
+- **Slicing on the exit by exception.** Settled, 3 December 2026: accepted
+  and documented. Plan:
+  [thrown-error](plan/reference-parity.md#thrown-error).
 - **The stored error.** Was `unexpected<E> unex`; is a private holder,
   `error-holder<E> unex`, since stage `holder`. Plan: `error-storage`.
 - **Assignment.** The table is stated for construction. Assignment is
@@ -638,6 +640,19 @@ reading. What it lacks for the rest is in the plan's
   `function_ref` allow it. Whether the rules document states R3 as a
   choice with a cost, or the wrappers get a second, parameter-only form,
   is open.
+
+  Steve's account of the choice, 3 December 2026. The conversion from a
+  temporary is safe for one particular call stack and unsafe in general,
+  so `optional<const T&>` and `expected<const T&, E>` do not automate it:
+  the caller has to spell it out. The handle made from a temporary cannot
+  lend on, cannot safely be copied or stashed, and does not carry over to
+  an asynchronous call, at least not without async scopes. The choice was
+  guided in part by the failures `string_view` has produced. Lend may be
+  the more principled way to say it: what `string_view` takes from a
+  temporary is a loan whose term is the full-expression, and nothing in
+  its type says so. To be explored, and formalized if it holds up, once
+  the concepts for `expected` are settled. It is the same question as
+  "The term of a loan" below.
 - **Which equality the laws use.** [For a typeclass](#for-a-typeclass)
   needs a law stated on addresses to see an accidental Own. Whether a
   handle with deep `==` and shallow assignment is regular in the sense the
@@ -681,7 +696,10 @@ four lend constructors and their deleted twins:
 - Written with the trait on the type the accessor yields, the other cells
   are unchanged and `W<const int&>` is constructible from both.
 
-`expected` at `860e981`:
+`expected` at `860e981`, before the lend was built. The lines on lending
+from an owner, on a mixed source and on `unexpected(std::ref(i))` describe
+what was missing. Each now holds the other way, and is checked by
+`tests/beman/expected/expected_borrow.test.cpp`:
 
 - Handle from handle works on both sides: `expected<const int&, int>` from
   `expected<int&, int>&&`, and `expected<int, const int&>` from
@@ -797,3 +815,6 @@ Rust signatures, which are from its documentation.
   [For a typeclass](#for-a-typeclass). The three operations are stated as
   copy, move and bind done to the held alternative. Open points gain the
   lent unit, the loan to a parameter, and which equality the laws use.
+- 2026-12-03. The lend is built on both sides, and the injection follows
+  R3's test. "The bias and the injection" and the header of the `expected`
+  evidence say so.

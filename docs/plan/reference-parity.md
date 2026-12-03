@@ -262,7 +262,12 @@ only way to inject a lent error in a return statement without naming the
 **Question.** When an `expected` with a reference error is constructed from
 an lvalue `expected<U, G>` whose `G` is an object type, does `E&` bind to
 the source's error?
-**Status.** OPEN. Steve to decide.
+**Status.** DECIDED, 3 December 2026.
+**Decided by.** Steve.
+**Decision.** (a). The error side borrows from an lvalue owner, as the value
+side does, and an rvalue owner is refused. Chosen with
+[injection-payload](#injection-payload) (b) and
+[thrown-error](#thrown-error) (a) as the coherent set.
 **Options.**
 
 - *(a) Borrow (R4 on both sides).* `E&` binds to `rhs.error()` when the
@@ -272,8 +277,8 @@ the source's error?
   `expected<int, int&>` but not from an lvalue `expected<int, int>`, and the
   rules document has to say why the error side is stricter.
 
-**Recommendation.** (a), on three grounds the first draft of this plan did
-not have.
+**Why.** The recommendation was (a), on three grounds the first draft of
+this plan did not have.
 
 - It is the canonical map. A reference to a sum gives a sum of references,
   `(T + E)& -> T& + E&`. Stopping at the value side is that map followed by
@@ -291,6 +296,10 @@ The cost is a larger overload set in every template that admits a reference
 `E`, and a review-guide edit. This question was first asked together with
 the one about `unexpected<G>` sources. That part is now
 [injection-payload](#injection-payload).
+
+**Log.**
+
+- 2026-12-03. Decided (a). Built in stage [borrow](#borrow).
 
 ### sub-lend
 
@@ -332,7 +341,10 @@ not it is engaged.
 ### injection-payload
 
 **Question.** When may `E&` bind to the payload of an `unexpected<G>`?
-**Status.** OPEN. Steve to decide.
+**Status.** DECIDED, 3 December 2026.
+**Decided by.** Steve.
+**Decision.** (b). R3's test, as everywhere else. Review-guide Decision 4
+is rewritten to say so.
 **Options.**
 
 - *(a) Only when `G` is a reference.* Today's rule, review-guide Decision 4.
@@ -342,23 +354,31 @@ not it is engaged.
   `unexpected<G>` with an owned `G` lends. An rvalue one is refused, unless
   `G` is itself handle-like, as `reference_wrapper<E>` is.
 
-**Recommendation.** (b) if [borrow-error](#borrow-error) is (a). R10 is then
-R3 and R4 with nothing added, and the error side's two constructors agree:
-today `(unexpect, std::ref(i))` is accepted and `unexpected(std::ref(i))`
-is deleted. If (a) is kept, record it as a stated departure, as R8 is, with
-its reason: an `unexpected` is nearly always a temporary, and the trait
-cannot see a `G` whose conversion returns a reference into itself. Either
-way the lvalue case has little use, since nobody keeps an `unexpected`.
+**Why.** The recommendation was (b) if [borrow-error](#borrow-error) is
+(a). R10 is then R3 and R4 with nothing added, and the error side's two
+constructors agree: before this, `(unexpect, std::ref(i))` was accepted and
+`unexpected(std::ref(i))` was deleted. Had (a) been kept, it would have
+been a stated departure, as R8 is, with its reason: an `unexpected` is
+nearly always a temporary, and the trait cannot see a `G` whose conversion
+returns a reference into itself. Either way the lvalue case has little
+use, since nobody keeps an `unexpected`.
+
+**Log.**
+
+- 2026-12-03. Decided (b). Built in stage [borrow](#borrow), for the
+  constructors and for the assignments.
 
 ### thrown-error
 
 **Question.** What does `value()` throw when the error is lent?
-**Status.** PROPOSED, with the slicing part OPEN.
+**Status.** DECIDED, 3 December 2026, for the slicing part: (a). The rest is
+PROPOSED.
+**Decided by.** Steve, for the slicing part.
 **Decision.** What the code does: a `bad_expected_access<remove_cvref_t<E>>`
 holding a copy of the referent (R9). `value()`'s *Mandates* are on the
 referent type. `bad_expected_access<E&>` is not a valid specialization;
 `[expected.bad]` says so and the class asserts it.
-**Open.** A referent that is a polymorphic base is sliced.
+**The slicing part.** A referent that is a polymorphic base is sliced.
 
 - *(a) Accept and document.* The exit is an Own, and an Own of a base is a
   slice everywhere else in the language.
@@ -370,9 +390,15 @@ referent type. `bad_expected_access<E&>` is not a valid specialization;
   hierarchy held by reference to its base, which is a natural use of a
   reference `E`.
 
-**Recommendation.** (a). It keeps one catch clause for an owned and a lent
+**Why.** (a) keeps one catch clause for an owned and a lent
 `E`. D4280 has to be plain about the cost: its motivating case is an error
 too large to copy, and `value()` copies it.
+
+**Log.**
+
+- 2026-12-03. The slicing part decided: (a). Nothing in the code changes.
+  The rules document says so under R9, and D4280 gets its section in stage
+  [wording](#wording).
 
 ### error-storage
 
@@ -615,6 +641,37 @@ from the wrong one, `reference_constructs_from_temporary_v<const int&, int>`
 `true` and `<const int&, int&&>` `false`; the 400-case conversion
 matrix #126 ran, rerun with the new sources.
 
+**As built, 3 December 2026.** [borrow-error](#borrow-error) is (a) and
+[injection-payload](#injection-payload) is (b), so the whole set is built.
+
+- Four converting constructors and four deleted twins in each of
+  `expected<T&, E>`, `expected<T, E&>` and `expected<void, E&>`. In
+  `expected<T&, E>` they replace the four from `expected<U&, G>`; in the
+  other two they replace the two that asked for a reference `G`. The
+  working draft's two, for an owned `T` and an owned `E`, are untouched.
+- Each is constrained away from the type itself. `expected<T&, E>` is also
+  constrained away from a `T` that is the source type, as `optional<T&>`
+  is: that target binds to the source and does not look inside it.
+  `expected<T, E&>` takes the draft's `converts-from-any-cvref` exclusion
+  for its owned `T`, which the two it replaces did not have.
+- Four constructors and four assignments from `unexpected<G>` for a
+  reference `E` in all three, each with a deleted twin. The twin is deleted
+  whenever `E` cannot bind, not only when it would dangle, which keeps the
+  diagnostic the old catch-all gave.
+- The six deleted-function tests for `unexpected` are renamed
+  `..._rvalue_unexpected_fail`.
+- The matrix is `expected_borrow.test.cpp`, "the conversion matrix agrees
+  with the rule": 25 targets, 9 sources, 4 categories, and
+  `expected<void, E>` beside it. It compares the library with the rule
+  asked of each side on its own, so it is checked by every build.
+- One test the list above did not have:
+  `expected_ref_return_local_owner_fail.test.cpp`. `return local;` for a
+  local owner and a handle return type selects the deleted `&&`
+  constructor. Without the twin it would bind and return a dangling
+  reference.
+- The docblocks are written here, not left to [wording](#wording), because
+  specgen refuses an undocumented declaration. `make wording-check` passes.
+
 ### Stage 7: <a id="wording"></a>wording
 
 Docblocks for the new and changed declarations, then `make wording`,
@@ -671,6 +728,7 @@ work lands". A feature branch closes with a merge commit into `main`.
 | `reference-parity-probe` | [probe](#probe) | `reference-rules` |
 | `reference-parity-noexcept` | [noexcept](#noexcept) | `reference-rules` |
 | `reference-parity-holder` | [holder](#holder) | `reference-borrow` |
+| `reference-parity-borrow` | [borrow](#borrow) | `reference-borrow` |
 
 `reference-rules` starts from `main` with [eq](#eq) and #126 merged
 beneath it, on the branch `reference-parity-base`, so that the stages do
@@ -683,11 +741,10 @@ branch as the one below lands.
 does not close before [wording](#wording): until then the generated
 wording and the paper disagree about how the error is stored.
 
-[borrow](#borrow) and [wording](#wording) are not started. They wait on
-the OPEN decisions.
+[borrow](#borrow) is built. [wording](#wording) is not started.
 
-The two OPEN decisions are [borrow-error](#borrow-error) and
-[injection-payload](#injection-payload). [upstream](#upstream) runs
+[borrow-error](#borrow-error) and [injection-payload](#injection-payload)
+were the two OPEN decisions. Both are decided. [upstream](#upstream) runs
 whenever the finding is in hand. H and C swap if
 the paper is needed before the refactor. The [Lean check](#lean-check) is
 outside this table and blocks nothing in it.
@@ -873,3 +930,7 @@ rewrite is still to do.
   R6 gap this plan did not list, `expected<T, E&>(unexpect, lvalue)`.
 - 2026-12-03. Stage [probe](#probe) checked in, as
   `expected_reference_rules.test.cpp`.
+- 2026-12-03. [borrow-error](#borrow-error),
+  [injection-payload](#injection-payload) and the slicing part of
+  [thrown-error](#thrown-error) decided. Stage [borrow](#borrow) built on
+  `reference-parity-borrow`.
