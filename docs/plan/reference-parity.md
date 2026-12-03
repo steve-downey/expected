@@ -281,6 +281,9 @@ not have.
 - It has the `optional` precedent the first draft thought was missing:
   `expected<void, E&>` against `optional<E&>`.
 
+A fourth, from outside: Rust's `Result::as_ref` is `&Result<T, E> ->
+Result<&T, &E>`. Where the lend is a library function it lends both sides.
+
 The cost is a larger overload set in every template that admits a reference
 `E`, and a review-guide edit. This question was first asked together with
 the one about `unexpected<G>` sources. That part is now
@@ -424,6 +427,28 @@ Constrain every `operator==` in `expected<T, E>`, `expected<void, E>` and
 - Tests: the #128 group 3 assertions, each specialization, both directions
   (`x == v` and `v == x`, the rewritten candidate), `!=`.
 - Own pull request.
+
+Done, 3 December 2026, as `2d06117` on the branch `ccr-2a666569-5tbcud`,
+from `main` at `f1905e2`. Not yet a pull request. Three things it found.
+
+- The docblocks did not say *Constraints*. They said *Mandates*, so this
+  stage changes them, and the generated wording under `papers/wording`
+  changes with them. It was not regenerated: specgen was not on the machine.
+- The recursion is real, and in the comparison with a value. With
+  `const expected&` as the first parameter, checking `*x == val` for a `T2`
+  that has `expected` as an associated class finds the same operator again
+  through the conversion from `T`, and the satisfaction depends on itself.
+  Catch2's expression wrapper is such a `T2`, so every `CHECK(e == v)`
+  stopped compiling. The first parameter is now deduced and constrained to
+  be the class. The item declaration then differs from the draft's, which
+  [wording](#wording) has to deal with.
+- A type that converts to `expected` now compares with one, through the
+  reversed `expected`-with-`expected` candidate. Before, the unconstrained
+  value comparison was the better match and failed in its body.
+
+Built and run with GCC 13.3 at C++23, 1259 tests. Clang 18 does not
+compile the header at `f1905e2`, before this change, so it was not run
+there. libstdc++ 16 was not at hand for the comparison.
 
 ### Stage 2: <a id="rules"></a>rules
 
@@ -685,8 +710,10 @@ model document here. Nothing has been written there yet.
   it.
 - A standalone paper on the rules. The rules document is written so it can
   become one (with the retro talk's "Reification Principles" as the seed)
-  when `variant<T&>` or `views::single` is next. Not before there is a third
-  instance to check it against.
+  when `variant<T&>` or `views::single` is next. The model document now
+  reads `variant`, the products, `views::all` and the other handles against
+  the model, which is the third instance on paper. Nothing of it is built,
+  and the paper is still not this plan's work.
 
 ## Review findings
 
@@ -764,3 +791,8 @@ rewrite is still to do.
   use it, [probe](#probe) and [borrow](#borrow) test it, and the
   [Lean check](#lean-check) asks it as question 6. The model document is
   corrected to match.
+- 2026-12-03. Stage [eq](#eq) done on its own branch, with what it found.
+  The model document is carried past `expected`: unit and a regular `void`,
+  sums against products, `variant`, the instances already in the library,
+  and what a typeclass needs. [borrow-error](#borrow-error) gains the Rust
+  precedent.
