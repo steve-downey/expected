@@ -171,7 +171,15 @@ papers: wording ## Regenerate the wording if needed, then rebuild the paper(s)
 # states the primary template first. $(WORDING_CLAUSES) is where that one
 # divergence is written down.
 
-SPECGEN ?= specgen
+# specgen is the PyPI package beman-specgen, pinned in pyproject.toml,
+# and run through uv like the other tools. The pin is the version the
+# checked-in wording was generated with: a newer specgen renders the same
+# headers differently, so the pin moves in the change that regenerates. The
+# package has wheels for Linux on x86-64 only. Elsewhere the dependency is
+# skipped, `uv run specgen` fails, and the rules below fall back to the
+# checked-in wording. SPECGEN=<command> overrides, for a specgen built from
+# source. Not `pip install specgen`: that name on PyPI is another project.
+SPECGEN ?= $(UV) run specgen
 
 WORDING_HEADERS := $(addprefix include/beman/expected/, \
     unexpected.hpp bad_expected_access.hpp expected.hpp)
@@ -234,13 +242,13 @@ endef
 # fragments are used as they are, with a warning, so the paper still builds;
 # they are not touched, so the warning repeats until specgen regenerates them.
 $(WORDING_FRAGMENTS) &: $(WORDING_HEADERS)
-	@if command -v $(SPECGEN) > /dev/null 2>&1; then \
+	@if $(SPECGEN) --version > /dev/null 2>&1; then \
 	    mkdir -p papers/.deps && \
 	    $(call specgen_wording,$(WORDING_DIR)/fragments, \
 	        --depfile papers/.deps/wording.d \
 	        $(addprefix --dep-target ,$(WORDING_FRAGMENTS))); \
 	else \
-	    echo "warning: '$(SPECGEN)' not found; using the checked-in wording" >&2; \
+	    echo "warning: '$(SPECGEN)' does not run; using the checked-in wording" >&2; \
 	fi
 
 $(WORDING_DIR)/expected.tex: $(WORDING_DIR)/preamble.tex $(WORDING_FRAGMENTS)
@@ -318,8 +326,8 @@ endif
 # depends on it.
 .PHONY: clean-wording
 clean-wording: ## Delete the generated wording, so that 'make wording' regenerates all of it
-	@command -v $(SPECGEN) > /dev/null 2>&1 || { \
-	    echo "error: '$(SPECGEN)' not found; nothing could regenerate the checked-in wording" >&2; \
+	@$(SPECGEN) --version > /dev/null 2>&1 || { \
+	    echo "error: '$(SPECGEN)' does not run; nothing could regenerate the checked-in wording" >&2; \
 	    exit 1; }
 	rm -f $(WORDING_DIR)/expected.tex $(WORDING_FRAGMENTS) \
 	    $(WORDING_DIR)/fragments/*.root.tex papers/.deps/wording.d
