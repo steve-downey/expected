@@ -22,7 +22,10 @@
 
 using namespace beman::expected;
 
-namespace {
+// A named namespace, not an unnamed one: the comparison operators below are
+// only ever named in unevaluated operands, and Clang warns that an internal
+// function which is never emitted is not needed.
+namespace eq_constraints_test {
 
 // Has no operator== at all.
 struct NoEq {
@@ -72,7 +75,9 @@ concept compares = eq_with<A, B> && eq_with<B, A> && ne_with<A, B> && ne_with<B,
 template <class A, class B>
 concept compares_not = !eq_with<A, B> && !eq_with<B, A> && !ne_with<A, B> && !ne_with<B, A>;
 
-} // namespace
+} // namespace eq_constraints_test
+
+using namespace eq_constraints_test;
 
 TEST_CASE("eq constraints: expected<T, E> with expected<T2, E2>", "[expected][eq][constraints]") {
     CHECK(compares<expected<int, int>, expected<int, int>>);
