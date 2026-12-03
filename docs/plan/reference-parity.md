@@ -154,8 +154,13 @@ uniform". Holds.
 **R3. No referent is a temporary.** An owner that is an rvalue can give and
 cannot lend. Any binding whose source would be a temporary is refused,
 decided on types with `reference_constructs_from_temporary_v`. A prvalue and
-an xvalue source deduce the same type, so both are refused. The refusal is a
-deleted overload, not a missing one, so a worse candidate cannot win.
+an xvalue source deduce the same type, so both are refused. For a source
+wrapper the type tested is the source alternative's template argument,
+qualified as the wrapper is and with an rvalue written as a prvalue: `U&`,
+`const U&`, `U`, `const U`. It is not the type the accessor yields, which
+for an owner that is an rvalue is `U&&`, an xvalue the trait does not count
+as a temporary. The refusal is a deleted overload, not a missing one, so a
+worse candidate cannot win.
 *optional:* every binding constructor has a deleted twin. *expected:* D4280
 "Dangling constructors are deleted". Holds for the overloads that exist.
 The injection is refused on a stricter test than this one
@@ -326,8 +331,8 @@ not it is engaged.
 
 - *(a) Only when `G` is a reference.* Today's rule, review-guide Decision 4.
 - *(b) R3, as everywhere else.* Bind to what
-  `std::forward<Src>(u).error()` yields unless
-  `reference_constructs_from_temporary_v` refuses it. An lvalue
+  `std::forward<Src>(u).error()` yields, refused by R3's test on `G`
+  qualified as the `unexpected` is. An lvalue
   `unexpected<G>` with an owned `G` lends. An rvalue one is refused, unless
   `G` is itself handle-like, as `reference_wrapper<E>` is.
 
@@ -451,6 +456,9 @@ compare:
   `expected<T&, E>`, cell by cell of the model's table;
 - sources that are a handle on one side and an owner on the other;
 - a handle as a source in every value category;
+- an owner that is an rvalue as a source, `&&` and `const&&`, on both
+  sides: refused, and for a `const` target refused by a deleted overload,
+  since the `const&` constructor would otherwise take it;
 - the type `value()` throws for a reference `E`, and its *Mandates*;
 - the spellings that inject a lent error in a return statement;
 - what the monadic operations do with the alternative they do not touch.
@@ -490,14 +498,17 @@ those paragraphs.
 
 R4, per alternative. Each `expected` template gets converting constructors
 from `expected<U, G>&`, `const&`, `&&` and `const&&`, for `U` and `G` each
-an object type or a reference. Let `Uq` be the type of
-`*std::forward<Src>(rhs)` and `Gq` the type of
-`std::forward<Src>(rhs).error()`. On each side, a lent target binds to that
-and an owned target is direct-non-list-initialized from it
-([error-on-borrow](#error-on-borrow)). Each constructor has a deleted twin
-when either side's bind satisfies `reference_constructs_from_temporary_v`
-([rvalue-owning-source](#rvalue-owning-source)), and is `explicit` exactly
-when either side's conversion is not implicit. Constrain them away from the
+an object type or a reference. On each side, a lent target binds to what
+the accessor yields from the forwarded source, `*std::forward<Src>(rhs)` or
+`std::forward<Src>(rhs).error()`, and an owned target is
+direct-non-list-initialized from it ([error-on-borrow](#error-on-borrow)).
+Each constructor has a deleted twin when R3's test holds on either side
+([rvalue-owning-source](#rvalue-owning-source)). For the four source
+categories that is `reference_constructs_from_temporary_v<T&, U&>`,
+`<T&, const U&>`, `<T&, U>` and `<T&, const U>`, and the same with `E&` and
+`G`. The rvalue forms name `U`, not `U&&`, as `optional<T&>` does. Each
+constructor is `explicit` exactly when either side's conversion is not
+implicit. Constrain them away from the
 type itself, and from the cases the working draft's own converting
 constructors already cover, which keep the draft's declarations.
 
@@ -527,8 +538,11 @@ write through to the source; a handle source in every value category; a
 source that is a handle on one side and an owner on the other;
 `expected<void, E&>` from `expected<void, G>&` beside `optional<E&>` from
 `optional<G>&`; a move-only `E`, where the half lend is not viable and the
-full lend is; the rvalue-source deletions as xfail-compile tests with the
-MSVC alternative in their `EXPECT` (#126's lesson); the 400-case conversion
+full lend is; the rvalue-source deletions, for `&&` and `const&&` and on
+both sides, as xfail-compile tests with the MSVC alternative in their
+`EXPECT` (#126's lesson); the two static assertions that tell R3's test
+from the wrong one, `reference_constructs_from_temporary_v<const int&, int>`
+`true` and `<const int&, int&&>` `false`; the 400-case conversion
 matrix #126 ran, rerun with the new sources.
 
 ### Stage 7: <a id="wording"></a>wording
@@ -647,6 +661,10 @@ What to ask it, once it can be asked.
    `optional<T&>`.
 5. The model's `is_constructible` answers agree with the probe's, through
    the differential run that repository already has.
+6. The condition on each deleted twin is true for every cell the table
+   refuses. The first statement of that condition in this plan was false
+   for an owner that is an rvalue (see [Review findings](#review-findings)),
+   and two compilers agreeing on the trait did not show it.
 
 The term of a loan is not a question about selection. It is about
 lifetime, and the object model on the phase 16 branch is where it could be
@@ -670,11 +688,10 @@ model document here. Nothing has been written there yet.
   when `variant<T&>` or `views::single` is next. Not before there is a third
   instance to check it against.
 
-## Review findings, not yet acted on
+## Review findings
 
 Found reading this plan and the model document at `59c6675`, 2 December
-2026. Recorded here and not fixed. The model document is left as it is for
-now.
+2026. The first is acted on. The second is not.
 
 ### The deletion test does not see an xvalue
 
@@ -698,10 +715,13 @@ model's table would compile and dangle. The `const X&&` case the model says
 overloads test `<T&, U>` and `<T&, const U>`, with the source's template
 argument used as a prvalue, not `U&&` (`optional.hpp`, lines 1642, 1659,
 1708 and 1724 at `a3cfc75`). With `U = V&`, collapsing still makes a lent
-source an lvalue, so the one test is right for owners and handles. R3, R4
-and [borrow](#borrow) should state the test that way: strip the `&&` from
-what the accessor yields, so that an xvalue is tested as a prvalue. The
-model document needs the same correction when it is next revised.
+source an lvalue, so the one test is right for owners and handles.
+
+Acted on, 3 December 2026. R3, [borrow](#borrow),
+[injection-payload](#injection-payload) and the model document's "One
+mechanism" section now state the test that way: on the source's template
+argument, qualified as the wrapper is, with an rvalue tested as a prvalue.
+[probe](#probe) and [borrow](#borrow) each gain a test for it.
 
 ### Attribution trailers in `59c6675`
 
@@ -714,6 +734,9 @@ instruction. The commit is on `origin/reference-parity`, so removing the
 trailers means rewriting it and force-pushing the branch. Do that before
 anything is merged from this branch, and give future web sessions the
 instruction.
+
+`CLAUDE.md` (`0c427df`) now gives every session the instruction. The
+rewrite is still to do.
 
 ## Revisions
 
@@ -734,6 +757,10 @@ instruction.
     renumbered. [borrow](#borrow) is restated as one overload set.
     [wording](#wording) gains the paper corrections.
   - New track, [Lean check](#lean-check), which blocks nothing.
-- 2026-12-02. Added [Review findings, not yet acted on](#review-findings-not-yet-acted-on):
-  the deletion test does not see an xvalue, and `59c6675` carries
-  attribution trailers.
+- 2026-12-02. Added [Review findings](#review-findings): the deletion test
+  does not see an xvalue, and `59c6675` carries attribution trailers.
+- 2026-12-03. Acted on the first finding. R3 states the type the trait is
+  applied to. [borrow](#borrow) and [injection-payload](#injection-payload)
+  use it, [probe](#probe) and [borrow](#borrow) test it, and the
+  [Lean check](#lean-check) asks it as question 6. The model document is
+  corrected to match.

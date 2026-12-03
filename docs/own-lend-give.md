@@ -1,7 +1,7 @@
 # Own, lend, give: a model for reference wrappers
 
-**Status:** draft, 2 December 2026. Partly worked out. What is not settled
-is listed under [Open points](#open-points).
+**Status:** draft, 2 December 2026, corrected 3 December. Partly worked
+out. What is not settled is listed under [Open points](#open-points).
 **Used by:** [`docs/plan/reference-parity.md`](plan/reference-parity.md).
 Its rules R1 to R10 are read off this model.
 **Checked at:** beman.expected `860e981`, beman.optional `a3cfc75`, GCC 13.3
@@ -117,7 +117,7 @@ Each alternative has a ref-qualified accessor, `*w` on the value side and
 | owned `X` | `X&` | `const X&` | `X&&` | `const X&&` |
 | lent `X&` | `X&` | `X&` | `X&` | `X&` |
 
-The whole table of operations is then two sentences.
+The whole table of operations is then two sentences and a caution.
 
 - A target owned alternative is direct-non-list-initialized from what the
   accessor yields. An lvalue copies, an rvalue moves, and a lent source
@@ -125,18 +125,36 @@ The whole table of operations is then two sentences.
   yields `const X&&`, which copies: it is on its way out and still cannot
   give.
 - A target lent alternative binds to what the accessor yields, and is
-  refused when that binding would construct from a temporary
-  (`reference_constructs_from_temporary_v`).
+  refused when its source would be a temporary.
+
+The caution is how the refusal is tested. It is not
+`reference_constructs_from_temporary_v` on the type the accessor yields.
+For an owner that is an rvalue the accessor yields `X&&`, an xvalue.
+Binding `const X&` to an xvalue materializes nothing, so the trait is
+`false` there and nothing would be refused. The type to test is the source
+alternative's template argument `A`, qualified as the source wrapper is,
+with an rvalue written as a prvalue.
+
+| | `W&` | `const W&` | `W&&` | `const W&&` |
+| --- | --- | --- | --- | --- |
+| type tested | `A&` | `const A&` | `A` | `const A` |
+| `A` owned, `X` | `X&` | `const X&` | `X` | `const X` |
+| `A` lent, `X&` | `X&` | `X&` | `X&` | `X&` |
+
+The target is refused when
+`reference_constructs_from_temporary_v<Target, tested>` holds. An owned
+source on its way out is tested as a prvalue, and a prvalue is a temporary.
+A lent source collapses to `X&` in every column and never is one.
 
 That is why the internal idiom is move the wrapper, then access:
 `*std::move(rhs)`, `std::move(rhs).error()`. Access then move,
 `std::move(*rhs)`, skips the accessor, which is the one place that knows
 whether the alternative is owned.
 
-`optional<T&>` gets the same result in its constraints by reference
-collapsing. Its converting constructors take `optional<U>` for any `U`.
-With `U = V&`, `const U&` is `V&` and `U&&` is `V&`, so one overload set
-serves owners and handles, and the handle's category and `const` drop out.
+This is how `optional<T&>` writes it. Its converting constructors take
+`optional<U>` for any `U` and test `U&`, `const U&`, `U` and `const U`.
+With `U = V&` all four are `V&`, so one overload set serves owners and
+handles, and the handle's category and `const` drop out.
 
 The test is on types, so it sees through an owned alternative that is
 itself a handle. `optional<int&>` binds from an rvalue
@@ -208,9 +226,10 @@ For references this has three consequences.
   spelling that injects a lent error in a return statement without naming
   the whole `expected` type. `return {unexpect, x};` is refused because
   that constructor is explicit.
-- **An injection forwards its payload.** It is subject to the same
-  accessor rule as a wrapper: bind `E&` to what `std::forward<Src>(u).error()`
-  yields, unless that constructs from a temporary. Today the rule for
+- **An injection forwards its payload.** It is subject to the same rule
+  as a wrapper: bind `E&` to what `std::forward<Src>(u).error()` yields,
+  refused by the same test on `G` qualified as the `unexpected` is. Today
+  the rule for
   `unexpected<G>` is stricter than that. It requires `G` to be a
   reference, while the value side and the `unexpect` constructor both use
   the trait. `expected<int, int&>` accepts `(unexpect, std::ref(i))` and
@@ -318,6 +337,25 @@ Precedent, `optional<T&>`:
   on a handle is shallow.
 - `optional<int&>` from `optional<reference_wrapper<int>>&&` is
   constructible: the test is the trait, on types.
+- The `&&` and `const&&` constructors test
+  `reference_constructs_from_temporary_v<T&, U>` and `<T&, const U>`
+  (`optional.hpp` lines 1642, 1659, 1708, 1724).
+
+The trait itself:
+
+- `reference_constructs_from_temporary_v<const int&, int>` and
+  `<const int&, const int>` are `true`.
+- `<const int&, int&&>`, `<const int&, const int&&>` and
+  `<const int&, int&>` are `false`.
+
+The mechanism in miniature, an owner `W<T>` and a handle `W<T&>` with the
+four lend constructors and their deleted twins:
+
+- Written with the test on the template argument, every cell of the table
+  comes out, and `W<const int&>` is not constructible from `W<int>&&` or
+  from `const W<int>&&`.
+- Written with the trait on the type the accessor yields, the other cells
+  are unchanged and `W<const int&>` is constructible from both.
 
 `expected` at `860e981`:
 
@@ -358,3 +396,13 @@ Precedent, `optional<T&>`:
 
 Working draft, `papers/expected-base.tex`: the exposition-only member of
 `expected<T, E>` is `E unex`. D4280's wording has `unexpected<E> unex`.
+
+## Revisions
+
+- 2026-12-02. First draft.
+- 2026-12-03. Corrected the refusal test in "One mechanism". The first
+  draft applied `reference_constructs_from_temporary_v` to the type the
+  accessor yields, which is `false` for an owner that is an rvalue and
+  would have let the refused cell of the table compile and dangle. Found
+  in review; see the plan's
+  [Review findings](plan/reference-parity.md#review-findings).
