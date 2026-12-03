@@ -42,6 +42,10 @@ struct Derived : Base {
     int d = 0;
 };
 
+struct FromIntRef {
+    explicit FromIntRef(int&) {}
+};
+
 struct MoveOnly {
     explicit MoveOnly(int v) : value(v) {}
     MoveOnly(MoveOnly&&)                 = default;
@@ -313,9 +317,12 @@ TEST_CASE("borrow: an owner on its way out does not lend", "[borrow][R3]") {
 }
 
 TEST_CASE("borrow: explicit exactly when either side's conversion is", "[borrow][R4]") {
-    struct FromIntRef {
-        explicit FromIntRef(int&) {}
-    };
+    // What the answer rests on, and the same question asked of a
+    // constructor the working draft has, which has no deleted twin.
+    CHECK_FALSE(converts<FromIntRef, int&>);
+    CHECK(constructs<expected<int, FromIntRef>, expected<int&, int&>&>);
+    CHECK_FALSE(converts<expected<int, FromIntRef>, expected<int&, int&>&>);
+
     CHECK(converts<expected<int&, int>, expected<int, int>&>);
     CHECK(converts<expected<int, int&>, expected<int, int>&>);
     CHECK(converts<expected<int&, int&>, expected<int, int>&>);
