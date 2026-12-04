@@ -431,9 +431,10 @@ The two refusals in the table are the two ends of this.
 ### The accounting
 
 Lisa Lippincott's *Balancing the Books* (C++Now 2025 keynote) keeps a
-ledger for the same things. It was read from the slides only, with no
-recording, and the correspondence below is a reading of them that has not
-been checked with her or confirmed by Steve.
+ledger for the same things. Steve was at the talk. The account here is
+taken from the slides, which he trusts over his recollection and his
+notes, and there is no recording. The correspondence below is a reading
+that has not been checked with her or confirmed by Steve.
 
 An object has three tokens, for its value, its lifetime and its storage.
 A token is held in one of two ways. A *right* prevents change by others,
@@ -1746,3 +1747,5 @@ Rust signatures, which are from its documentation.
   reused is noted under Open points, for later.
 - 2026-12-04. The reading of a copied immunity is settled: one loan,
   any number of names, no order among them. The Lean ledger follows it.
+- 2026-12-04. [The accounting](#the-accounting): Steve was at the talk;
+  the slides are the source because he trusts them over memory.
