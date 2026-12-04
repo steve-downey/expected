@@ -519,12 +519,14 @@ a theorem about particular traces, in
   operations by hand, and they say when a loan goes back. Booked that
   way, read-only loans balance, the four lends above do not, and the loan
   to a parameter does. A copied mutable loan does not balance and its run
-  is defined, as expected. One consequence of the reading was not
-  expected and wants checking against the talk: a copy is taken to be
-  issued by the handle copied, so the original cannot go back first,
-  though dropping it first is defined.
-  [Values and places](#values-and-places) has a third reading, under
-  which a copy of a read-only loan is no entry at all.
+  is defined, as expected. A copied read-only loan is one loan under two
+  names. The names go back in any order and the loan is out until the
+  last one does. That is the reading of
+  [Values and places](#values-and-places), which Steve took on
+  4 December 2026. An earlier one had the copy issued by the handle
+  copied, so that the original could not go back first, though dropping
+  it first is defined. It is dropped, and whether it or this one is what
+  the talk means is a question for its author.
 
 ### Values and places
 
@@ -574,7 +576,9 @@ confirmed.
   resource, and resources are what cannot be duplicated. So a copied
   read-only handle would be no entry in the books, and a copied mutable
   handle stays a real disagreement, since C++ duplicates a capability
-  there.
+  there. Steve took this reading for the Lean ledger on 4 December 2026:
+  one immunity for the loan, any number of handles that name it, and the
+  loan out until the last is given back.
 - **What the lowering loses.** Who owns, which code shows only in a
   destructor and only if it is right. That a pointer is a loan, which is
   why the warrant is declared. The term of a loan, since a fact about a
@@ -1740,3 +1744,5 @@ Rust signatures, which are from its documentation.
 - 2026-12-04. [State and time](#state-and-time): a run as the function
   over time, and ask the accessor as a definition by observation. A place
   reused is noted under Open points, for later.
+- 2026-12-04. The reading of a copied immunity is settled: one loan,
+  any number of names, no order among them. The Lean ledger follows it.
