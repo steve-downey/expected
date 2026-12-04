@@ -30,3 +30,14 @@ A trailer crediting a tool puts a vendor's name in that record permanently
 and greppably, and tells a reviewer nothing. End a commit message or a pull
 request body on its last substantive line. If a tool or template inserts an
 attribution line, remove it before publishing.
+
+## What releasable means here
+
+`main` moves from releasable to releasable. In this repository that is
+three things: the tests pass, the checked-in wording under `papers/wording`
+is what the pinned specgen generates from the headers, and the paper says
+what the code does. Green CI alone is not it.
+
+How work lands on `main`, by merge commit through short-lived feature
+branches, is in the author's user-level instructions and is not repeated
+here.
