@@ -316,6 +316,15 @@ Where it needs care.
   listed, fourteen so far, in
   [`Overload/Object/Reference.lean`](https://github.com/steve-downey/overload/blob/ccr-2a666569-5tbcud/Overload/Object/Reference.lean),
   and a run records the ones it used.
+- **And about temporaries.** A reference that extends a temporary owns
+  it: the end of the reference's scope is what destroys the object. The
+  same declared type, `const X&`, does three different things by where
+  the binding is written. At a variable or a braced aggregate it extends.
+  At a parameter, a parenthesized aggregate or a new-initializer the
+  temporary dies with the full-expression. In a mem-initializer, a
+  default member initializer or a return statement the binding is
+  ill-formed. So whether a reference owns is not in its type, in
+  [`Overload/Object/Temporaries.lean`](https://github.com/steve-downey/overload/blob/ccr-2a666569-5tbcud/Overload/Object/Temporaries.lean).
 - **Shared owners.** The destructor of `shared_ptr<T>` destroys the
   referent sometimes. Each one keeps the first line of the warrant, since
   destroying one invalidates nothing read from a copy, and none of them is
@@ -464,6 +473,56 @@ wrapper over `X&&` would mean a right to be used exactly once, and moving
 out through a handle would not compile. It is unsound through a reference
 or a pointer, where the owner's scope still expects to destroy the
 referent, and every handle is on that side.
+
+### What the Lean model says of it
+
+The warrant, the refusal test and the ledger are each built in
+steve-downey/overload, on runs of its object model. Every result below is
+a theorem about particular traces, in
+[`Overload/Lending/`](https://github.com/steve-downey/overload/blob/ccr-2a666569-5tbcud/Overload/Lending).
+
+- **The fault is with the claim.** A consumer that reads from a wrapper,
+  lets the wrapper go, and uses what it read is one trace. With a handle
+  and a true claim it is defined. With the `unique_ptr` shape and the same
+  claim it reads released storage, and the consumer's trace is the same,
+  operation for operation. With no claim the rule refuses both. The two
+  classes have the same members and the same read, so the first line of
+  the warrant has to be declared: nothing that can be seen of the type
+  decides it.
+- **The refusal test is not sound.** It accepts four lends that dangle:
+  the owner's block ends before the handle's; the owner's alternative
+  changes while lent; a `const&` parameter binds a temporary and a handle
+  made from the parameter is returned; a handle returned by value into
+  storage that is gone.
+- **And not complete.** It refuses the loan to a parameter from a
+  temporary, read within the call, and the lent unit.
+- **The term is in no type.** The rvalue owner whose handle outlives it
+  and the loan to a parameter have the same target, source wrapper,
+  template argument and value category. One run is undefined and the
+  other is defined. No rule on those four can be right about both.
+- **The argument and not the accessor.** The caution of
+  [One mechanism](#one-mechanism-ask-the-accessor) is a theorem: asked
+  of the type the accessor yields, the trait refuses nothing, and the
+  rvalue owner it lets through dangles.
+- **The blind spot.** A class that converts to a reference into itself
+  and a handle that converts to a reference to its referent both declare
+  `operator X&()`. The trait answers the same for both. One lend dangles
+  and the other does not.
+- **The declaration is a different rule.** Asked before a reference
+  leaves an rvalue, it refuses the class that converts into itself, which
+  the trait cannot see, and accepts an lvalue whose binding converts,
+  which the trait refuses. Asking both refuses what either refuses and no
+  more. The handle returned by value passes both, and the declaration is
+  true of it: it says the referent's lifetime is not the wrapper's, and
+  not that the referent is alive.
+- **The ledger is told the term.** Entries are written beside the
+  operations by hand, and they say when a loan goes back. Booked that
+  way, read-only loans balance, the four lends above do not, and the loan
+  to a parameter does. A copied mutable loan does not balance and its run
+  is defined, as expected. One consequence of the reading was not
+  expected and wants checking against the talk: a copy is taken to be
+  issued by the handle copied, so the original cannot go back first,
+  though dropping it first is defined.
 
 ### Which types need the model
 
@@ -1109,12 +1168,19 @@ deliberate.
 - **The Lean plan.** Written, 4 December 2026, as
   [phase 17, owning and lending](https://github.com/steve-downey/overload/blob/ccr-2a666569-5tbcud/docs/plan.md#phase-17-owning-and-lending),
   in steve-downey/overload. It is on a working branch, and the links here
-  move when it lands. Three stages are built: destructor bodies with
+  move when it lands. All nine stages are built: destructor bodies with
   owning as the destructor's reach, pointers held by objects with the
-  handle and the `unique_ptr` shape, and references as bindings with
-  their special cases. Temporaries and lifetime extension, the warrant,
-  the refusal test and the ledger are not.
-- **The term of a loan.** Stated, and checked by nothing. The Lean object
+  handle and the `unique_ptr` shape, references as bindings with their
+  special cases, temporaries and lifetime extension, the warrant, the
+  refusal test and the ledger. The results are under
+  [What owns](#what-owns) and
+  [What the Lean model says of it](#what-the-lean-model-says-of-it).
+  What it leaves owed is in its
+  [handoff](https://github.com/steve-downey/overload/blob/ccr-2a666569-5tbcud/docs/handoff.md).
+- **The term of a loan.** Stated, and checked only where it is written
+  down by hand. The Lean model shows that no rule on the types of a lend
+  can check it, and its ledger checks it from entries that say when each
+  loan goes back. Nothing in C++ carries those entries. The Lean object
   model is where it could be said precisely, and the ledger of
   [The accounting](#the-accounting) is a candidate for how: a loan is an
   immunity, its term is until the immunity goes back, and an operation on
@@ -1317,3 +1383,5 @@ Rust signatures, which are from its documentation.
 - 2026-12-04. What the Lean model has shown about owning, after its
   first two stages.
 - 2026-12-04. And about the literal reference, after the third.
+- 2026-12-04. And about temporaries. What the Lean model says of the
+  warrant, the refusal test and the ledger, with all nine stages built.
