@@ -305,6 +305,17 @@ Where it needs care.
   [`Overload/Lending/Owning.lean`](https://github.com/steve-downey/overload/blob/ccr-2a666569-5tbcud/Overload/Lending/Owning.lean).
   "Always destroys" is a statement over every run, and no theorem makes
   it yet.
+- **And about the literal reference.** In the model a reference is a
+  binding and no object, so it has no address, no size and nothing to
+  own with. A class with an `int&` member does not own the referent, the
+  same as the handle. The two differ in assignment alone: the handle's
+  rebinds it, and the reference's is deleted. A member of type `X&&`
+  reads as an lvalue through every holder, proved for every type and not
+  on one run, so the language supplies no read that gives. The rules
+  about references that follow from no account of what one is are
+  listed, fourteen so far, in
+  [`Overload/Object/Reference.lean`](https://github.com/steve-downey/overload/blob/ccr-2a666569-5tbcud/Overload/Object/Reference.lean),
+  and a run records the ones it used.
 - **Shared owners.** The destructor of `shared_ptr<T>` destroys the
   referent sometimes. Each one keeps the first line of the warrant, since
   destroying one invalidates nothing read from a copy, and none of them is
@@ -1098,10 +1109,11 @@ deliberate.
 - **The Lean plan.** Written, 4 December 2026, as
   [phase 17, owning and lending](https://github.com/steve-downey/overload/blob/ccr-2a666569-5tbcud/docs/plan.md#phase-17-owning-and-lending),
   in steve-downey/overload. It is on a working branch, and the links here
-  move when it lands. Two stages are built: destructor bodies with owning
-  as the destructor's reach, and pointers held by objects with the handle
-  and the `unique_ptr` shape. References, temporaries, the warrant, the
-  refusal test and the ledger are not.
+  move when it lands. Three stages are built: destructor bodies with
+  owning as the destructor's reach, pointers held by objects with the
+  handle and the `unique_ptr` shape, and references as bindings with
+  their special cases. Temporaries and lifetime extension, the warrant,
+  the refusal test and the ledger are not.
 - **The term of a loan.** Stated, and checked by nothing. The Lean object
   model is where it could be said precisely, and the ledger of
   [The accounting](#the-accounting) is a candidate for how: a loan is an
@@ -1304,3 +1316,4 @@ Rust signatures, which are from its documentation.
   destroys, with an invented owner for a shared one.
 - 2026-12-04. What the Lean model has shown about owning, after its
   first two stages.
+- 2026-12-04. And about the literal reference, after the third.
