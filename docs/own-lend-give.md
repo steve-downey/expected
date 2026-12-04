@@ -678,6 +678,55 @@ confirmed.
   handle used as a key or hashed, so it stays at the edge, with
   [which equality the laws use](#open-points).
 
+Steve, on raw memory, the same day and not settled. If raw memory has to
+be talked about, C++ has a partial answer in the `char` types and
+`std::byte`. `std::byte` is a primitive exposed as a library type, one a
+user cannot write. It removes capabilities from `char`. That is like
+`optional<T&>`, which removes capabilities and responsibilities from
+`T*`, except that a user can write `optional<T&>`.
+
+An aside he is obliged to make whenever `byte` comes up, since there is
+always someone who has not hit the problem or not understood it. That
+`std::byte` is a primitive, with the aliasing capabilities that pessimize
+code generation, is why there will probably have to be a `std::octet` to
+do I/O with. That stands apart from this discussion.
+
+What follows was drawn from that in the session and has not been
+confirmed.
+
+| Primitive | Has | The narrowed type keeps | And drops |
+| --- | --- | --- | --- |
+| `unsigned char` | a number, a character, arithmetic, access to any object, providing storage | `std::byte`: bitwise operations, access to any object, providing storage | being a number or a character |
+| `T*` | null, rebinding, dereference, arithmetic, indexing, order, perhaps owning | `optional<T&>`: null, rebinding, dereference | arithmetic, indexing, any responsibility to delete |
+
+- **Why one can be written by a user and the other cannot.**
+  `optional<T&>` only removes, and it keeps what it keeps by holding a
+  `T*`. `std::byte` has to keep a capability that the language alone
+  grants. An object is accessible through a glvalue of `char`,
+  `unsigned char` or `std::byte` type and through no other unrelated
+  type ([basic.lval]/11), and an array provides storage for another
+  object when its elements are `unsigned char` or `std::byte`
+  ([intro.object]/3). A user's `enum class : unsigned char` has the same
+  representation and neither rule. So a library type can drop the
+  capabilities of a primitive freely, and can carry one the language
+  grants only where the rules name it.
+- **A matched pair at the level of memory.** If `void*` is the address
+  of memory, `std::byte` is its content, beside `T*` and `T` at the
+  level of places.
+- **An octet is on the value side.** A byte denotes a piece of memory,
+  which is why it must be able to reach every object and why a write
+  through one may change any of them. An octet would be a value from 0
+  to 255 with no claim on memory: the one 5 kind of thing. The problem
+  with code generation and the distinction in the model are one fact.
+  I/O wants values and is handed memory. `char8_t` is a small
+  precedent: a distinct type over `unsigned char` that the access rule
+  does not name.
+- **The Lean model has this level.** Storage there is bytes, the rule
+  of [basic.lval]/11 decides which types may read an object, and it
+  treats `unsigned char` and `std::byte` alike where the Standard does.
+  It has no octet, and no type that is a number with no memory behind
+  it other than a value read out of a run.
+
 ### State and time
 
 Steve, thinking aloud, 4 December 2026. Not a settled position.
@@ -1605,6 +1654,8 @@ Rust signatures, which are from its documentation.
 - 2026-12-04. The same section, after that: the order of pointers,
   partial for a place and total for memory, with `void*` as the special
   case.
+- 2026-12-04. The same section, after that: raw memory, `std::byte` as
+  `char` with capabilities removed, and the aside on `std::octet`.
 - 2026-12-04. [State and time](#state-and-time): a run as the function
   over time, and ask the accessor as a definition by observation. A place
   reused is noted under Open points, for later.
