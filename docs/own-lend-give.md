@@ -586,6 +586,51 @@ because the machine has nothing else, and recovers values by convention,
 as regular types. The model goes the other way: values first, and a place
 only where a resource forces one.
 
+Steve, later the same day, and again not settled. Whether places and
+physical memory are isomorphic is not known. The tractable answer for a
+model is probably that they are not. That may leave important parts out,
+and every model does, which is why it is called one.
+
+What follows was drawn from that in the session and has not been
+confirmed. The Lean object model already takes the answer that they are
+not, and where it had to choose is the evidence.
+
+- **Several places, one piece of memory.** An object and its first
+  member have one address and are two places. The members of a union
+  overlap. An array of bytes provides storage for another object. And
+  over time, storage that held one object holds another, which is the
+  place reused of [Open points](#open-points): the map from places to
+  memory is not one-to-one once time is counted.
+- **A place with no memory.** A reference, which in the model is a
+  binding with no object, no address and no size. A temporary that is
+  never materialized, and whatever the as-if rule removes.
+- **Memory with no place.** Allocated storage before an object is
+  created in it, and padding.
+- **The Standard says they differ.** Two pointers with one address can
+  be two pointer values: one past the end of an object and the start of
+  the next, or a pointer to an object that has been replaced, which is
+  what `std::launder` is for. In the Lean model a pointer holds the
+  identity of an object and not an address, so a pointer to released
+  storage and a pointer to an object outside its lifetime are different
+  faults at the same address.
+
+So a place maps to memory and is not the memory. It has a region, an
+offset, an extent, a type and an interval of time, and places are told
+apart only by all of them together.
+
+What that leaves out is what depends on an address being a number.
+
+- Ordering and hashing pointers, and the round trip through an integer.
+- The bytes of a pointer. The Lean model makes a pointer held by an
+  object an opaque byte that copies whole and cannot be read as a
+  number. That is the one point where it was forced to choose.
+- The physical machine itself: exhaustion, `volatile` and memory-mapped
+  I/O, atomics, the cache.
+
+Whether any of these is an important part for own, lend and give is not
+known. The first is the likely one, where a handle is compared or hashed
+by address, and it touches [which equality the laws use](#open-points).
+
 ### State and time
 
 Steve, thinking aloud, 4 December 2026. Not a settled position.
@@ -1507,6 +1552,9 @@ Rust signatures, which are from its documentation.
 - 2026-12-04. [Values and places](#values-and-places): one 5, an object
   as a place, and what that says of a copied handle. Thinking aloud, and
   marked as such.
+- 2026-12-04. [Values and places](#values-and-places), at its end:
+  places and physical memory are probably not isomorphic, where the Lean
+  model already says so, and what that leaves out.
 - 2026-12-04. [State and time](#state-and-time): a run as the function
   over time, and ask the accessor as a definition by observation. A place
   reused is noted under Open points, for later.
