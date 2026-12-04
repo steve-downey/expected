@@ -803,8 +803,9 @@ touch generation. Otherwise they live here.
 | C | [borrow](#borrow), [wording](#wording) | H; the two OPEN decisions |
 
 As built, 3 December 2026, there is one pull request per stage, and the
-stages land in two feature branches, as `CLAUDE.md` describes under "How
-work lands". A feature branch closes with a merge commit into `main`.
+stages land in two feature branches, by merge commit, as the author's
+landing rules have it. A feature branch closes with a merge commit into
+`main`.
 
 | Pull request branch | Holds | Lands in |
 | --- | --- | --- |
@@ -827,7 +828,10 @@ branch as the one below lands.
 does not close before [wording](#wording): until then the generated
 wording and the paper disagree about how the error is stored.
 
-[borrow](#borrow) is built. [wording](#wording) is not started.
+As of 4 December 2026 every stage but [upstream](#upstream) has landed in
+its feature branch, [eq](#eq) and the specgen pin are on `main`, and `main`
+is merged into both feature branches. What remains is the two closing
+merges, `reference-rules` first.
 
 [borrow-error](#borrow-error) and [injection-payload](#injection-payload)
 were the two OPEN decisions. Both are decided. [upstream](#upstream) runs
@@ -1031,3 +1035,6 @@ rewrite is still to do.
   [eq-constraints](#eq-constraints) and the rest of
   [thrown-error](#thrown-error). Two came with additions to D4280, logged
   on the entries.
+- 2026-12-04. The stage pull requests are merged. `main` merged into both
+  feature branches ahead of the closing merges. The review guide's table
+  no longer names the rule before [injection-payload](#injection-payload).
