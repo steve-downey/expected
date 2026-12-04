@@ -29,13 +29,25 @@ namespace std {
     template<class U = T>
     constexpr explicit(@\seebelow@) expected(U&& u) noexcept(is_nothrow_constructible_v<T&, U>);
 
-    template<class U, class G> constexpr explicit(@\seebelow@) expected(const expected<U&, G>& rhs);
+    template<class U, class G>
+    constexpr explicit(@\seebelow@)
+        expected(const expected<U&, G>& rhs) noexcept(is_nothrow_constructible_v<T&, U&> &&
+                                                      is_nothrow_constructible_v<E, const G&>);
 
-    template<class U, class G> constexpr explicit(@\seebelow@) expected(expected<U&, G>&& rhs);
+    template<class U, class G>
+    constexpr explicit(@\seebelow@)
+        expected(expected<U&, G>&& rhs) noexcept(is_nothrow_constructible_v<T&, U&> &&
+                                                 is_nothrow_constructible_v<E, G>);
 
-    template<class U, class G> constexpr explicit(@\seebelow@) expected(const expected<U&, G>& rhs);
+    template<class U, class G>
+    constexpr explicit(@\seebelow@)
+        expected(const expected<U&, G>& rhs) noexcept(is_nothrow_constructible_v<T&, U&> &&
+                                                      is_nothrow_constructible_v<E, G>);
 
-    template<class U, class G> constexpr explicit(@\seebelow@) expected(expected<U&, G>&& rhs);
+    template<class U, class G>
+    constexpr explicit(@\seebelow@)
+        expected(expected<U&, G>&& rhs) noexcept(is_nothrow_constructible_v<T&, U&> &&
+                                                 is_nothrow_constructible_v<E, G>);
 
     template<class G> constexpr explicit(@\seebelow@) expected(const unexpected<G>& e);
 
@@ -73,19 +85,21 @@ namespace std {
     // \ref{expected.ref.assign}, assignment
 
     constexpr expected& operator=(const expected& rhs) noexcept(
-        is_nothrow_copy_constructible_v<E> && is_nothrow_copy_assignable_v<E>);
+        is_reference_v<E> ||
+        (is_nothrow_copy_constructible_v<E> && is_nothrow_copy_assignable_v<E>));
 
     constexpr expected& operator=(expected&& rhs) noexcept(@\seebelow@);
 
-    template<class U = T> constexpr expected& operator=(U&& u);
+    template<class U = T>
+    constexpr expected& operator=(U&& u) noexcept(is_nothrow_constructible_v<T&, U>);
 
     template<class G> constexpr expected& operator=(const unexpected<G>& e);
 
     template<class G> constexpr expected& operator=(unexpected<G>&& e);
 
-    template<class G> constexpr expected& operator=(const unexpected<G>& e);
+    template<class G> constexpr expected& operator=(const unexpected<G>& e) noexcept;
 
-    template<class G> constexpr expected& operator=(unexpected<G>&& e);
+    template<class G> constexpr expected& operator=(unexpected<G>&& e) noexcept;
 
     template<class G> constexpr expected& operator=(const unexpected<G>&) = delete;
 
@@ -254,9 +268,13 @@ This constructor is defined as deleted if \tcode{reference_constructs_from_tempo
 \indexlibraryctor{expected}%
 \begin{itemdecl}
 template<class U, class G>
-  constexpr explicit(@\seebelow@) expected(const expected<U&, G>& rhs);
+  constexpr explicit(@\seebelow@)
+      expected(const expected<U&, G>& rhs) noexcept(is_nothrow_constructible_v<T&, U&> &&
+                                                    is_nothrow_constructible_v<E, const G&>);
 template<class U, class G>
-  constexpr explicit(@\seebelow@) expected(expected<U&, G>&& rhs);
+  constexpr explicit(@\seebelow@)
+      expected(expected<U&, G>&& rhs) noexcept(is_nothrow_constructible_v<T&, U&> &&
+                                               is_nothrow_constructible_v<E, G>);
 \end{itemdecl}
 
 \begin{itemdescr}
@@ -272,9 +290,13 @@ If \tcode{rhs.has_value()} is \tcode{true}, initializes \exposid{val} with \tcod
 \indexlibraryctor{expected}%
 \begin{itemdecl}
 template<class U, class G>
-  constexpr explicit(@\seebelow@) expected(const expected<U&, G>& rhs);
+  constexpr explicit(@\seebelow@)
+      expected(const expected<U&, G>& rhs) noexcept(is_nothrow_constructible_v<T&, U&> &&
+                                                    is_nothrow_constructible_v<E, G>);
 template<class U, class G>
-  constexpr explicit(@\seebelow@) expected(expected<U&, G>&& rhs);
+  constexpr explicit(@\seebelow@)
+      expected(expected<U&, G>&& rhs) noexcept(is_nothrow_constructible_v<T&, U&> &&
+                                               is_nothrow_constructible_v<E, G>);
 \end{itemdecl}
 
 \begin{itemdescr}
@@ -455,8 +477,9 @@ Assignment rebinds: assigning to an \tcode{expected<T\&, E>} that holds a value 
 
 \indexlibrarymember{operator=}{expected}%
 \begin{itemdecl}
-constexpr expected& operator=(const expected& rhs) noexcept(is_nothrow_copy_constructible_v<E> &&
-                                                            is_nothrow_copy_assignable_v<E>);
+constexpr expected& operator=(const expected& rhs) noexcept(
+    is_reference_v<E> ||
+    (is_nothrow_copy_constructible_v<E> && is_nothrow_copy_assignable_v<E>));
 constexpr expected& operator=(expected&& rhs) noexcept(@\seebelow@);
 \end{itemdecl}
 
@@ -471,13 +494,13 @@ If \tcode{rhs.has_value()} is \tcode{true}: if \tcode{has_value()} is \tcode{tru
 
 \pnum
 \remarks
-The exception specification of the move assignment operator is equivalent to \tcode{is_nothrow_move_constructible_v<E> \&\& is_nothrow_move_assignable_v<E>}. The copy assignment operator is defined as deleted unless \tcode{is_copy_assignable_v<E>} is \tcode{true} and \tcode{is_copy_constructible_v<E>} is \tcode{true}, and the move assignment operator unless \tcode{is_move_assignable_v<E>} is \tcode{true} and \tcode{is_move_constructible_v<E>} is \tcode{true}. Each of these operators is trivial if the corresponding constructor and assignment operator of \tcode{E} are trivial and \tcode{is_trivially_destructible_v<E>} is \tcode{true}.
+The exception specification of the move assignment operator is equivalent to \tcode{is_reference_v<E> || (is_nothrow_move_constructible_v<E> \&\& is_nothrow_move_assignable_v<E>)}. The copy assignment operator is defined as deleted unless \tcode{is_copy_assignable_v<E>} is \tcode{true} and \tcode{is_copy_constructible_v<E>} is \tcode{true}, and the move assignment operator unless \tcode{is_move_assignable_v<E>} is \tcode{true} and \tcode{is_move_constructible_v<E>} is \tcode{true}. Each of these operators is trivial if the corresponding constructor and assignment operator of \tcode{E} are trivial and \tcode{is_trivially_destructible_v<E>} is \tcode{true}.
 \end{itemdescr}
 
 \indexlibrarymember{operator=}{expected}%
 \begin{itemdecl}
 template<class U = T>
-  constexpr expected& operator=(U&& u);
+  constexpr expected& operator=(U&& u) noexcept(is_nothrow_constructible_v<T&, U>);
 \end{itemdecl}
 
 \begin{itemdescr}
@@ -519,9 +542,9 @@ Makes \tcode{*this} hold the error of \tcode{e}, reinitializing \exposid{unex} f
 \indexlibrarymember{operator=}{expected}%
 \begin{itemdecl}
 template<class G>
-  constexpr expected& operator=(const unexpected<G>& e);
+  constexpr expected& operator=(const unexpected<G>& e) noexcept;
 template<class G>
-  constexpr expected& operator=(unexpected<G>&& e);
+  constexpr expected& operator=(unexpected<G>&& e) noexcept;
 \end{itemdecl}
 
 \begin{itemdescr}

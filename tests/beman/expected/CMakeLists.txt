@@ -40,6 +40,7 @@ set(beman_expected_beman_only_tests
     expected_void_ref_e.test.cpp
     expected_review_corrections.test.cpp
     expected_eq_constraints.test.cpp
+    expected_reference_rules.test.cpp
     expected_smf_regressions.test.cpp
     header_idempotence.test.cpp
     type_name.test.cpp
