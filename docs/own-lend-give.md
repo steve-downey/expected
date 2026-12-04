@@ -732,12 +732,23 @@ confirmed.
 Steve, on the same thing done again, the same day. In Búzios, November
 2026, a handful of library types were made structural, so that they can
 be constant template parameters, what used to be called non-type ones.
-EWG promised to provide a way for users to mark a type, probably with an
+There is to be a way for users to mark a type, probably with an
 attribute, which is what implementations of the standard library are
 doing. (The standard library, and not the STL, which is a small part of
 it.) The bug needed fixing now, and LEWG acquiesced. He voted in favor
 of adoption, having been strongly against while there was no way for him
 to spell it.
+
+What that rests on, as he put it afterwards. The assurances were
+personal, not a commitment of EWG's. Library implementers had exactly the
+concern he had as a proposal writer in Beman: actual compiler magic
+couples the development cycles of compiler and library too closely, and
+makes it far too easy to break customers who use a slightly different
+release of a standard library's headers, which is common in the wild. So
+today the marker is a private, custom attribute. That is likely the final
+mechanism. Once it is public it cannot be changed or pulled, so everyone
+is being cautious. Memories of how hard `std::byte` was to implement
+correctly linger.
 
 The paper is P3861R1, "Pragmatic approach to standard structural
 types", by Corentin Jabot, dated 19 November 2026. What it says, read
@@ -776,9 +787,17 @@ Drawn from that in the session, and not confirmed.
   that: against while it could not be spelled, in favor on the promise
   that it will be. The warrant is held to the same test, which is why
   lending is a declaration any author can make.
-- **Not established here.** The promise of a marker for users is Steve's
-  account. The paper speaks only of a more comprehensive design to come,
-  and three general mechanisms were polled beside it and not forwarded.
+- **Not established here.** That there will be a marker for users is
+  Steve's account, of personal assurances, and is in no paper or poll.
+  The paper speaks only of a more comprehensive design to come, and
+  three general mechanisms were polled beside it and not forwarded.
+- **The attribute is the lowering done with care.** A designation in
+  the rules needs the compiler to know the type by name, which is the
+  coupling the implementers feared. An attribute in the header moves the
+  knowledge into the library's own source, so a compiler and a header
+  of different releases still agree. It is the same step as from
+  `std::byte` to a type a user can write, taken privately first because
+  a public spelling is permanent.
   The motivation in R1 still says `optional` and `variant` are left out,
   and its wording has them.
 
