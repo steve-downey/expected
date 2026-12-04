@@ -729,6 +729,59 @@ confirmed.
   It has no octet, and no type that is a number with no memory behind
   it other than a value read out of a run.
 
+Steve, on the same thing done again, the same day. In Búzios, November
+2026, a handful of library types were made structural, so that they can
+be constant template parameters, what used to be called non-type ones.
+EWG promised to provide a way for users to mark a type, probably with an
+attribute, which is what implementations of the standard library are
+doing. (The standard library, and not the STL, which is a small part of
+it.) The bug needed fixing now, and LEWG acquiesced. He voted in favor
+of adoption, having been strongly against while there was no way for him
+to spell it.
+
+The paper is P3861R1, "Pragmatic approach to standard structural
+types", by Corentin Jabot, dated 19 November 2026. What it says, read
+from the paper:
+
+- **The mechanism is `std::byte`'s.** The definition of a structural
+  type gains "a class type designated as being a structural type in the
+  library Clauses", and `basic_string_view`, `span`, `tuple`, `optional`,
+  `optional<T&>` and `variant` are each designated. The paper says this
+  gives standard types capabilities that other types cannot have, and
+  calls itself a stop-gap until there is a design in the language.
+- **Each designation states its equivalence.** Two `string_view` or
+  `span` values are template-argument-equivalent when `data()` and
+  `size()` are: the pointer and not the characters. The paper's example
+  is two arrays that both hold `"Hello"` and give different
+  specializations, and it remarks that the `==` of `string_view`, which
+  compares the bytes, may or may not be sensible.
+- **`optional` is given by alternative, as the sum reading has it.** Two
+  `optional<T>` are equivalent when both are empty, or both hold a value
+  and the values are equivalent. Two `optional<T&>` are equivalent when
+  both are empty, or both hold a value and `*x` and `*y` refer to the
+  same object or function. `tuple` is the same, element by element: the
+  same object for an element of reference type, equivalent values
+  otherwise. `variant` is the same index and then equivalent values.
+- **So the language now has an answer to which equality.** For an owned
+  alternative it is the value. For a lent one it is the place. That is
+  not the `==` of `optional<T&>`, which compares referents, and it is
+  the observational one of [State and time](#state-and-time): two
+  handles are the same when they are the same place.
+
+Drawn from that in the session, and not confirmed.
+
+- **This is the case that can end either way.** A capability the
+  language grants stays a list in the rules, as for `std::byte`, or it is
+  given a spelling, and then a user's type can have it. The vote tracks
+  that: against while it could not be spelled, in favor on the promise
+  that it will be. The warrant is held to the same test, which is why
+  lending is a declaration any author can make.
+- **Not established here.** The promise of a marker for users is Steve's
+  account. The paper speaks only of a more comprehensive design to come,
+  and three general mechanisms were polled beside it and not forwarded.
+  The motivation in R1 still says `optional` and `variant` are left out,
+  and its wording has them.
+
 ### State and time
 
 Steve, thinking aloud, 4 December 2026. Not a settled position.
@@ -1419,7 +1472,11 @@ deliberate.
 - **Which equality the laws use.** [For a typeclass](#for-a-typeclass)
   needs a law stated on addresses to see an accidental Own. Whether a
   handle with deep `==` and shallow assignment is regular in the sense the
-  typeclass laws assume has not been worked out.
+  typeclass laws assume has not been worked out. P3861R1 gives a second
+  equality for `optional<T&>` in the language itself, template-argument
+  equivalence on the place and not the referent, so the handle now has a
+  shallow equality with a name. See the end of
+  [Values and places](#values-and-places).
 - **The Lean plan.** Written, 4 December 2026, as
   [phase 17, owning and lending](https://github.com/steve-downey/overload/blob/ccr-2a666569-5tbcud/docs/plan.md#phase-17-owning-and-lending),
   in steve-downey/overload. It is on a working branch, and the links here
@@ -1658,6 +1715,9 @@ Rust signatures, which are from its documentation.
   case.
 - 2026-12-04. The same section, after that: raw memory, `std::byte` as
   `char` with capabilities removed, and the aside on `std::octet`.
+- 2026-12-04. The same section, after that: the structural types of
+  P3861R1, adopted in Búzios, and what its equivalence for
+  `optional<T&>` says about which equality.
 - 2026-12-04. [State and time](#state-and-time): a run as the function
   over time, and ask the accessor as a definition by observation. A place
   reused is noted under Open points, for later.
