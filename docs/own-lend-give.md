@@ -694,11 +694,13 @@ do I/O with. That stands apart from this discussion.
 What follows was drawn from that in the session and has not been
 confirmed.
 
-| Primitive | Has | The narrowed type keeps | And drops |
-| --- | --- | --- | --- |
-| `unsigned char` | a number, a character, arithmetic, access to any object, providing storage | `std::byte`: bitwise operations, access to any object, providing storage | being a number or a character |
-| `T*` | null, rebinding, dereference, arithmetic, indexing, order, perhaps owning | `optional<T&>`: null, rebinding, dereference | arithmetic, indexing, any responsibility to delete |
-
+- **Two primitives, each narrowed.** `unsigned char` is a number and a
+  character, has arithmetic, can access any object and can provide
+  storage. `std::byte` keeps the bitwise operations, the access and the
+  storage, and drops being a number or a character. `T*` has null,
+  rebinding, dereference, arithmetic, indexing, an order, and perhaps
+  owns. `optional<T&>` keeps null, rebinding and dereference, and drops
+  arithmetic, indexing and any responsibility to delete.
 - **Why one can be written by a user and the other cannot.**
   `optional<T&>` only removes, and it keeps what it keeps by holding a
   `T*`. `std::byte` has to keep a capability that the language alone
