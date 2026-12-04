@@ -81,12 +81,12 @@ Each reference specialization should offer the **same user-facing operations** a
 |-----------|---------|-----------|-----------|------------|--------------|
 | Default ctor | yes | **deleted** | yes | **deleted** | yes |
 | Copy/move ctor | yes | yes | yes | yes | yes |
-| Converting ctor | yes | yes (from U&) | yes | yes (from U&,G&) | yes |
-| unexpected\<G\> ctor | yes | yes | from `<G&>` only | from `<G&>` only | from `<G&>` only |
+| Converting ctor | yes | yes (borrows) | yes (borrows) | yes (borrows) | yes (borrows) |
+| unexpected\<G\> ctor | yes | yes | lends | lends | lends |
 | unexpect_t ctor | yes | yes | yes | yes | yes |
 | in_place_t ctor | yes | **deleted** | yes | **deleted** | N/A (void) |
 | Value assignment | yes | rebind | yes | yes | N/A |
-| unexpected assignment | yes | yes | from `<G&>` only | from `<G&>` only | from `<G&>` only |
+| unexpected assignment | yes | yes | lends | lends | lends |
 | emplace | yes | rebind | yes | rebind | emplace() (void) |
 | operator* | T& | T& | T& | T& | void |
 | operator-> | T* | T* | T* | T* | N/A |
@@ -99,7 +99,9 @@ Each reference specialization should offer the **same user-facing operations** a
 
 Verify each cell. Pay special attention to the **deleted** entries — each should have a `= delete("message")` with a clear diagnostic and a corresponding negative compile test.
 
-For the `from <G&> only` cells: construction and rebinding assignment from `unexpected<G>` are permitted for reference `E` **only when `G` is itself a reference** (`unexpected<E&>`, which holds a pointer to an external object). The value-typed form stays deleted because it would dangle. Verify construction and assignment traits for the accepted reference case, rejected value case, and rejected const-dropping case.
+For the `lends` cells, which read `from <G&> only` before 3 December 2026: construction and rebinding assignment from `unexpected<G>` for a reference `E` bind to what `std::forward<Src>(u).error()` yields, one overload for each value category, each deleted when `E` cannot bind without dangling (`reference_constructs_from_temporary_v<E, GF>`). An `unexpected<E&>` is accepted in any category. An `unexpected<G>` that owns its `G` is accepted as an lvalue and deleted as an rvalue. Verify construction and assignment traits for the accepted reference case, the accepted lvalue case, the rejected rvalue case, and the rejected const-dropping case.
+
+For the `borrows` cells: the converting constructor from `expected<U, G>` has one overload for each value category of the source. A side of the target that is a reference binds to the source's, and the overload is deleted when that reference would bind to a temporary: a source that owns the side lends it only as an lvalue, and a source that itself refers to it lends it in any category. A side that is not a reference is copied or moved as in the primary template. Verify the accepted lvalue-owner case, the rejected rvalue-owner cases for each side, and that nothing is moved out of a referent.
 
 #### 2. Dangling Prevention
 

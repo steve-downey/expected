@@ -5,6 +5,7 @@
 
 #ifndef BEMAN_EXPECTED_INCLUDED_FROM_INTERFACE_UNIT
     #include <exception>
+    #include <type_traits>
     #include <utility>
     #include <version>
 #endif
@@ -77,8 +78,16 @@ inline BEMAN_EXPECTED_CONSTEXPR_EXCEPTION const char* bad_expected_access<void>:
 //! thrown as exceptions to report the situation where an attempt is made to
 //! access the value of an `expected<T, E>` object for which `has_value()` is
 //! `false`.
+//!
+//! \begin{note}
+//! `value()` of an `expected` whose error type is an lvalue reference throws
+//! a `bad_expected_access` of the referenced type, without its
+//! cv-qualification, holding a copy of the error.
+//! \end{note}
 template <class E>
 class bad_expected_access : public bad_expected_access<void> {
+    static_assert(!std::is_reference_v<E>, "bad_expected_access<E> requires E not to be a reference type");
+
   public:
     BEMAN_EXPECTED_CONSTEXPR_EXCEPTION explicit bad_expected_access(E e);
     BEMAN_EXPECTED_CONSTEXPR_EXCEPTION const char* what() const noexcept override;

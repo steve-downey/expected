@@ -172,6 +172,53 @@ itself a handle. `optional<int&>` binds from an rvalue
 `optional<reference_wrapper<int>>`. The blind spot is a type whose
 conversion returns a reference into itself. The trait cannot see that.
 
+## What the language can say
+
+The three operations are not equally well written down in C++. A parameter
+type can announce that its source is on its way out, and it can make an
+offer. It does the two unevenly.
+
+| Form | Departure | Offer |
+| --- | --- | --- |
+| `X&&` | announced | to give |
+| `const X&&` | announced | none |
+| `X&`, `const X&` | not announced, and `const X&` accepts one | none |
+
+**Give is nearly a type.** `X&&` is an offer to give, and `std::move` is
+how one is made. It is only an offer. The callee may decline it, and the
+object stays behind either way, to be destroyed by its owner. For a lent
+alternative the offer is void, because the accessor yields `X&` whatever
+the handle is.
+
+**Lend has no type.** An offer to lend an `X` implies an `X&`. An `X&` is
+not an offer to lend. It may be an alias, an in-out parameter, access for
+the length of a call, or something the callee keeps, and only the last is
+a loan. The term of the loan appears nowhere in the signature. `const X&`
+is further from it still, since it binds to a temporary. So a lend is said
+in two other ways. By convention: the constructor of a handle keeps what
+it is given. And by proxy: the value category of the source stands in for
+whether the source will still be there. The deleted twins are that proxy
+written out. It errs toward refusal, and the loan to a parameter under
+[Instances already in the library](#instances-already-in-the-library) is
+what it refuses wrongly.
+
+**`const X&&` announces a departure and offers nothing.** `std::move` of a
+`const X` is a `const X&&`. That does not bind to `X&&`, so it selects the
+copy constructor, and no `static_cast` removes the `const`. An expiring
+object that cannot be modified can only be copied, which is why a `const`
+rvalue owner cannot give.
+
+What the form is good for is refusing. It says "on its way out" without
+"may be taken from", and that is the one thing a lend has to know. Leave
+the `const W&&` overload out of a lend set and a `const` rvalue owner
+binds to the `const W&` constructor, so the loan is made from an object
+that is about to go. For an owned source, the `const&&` constructor of
+`optional<T&>` has no job except to be the deleted one. Elsewhere in the
+library the form mostly has the same two roles. It passes the
+qualification along, as the fourth accessor and the fourth converting
+constructor do, or it is a deleted overload, as for `ref`, `cref` and
+`as_const`.
+
 ## The lend, as a law
 
 A reference to a sum gives a sum of references:
@@ -239,12 +286,12 @@ For references this has three consequences.
   that constructor is explicit.
 - **An injection forwards its payload.** It is subject to the same rule
   as a wrapper: bind `E&` to what `std::forward<Src>(u).error()` yields,
-  refused by the same test on `G` qualified as the `unexpected` is. Today
-  the rule for
-  `unexpected<G>` is stricter than that. It requires `G` to be a
-  reference, while the value side and the `unexpect` constructor both use
-  the trait. `expected<int, int&>` accepts `(unexpect, std::ref(i))` and
-  refuses `unexpected(std::ref(i))`.
+  refused by the same test on `G` qualified as the `unexpected` is. Until
+  3 December 2026 the rule for
+  `unexpected<G>` was stricter than that. It required `G` to be a
+  reference, while the value side and the `unexpect` constructor both used
+  the trait: `expected<int, int&>` accepted `(unexpect, std::ref(i))` and
+  refused `unexpected(std::ref(i))`. It now accepts both.
 
 The two jobs `unexpected<E&>` does can be separated. Storage is the
 template-expansion convenience, and can be a private holder that is an `E`
@@ -614,13 +661,15 @@ reading. What it lacks for the rest is in the plan's
   copy, Give moves from an owner that is an rvalue, Lend binds. Whether
   "Own" is the right word for the copy, and whether Give should also name
   the exit by exception, is not settled.
-- **Lending from an lvalue `unexpected<G>`.** R10 allows it. Nobody keeps
-  an `unexpected` as an lvalue, so it follows from the uniform rule and
-  has little use. Plan: `injection-payload`.
-- **Slicing on the exit by exception.** Accept and document, or change
-  what a lent error throws. Plan: `thrown-error`.
-- **The stored error.** `unexpected<E> unex`, or a private holder. Plan:
-  `error-storage`.
+- **Lending from an lvalue `unexpected<G>`.** Settled, 3 December 2026:
+  R10 allows it, and it is built. Nobody keeps an `unexpected` as an
+  lvalue, so it follows from the uniform rule and has little use. Plan:
+  [injection-payload](plan/reference-parity.md#injection-payload).
+- **Slicing on the exit by exception.** Settled, 3 December 2026: accepted
+  and documented. Plan:
+  [thrown-error](plan/reference-parity.md#thrown-error).
+- **The stored error.** Was `unexpected<E> unex`; is a private holder,
+  `error-holder<E> unex`, since stage `holder`. Plan: `error-storage`.
 - **Assignment.** The table is stated for construction. Assignment is
   conversion followed by copy or move assignment of the wrapper, which
   rebinds a lent alternative. Whether every assignment `expected` declares
@@ -638,6 +687,19 @@ reading. What it lacks for the rest is in the plan's
   `function_ref` allow it. Whether the rules document states R3 as a
   choice with a cost, or the wrappers get a second, parameter-only form,
   is open.
+
+  Steve's account of the choice, 3 December 2026. The conversion from a
+  temporary is safe for one particular call stack and unsafe in general,
+  so `optional<const T&>` and `expected<const T&, E>` do not automate it:
+  the caller has to spell it out. The handle made from a temporary cannot
+  lend on, cannot safely be copied or stashed, and does not carry over to
+  an asynchronous call, at least not without async scopes. The choice was
+  guided in part by the failures `string_view` has produced. Lend may be
+  the more principled way to say it: what `string_view` takes from a
+  temporary is a loan whose term is the full-expression, and nothing in
+  its type says so. To be explored, and formalized if it holds up, once
+  the concepts for `expected` are settled. It is the same question as
+  "The term of a loan" below.
 - **Which equality the laws use.** [For a typeclass](#for-a-typeclass)
   needs a law stated on addresses to see an accidental Own. Whether a
   handle with deep `==` and shallow assignment is regular in the sense the
@@ -672,6 +734,19 @@ The trait itself:
 - `<const int&, int&&>`, `<const int&, const int&&>` and
   `<const int&, int&>` are `false`.
 
+`const` and expiring:
+
+- `std::move` of a `const X` has type `const X&&`. `X&&` is not
+  constructible from `const X&&`, and `static_cast<X&&>` of a `const X` is
+  ill-formed.
+- `X a(std::move(cx));` with `cx` a `const X` runs the copy constructor.
+  With a non-`const` source it runs the move constructor.
+- A handle with constructors from `W&` and `const W&` and a deleted one
+  from `W&&` is constructible from `const W&&`. Adding a deleted
+  constructor from `const W&&` is what refuses it.
+- `std::ref`, `std::cref` and `std::as_const` are not callable with a
+  `const int&&`.
+
 The mechanism in miniature, an owner `W<T>` and a handle `W<T&>` with the
 four lend constructors and their deleted twins:
 
@@ -681,7 +756,10 @@ four lend constructors and their deleted twins:
 - Written with the trait on the type the accessor yields, the other cells
   are unchanged and `W<const int&>` is constructible from both.
 
-`expected` at `860e981`:
+`expected` at `860e981`, before the lend was built. The lines on lending
+from an owner, on a mixed source and on `unexpected(std::ref(i))` describe
+what was missing. Each now holds the other way, and is checked by
+`tests/beman/expected/expected_borrow.test.cpp`:
 
 - Handle from handle works on both sides: `expected<const int&, int>` from
   `expected<int&, int>&&`, and `expected<int, const int&>` from
@@ -719,7 +797,8 @@ four lend constructors and their deleted twins:
   the error out.
 
 Working draft, `papers/expected-base.tex`: the exposition-only member of
-`expected<T, E>` is `E unex`. D4280's wording has `unexpected<E> unex`.
+`expected<T, E>` is `E unex`. D4280's wording has `unexpected<E> unex`; the
+generated wording has `error-holder<E> unex` since stage `holder`.
 
 The standard library, libstdc++ 13.3 at C++23, 3 December 2026. One
 translation unit of static assertions and a short run; it is not checked
@@ -796,3 +875,10 @@ Rust signatures, which are from its documentation.
   [For a typeclass](#for-a-typeclass). The three operations are stated as
   copy, move and bind done to the held alternative. Open points gain the
   lent unit, the loan to a parameter, and which equality the laws use.
+- 2026-12-03. The lend is built on both sides, and the injection follows
+  R3's test. "The bias and the injection" and the header of the `expected`
+  evidence say so.
+- 2026-12-03. Added [What the language can say](#what-the-language-can-say):
+  `X&&` is an offer to give, an `X&` is not an offer to lend, and
+  `const X&&` announces a departure with nothing on offer, which is what a
+  deleted `const&&` overload is for.

@@ -59,16 +59,17 @@ TEST_CASE("expected<void,E&>: copy/move assignment available for reference E", "
     CHECK(std::is_move_assignable_v<expected<void, const int&>>);
 }
 
-// Finding 2: the general (value-G) void converting constructors must be gated on
-// !is_reference_v<E> — for reference E they are unsound: the lvalue form would bind into
-// the source's owned error (dangling once the source is gone), and the rvalue form hard-errors
-// by selecting a deleted unexpected<E&> constructor deep in the body instead of being excluded
-// from overload resolution. is_constructible_v must report false for both, matching reality.
-TEST_CASE("expected<void,E&>: value-G converting constructors excluded for reference E", "[expected_void_ref_e]") {
-    CHECK_FALSE(std::is_constructible_v<expected<void, const int&>, const expected<void, int>&>);
-    CHECK_FALSE(std::is_constructible_v<expected<void, const int&>, expected<void, int>&&>);
+// Finding 2, as it stands after the borrowing constructors: a reference E binds to the error of
+// an lvalue expected<void, G> that owns it, and is refused, by a deleted constructor, for an
+// rvalue one, whose error would be gone before the reference is used. is_constructible_v reports
+// each as it is.
+TEST_CASE("expected<void,E&>: borrows from an lvalue value-G source, never an rvalue", "[expected_void_ref_e]") {
+    CHECK(std::is_constructible_v<expected<void, const int&>, const expected<void, int>&>);
+    CHECK(std::is_constructible_v<expected<void, int&>, expected<void, int>&>);
     CHECK_FALSE(std::is_constructible_v<expected<void, int&>, const expected<void, int>&>);
+    CHECK_FALSE(std::is_constructible_v<expected<void, const int&>, expected<void, int>&&>);
     CHECK_FALSE(std::is_constructible_v<expected<void, int&>, expected<void, int>&&>);
+    CHECK_FALSE(std::is_constructible_v<expected<void, const int&>, const expected<void, int>&&>);
 }
 
 // The dedicated reference-E path (source error type is itself a reference) remains available,
