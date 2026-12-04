@@ -1,6 +1,6 @@
 # Own, lend, give: a model for reference wrappers
 
-**Status:** draft, 2 December 2026, corrected and extended 3 December.
+**Status:** draft, 2 December 2026, corrected and extended 3 and 4 December.
 Partly worked out. The sections from [Unit](#unit) to
 [For a typeclass](#for-a-typeclass) carry the model past `expected`, and
 are less settled than what comes before them. What is not settled is listed
@@ -218,6 +218,231 @@ library the form mostly has the same two roles. It passes the
 qualification along, as the fourth accessor and the fourth converting
 constructor do, or it is a deleted overload, as for `ref`, `cref` and
 `as_const`.
+
+## What a lender warrants
+
+Lend has no type, so a lent alternative is a promise made by whoever wrote
+the wrapper. This is what is promised, for every value of the type.
+
+- **The referent's lifetime is not the wrapper's.** Destroying the
+  wrapper, moving from it or assigning to it invalidates no reference
+  already read from it.
+- **A copy is as good as the original.** A reference read from a copy of
+  the wrapper is the one the original would have yielded.
+- **An rvalue reads as an lvalue.** A wrapper that does not own an object
+  cannot give leave to move from it.
+
+It does not warrant that the referent is alive, only that the wrapper does
+not shorten what it was given. It does not warrant exclusivity. It does
+not warrant constness.
+
+A consumer gains one permission and loses one. A reference read from an
+rvalue wrapper may outlive the call. It may not be moved from.
+
+The warrant is made per alternative, like everything else here.
+`expected<T&, E>` makes it for the value side and not for the error side,
+and `expected<T, E&>` the reverse.
+
+### What owns
+
+The model says "owner" throughout and has not said what owning is. Steve's
+account, 4 December 2026, offered as a start and not a ruling.
+
+- A `T` owns itself.
+- A `T` owns its members, whatever they are. A member that is a wrapper, a
+  pointer or a reference is tied to the `T` like any other.
+- Perhaps: what a `T` owns is what its destructor destroys.
+
+What that gives, read against the rest of this document.
+
+- **A handle owns its pointer and not the referent.** The destructor of
+  `optional<T&>` ends the pointer and leaves the `T` alone. Copying,
+  moving and assigning a handle act on what it owns, which is R1.
+- **Owning through an indirection is still owning.** The destructors of
+  `unique_ptr<T>`, `indirect<T>` and `vector<T>` destroy objects that are
+  not members. So "its members" is too narrow and "what the destructor
+  destroys" is not. It is the remark under
+  [Instances already in the library](#instances-already-in-the-library):
+  what makes an alternative lent is who owns the object, and not how the
+  wrapper stores it.
+- **It is the first line of the warrant, turned round.** A lender promises
+  that its destructor does not reach the referent. An owner is what does.
+- **It is why lending has to be declared.** What a destructor destroys is
+  in its body and not in the type. `unique_ptr<T>` and `T*` hold the same
+  member and read the same way, and differ in the destructor alone. That
+  is the fact that cannot be observed in
+  [Two facts, kept apart](#two-facts-kept-apart).
+- **In the ledger it is the lifetime token.** An owner holds it. Give
+  moves the value and leaves the object to be destroyed by the same owner,
+  which is the definition applied: the giver still owns.
+
+Where it needs care.
+
+- **Ownership is transitive, and a loan cuts it.** A `T` owns what its
+  members own. The chain stops at a lent alternative.
+- **An owner inside a handle.** `optional<unique_ptr<X>&>` lends a
+  `unique_ptr` that owns an `X`. Owning is said of an object, and the
+  model asks it one alternative at a time.
+- **Shared owners.** The destructor of `shared_ptr<T>` destroys the
+  referent sometimes. Each one keeps the first line of the warrant, since
+  destroying one invalidates nothing read from a copy, and none of them is
+  the owner. They own jointly, and the definition needs a word for that.
+- **The alternative that is not held.** A sum's destructor destroys the
+  alternative it holds. It owns the storage of the others and no object
+  there.
+- **Nothing owns a temporary by name.** The full-expression destroys it.
+  That is the owner on its way out, and the reason it can give and cannot
+  lend.
+
+### Two facts, kept apart
+
+There are two things to know about what an accessor yields, and they are
+found out in different ways.
+
+- **Whether the `X` may be moved from.** This is read off the wrapper:
+  forward it and ask the accessor
+  ([One mechanism](#one-mechanism-ask-the-accessor)). It can be observed.
+- **Whether a reference to the `X` may outlive the wrapper.** This cannot
+  be observed. `unique_ptr<T>` reads as `T&` from an rvalue, and destroys
+  the referent on its way out. So it has to be declared, and the default
+  is that it may not.
+
+A wrapper that declares it lends must read as an lvalue from an rvalue. A
+wrapper that reads so has declared nothing.
+
+"Not lent" means only that a reference from this read may not outlive an
+rvalue wrapper. It never means "owned, so an rvalue may be moved from".
+The default is safe because the two stay apart: an alternative nobody
+declared lets no reference out, and `std::move(w).error()` on a reference
+error still yields `E&`, so nothing is stolen either. The cost of the
+default is a copy where a reference would have been sound.
+
+This is the blind spot of [One mechanism](#one-mechanism-ask-the-accessor)
+seen from both sides. `reference_constructs_from_temporary_v` cannot see a
+class that refers elsewhere. The accessor cannot see a class that owns
+through an indirection. Both need the type to say.
+
+Where the declaration is written.
+
+- **In the template argument.** A wrapper that spells an alternative as
+  `X&` has said that it lends it. That is what R3's test reads, and it is
+  available per alternative.
+- **In a trait.** `enable_borrowed_range`, and P4270's
+  `enable_borrowed_nullable`, for a type whose spelling does not say. A
+  trait is one fact per type, about one read. For `expected<T&, E>` it
+  speaks for `*e` and is silent on `error()`.
+
+A generic consumer that knows a wrapper only through `*` and `bool` sees
+one read and needs one fact. A wrapper that can name its own arguments has
+one per alternative. The typeclass work leaned to one lending property per
+type, with the error side not lent by default, because C++ has nothing to
+hang a per-read property on. `expected` could do better because the
+argument is there to look at, and the plan's
+[borrow-error](plan/reference-parity.md#borrow-error) ruled that both
+sides lend.
+
+### A lender passes on only what it was granted
+
+A handle lends what it does not own. It can because it was granted that:
+binding is the grant. Constructing an `optional<T&>` from an lvalue hands
+the handle leave to refer to it, from whoever had that leave. So the
+warrant is not "I own". It is "I pass on what I was given, and no more",
+and each part of it is that sentence again.
+
+- **Lifetime is inherited and not extended.** The referent lives as long
+  as it would have without the handle.
+- **Constness narrows only.** A handle over `const X&` passes on reading
+  and not writing. It converts from one over `X&` and never to it.
+- **A copy passes on the same leave.** That is why copying a handle is
+  sound, by induction on how it was made, and why the right to lend passes
+  on in the [table](#three-operations).
+
+The two refusals in the table are the two ends of this.
+
+- **Giving from a handle is an escalation.** An owner may move from its
+  object, and may give that leave away once, with `std::move`. A handle
+  bound to an lvalue was never given it. `boost::optional<T&>` used it
+  anyway.
+- **A deleted twin refuses a grant from a temporary.** A temporary has
+  nothing to back the grant with.
+
+### The accounting
+
+Lisa Lippincott's *Balancing the Books* (C++Now 2025 keynote) keeps a
+ledger for the same things. It was read from the slides only, with no
+recording, and the correspondence below is a reading of them that has not
+been checked with her or confirmed by Steve.
+
+An object has three tokens, for its value, its lifetime and its storage.
+A token is held in one of two ways. A *right* prevents change by others,
+cannot be duplicated, can be transferred, and is what is handed in to ask
+for a change. An *immunity* prevents change, is not valid for asking for
+one, goes back only to its issuer, and may issue further immunities. A
+function interface says which tokens cross the call, and a path whose
+ledger does not balance is an error path.
+
+| The model | The books |
+| --- | --- |
+| an owned alternative | the wrapper holds the right |
+| Lend, read-only | an immunity is issued |
+| a loan passed on | the holder of an immunity issues a further one |
+| Give | the value token is transferred; lifetime and storage stay |
+| may it be moved from | who holds the value token |
+| may a reference outlive the wrapper | the lifetime token |
+| the declaration, per type | `transfer_reference result = a`, per function |
+
+Give leaves the lifetime and storage tokens with the owner, who still
+destroys the object. The `boost::optional<T&>` defect is a debit with no
+credit: a value token spent by something that held only an immunity.
+
+Where it does not fit. An immunity is the read-only loan,
+`optional<const T&>`. A mutable loan is the right itself, transferred and
+handed back, and a right cannot be duplicated. `optional<T&>` is copyable,
+and "a copy is as good as the original" is the second line of the warrant.
+For a mutable referent that is what the books would not balance. So the
+warrant describes what C++ lenders do, and only its read-only half has an
+accounting behind it. See [Open points](#open-points).
+
+Destructive move would have made this more coherent. The move C++ has
+transfers the value and leaves lifetime and storage with the source, which
+is why one object needs three tokens. A destructive move would carry value
+and lifetime together. Give would be the whole right changing hands, a
+wrapper over `X&&` would mean a right to be used exactly once, and moving
+out through a handle would not compile. It is unsound through a reference
+or a pointer, where the owner's scope still expects to destroy the
+referent, and every handle is on that side.
+
+### Which types need the model
+
+Own, lend and give are questions about types with rebinding reference
+semantics. A type with value semantics needs none of the three words. The
+language already answers for a data member: a member of object type takes
+the value category and the constness of the object it is read from, and a
+member of reference type is an lvalue whatever it is read from. That holds
+for an `X&&` member too, so the language has an answer for owning and for
+lending, and none for giving.
+
+- A **literal reference** is a real `X&`: a reference member, an element
+  of `tuple<X&>`. The language supplies the read, and assignment assigns
+  through.
+- A **rebinding reference** binds like a reference, assigns like a
+  pointer, and refuses what would dangle. An `X&` template argument to
+  such a type asks for that, and not for an `X&` inside. It is no drop-in
+  for a pointer: some uses a pointer allows are errors.
+
+Rebinding rules out a reference inside. A pointer inside puts the read in
+a function the author wrote. An authored read has to restate by hand, in
+its ref-qualified overloads, what a reference member has for nothing, and
+so it has to say whether it owns or lends. The `boost::optional<T&>`
+defect was that restatement done wrongly.
+
+The class is wider than the types spelled with `X&`: pointers, the smart
+pointers, `span`, `reference_wrapper`. A proxy that assigns through and
+stores a pointer has an authored read too, so rebinding is the usual cause
+and not the definition. This is the line [Sums and
+products](#sums-and-products) draws between `tuple<T&>` and `optional<T&>`,
+from the side of the read where that section has it from the side of
+assignment.
 
 ## The lend, as a law
 
@@ -596,7 +821,9 @@ and it bears on the plan's `borrow-error`.
 A typeclass over wrappers, a functor in the first place, has to decide
 what it means when the type argument is a reference. The model gives it
 the terms. This section is a proposal for the work on beman.typeclass and
-its Lean model, and nothing in it has been built.
+its Lean model, and nothing has been built against it. The typeclass
+work that came before it, and what that work decided differently, is under
+[Where the model came from](#where-the-model-came-from).
 
 - **The argument ranges over references.** `optional` applied to `T&` is
   an instance of the same constructor as `optional` applied to `T`. A
@@ -640,6 +867,74 @@ nature and one holding a reference does not
 reading. What it lacks for the rest is in the plan's
 [Lean check](plan/reference-parity.md#lean-check).
 
+## Where the model came from
+
+The model was first worked out in beman.transpose, the typeclass library,
+on 1 December 2026, when its functor and monad instances met
+`optional<T&>` and `expected<T&, E>`. It is on that repository's
+`reference-semantics` branch, read here at `9b27736`: the plan
+[`reference-semantics-plan.md`](https://github.com/steve-downey/typeclass/blob/9b27736/docs/coordination/reference-semantics-plan.md)
+and, in [`decisions.md`](https://github.com/steve-downey/typeclass/blob/9b27736/docs/transpose/decisions.md), the logs of
+`context-family-keying` and the index entry `rebinding-reference-rules`.
+[What a lender warrants](#what-a-lender-warrants) is carried forward from
+there. This document is the later statement, and where the two differ this
+one is meant.
+
+What changed on the way.
+
+- **The three words name operations now.** There, own, lend and give were
+  three relations of a wrapper to what its read produces: a wrapper owns,
+  lends or gives. A wrapper that gives was one over `T&&`. Here the
+  relation is the kind of the alternative, owned or lent, and the words
+  name what happens between a source and a target: copy, bind, move. Give
+  is what an owner on its way out does, and no kind of alternative. That
+  reading is why the table needs no third row, and it leaves a wrapper
+  over `X&&` as an [open point](#open-points) and not a third kind.
+- **The lending fact is per alternative.** The leaning there was one
+  property per type. See
+  [Two facts, kept apart](#two-facts-kept-apart).
+- **The defects it worked around are fixed.** That branch vendors
+  beman.expected at `eb4a636` and lists three places it broke the model:
+  no binding to an lvalue owner, no `noexcept` on rebinding, and an
+  unconstrained `operator==`. All three are fixed here, by the plan's
+  stages [borrow](plan/reference-parity.md#borrow),
+  [noexcept](plan/reference-parity.md#noexcept) and
+  [eq](plan/reference-parity.md#eq).
+- **The statement exists.** That plan says the model is not written down
+  upstream. This document is that.
+
+What is still decided there and not here.
+
+- **A reference result.** For `invoke` and `fmap` over a function that
+  returns a reference, its entry `reference-result-wrapping` has three
+  options: decay the result, keep the reference, or keep it and be
+  ill-formed when an operand is an owning rvalue. Its recommendation, not
+  a ruling, is to decay by default and offer the reference result as a
+  second, named and mandated form, as `value_or` and `reference_or` are.
+  [For a typeclass](#for-a-typeclass) says the result is lent when the
+  function's result is a reference. The two disagree, and it is an
+  [open point](#open-points).
+- **Reading the wrapper whole.** Its instances forward the operand and
+  dereference, `*std::forward<Operand>(operand)`, which is "ask the
+  accessor" under another name, and its tests `reference_model`,
+  `reference_current_state` and `reference_shallow_move` assert the
+  properties of the beman types that the table here is read off.
+
+What it was for. The index entry asks for the rules of a rebinding
+reference type to be pulled out and stated apart from any one
+implementation, as a pattern: something the author of a new such type can
+follow and find that most of the decisions have been made. Its test is to
+hand the rules to someone writing one and count what is left to decide.
+Read off the two types written before the rules, what is settled is
+storage, what construction binds to and refuses, copying, assignment,
+constness, the value category of the read, conversion to an owner, what
+the value-returning observers return, what comparison compares, and the
+lending declaration. What is left is whether there is an empty state and
+what the other alternatives are. That count has not been checked against a
+type written from the rules. A difference between `optional<T&>` and
+`expected<T&, E>` is taken to be an accident until one is shown to be
+deliberate.
+
 ## The rules, from the model
 
 | Rule in the plan | In the model |
@@ -657,10 +952,48 @@ reading. What it lacks for the rest is in the plan's
 
 ## Open points
 
-- **The three words.** Own, lend and give are used here as: Own makes a
-  copy, Give moves from an owner that is an rvalue, Lend binds. Whether
-  "Own" is the right word for the copy, and whether Give should also name
-  the exit by exception, is not settled.
+- **The three words.** Own, lend and give are used here as operations:
+  Own makes a copy, Give moves from an owner that is an rvalue, Lend
+  binds. The earlier reading, three relations of a wrapper to what it
+  reads, is retired in favour of this one
+  ([Where the model came from](#where-the-model-came-from)). Whether "Own"
+  is the right word for the copy, when "owned" is also a kind of
+  alternative, and whether Give should also name the exit by exception,
+  is not settled.
+- **What owning is.** [What owns](#what-owns) offers "what its destructor
+  destroys". Shared owners, and whether the definition should be on
+  objects or on alternatives, are not worked out. A Lean model needs it
+  first, since every other term is stated against it.
+- **A mutable lender that can be copied.** `optional<T&>` is one. "A copy
+  is as good as the original" is in the warrant, and for a mutable
+  referent it is the part with no [accounting](#the-accounting) behind it:
+  two handles can each write, and neither knows of the other. Whether the
+  warrant should be weaker for a mutable loan, or the model says outright
+  that a mutable loan is shared and not exclusive, is open. It is the
+  first case to put to a Lean model.
+- **A wrapper over `X&&`.** It would give and not lend. The standard's
+  precedents for the read disagree: `move_iterator` yields `X&&` whatever
+  its own value category, and `tuple<X&&>` yields `X&` from an lvalue
+  tuple and `X&&` from an rvalue one. It is not as good when copied, since
+  leave to move is granted once. Without destructive move it has no
+  reading as a right used once. Not a kind of alternative here until it
+  has one.
+- **A value result that is itself a lender.** An Own is taken to end the
+  loan. It does not when what is copied out is a handle.
+  `value_or(optional<string>, string_view)` returns a `string_view` by
+  value, into a `string` that is on its way out
+  ([free_value_or#14](https://github.com/steve-downey/free_value_or/issues/14)).
+  `reference_constructs_from_temporary_v` does not see it, for the reason
+  it does not see a conversion that returns a reference into its source.
+  Whether the declaration of [Two facts](#two-facts-kept-apart) is enough
+  to refuse it is open.
+- **A reference result from `fmap`.** Lent, as
+  [For a typeclass](#for-a-typeclass) has it, or decayed by default with
+  the lent result as a second named form, as the typeclass work
+  recommends. The second is what `value_or` and `reference_or` do.
+- **What the rules leave to an author.** The count under
+  [Where the model came from](#where-the-model-came-from) is read off two
+  types that predate the rules. Nobody has written a type from them.
 - **Lending from an lvalue `unexpected<G>`.** Settled, 3 December 2026:
   R10 allows it, and it is built. Nobody keeps an `unexpected` as an
   lvalue, so it follows from the uniform rule and has little use. Plan:
@@ -705,7 +1038,11 @@ reading. What it lacks for the rest is in the plan's
   handle with deep `==` and shallow assignment is regular in the sense the
   typeclass laws assume has not been worked out.
 - **The term of a loan.** Stated, and checked by nothing. The Lean object
-  model is where it could be said precisely. See the plan's
+  model is where it could be said precisely, and the ledger of
+  [The accounting](#the-accounting) is a candidate for how: a loan is an
+  immunity, its term is until the immunity goes back, and an operation on
+  the owner that needs the right, which a change of alternative does, is
+  refused while one is out. See the plan's
   [Lean check](plan/reference-parity.md#lean-check).
 
 ## Evidence
@@ -882,3 +1219,12 @@ Rust signatures, which are from its documentation.
   `X&&` is an offer to give, an `X&` is not an offer to lend, and
   `const X&&` announces a departure with nothing on offer, which is what a
   deleted `const&&` overload is for.
+- 2026-12-04. Carried the typeclass work forward. New sections:
+  [What a lender warrants](#what-a-lender-warrants), with what owns, the
+  two facts, the grant, the accounting and the scope, and
+  [Where the model came from](#where-the-model-came-from). Open points:
+  the three words are narrowed to the operation reading, and the copyable
+  mutable lender, a wrapper over `X&&`, a value result that is itself a
+  lender, the reference result of `fmap`, and what the rules leave to an
+  author are added. The ledger is named as a way to state the term of a
+  loan.
