@@ -1,0 +1,798 @@
+# Own, lend, give: a model for reference wrappers
+
+**Status:** draft, 2 December 2026, corrected and extended 3 December.
+Partly worked out. The sections from [Unit](#unit) to
+[For a typeclass](#for-a-typeclass) carry the model past `expected`, and
+are less settled than what comes before them. What is not settled is listed
+under [Open points](#open-points).
+**Used by:** [`docs/plan/reference-parity.md`](plan/reference-parity.md).
+Its rules R1 to R10 are read off this model.
+**Checked at:** beman.expected `860e981`, beman.optional `a3cfc75`, GCC 13.3
+at C++23, and libstdc++ 13.3 for the standard library's own types. The
+observations are under [Evidence](#evidence).
+
+## Why a model
+
+`optional<T&>` and `expected<T&, E>` were each specified as overload sets.
+Comparing the overload sets
+([#128](https://github.com/bemanproject/expected/issues/128)) finds where
+they differ. It does not say which of the two is right. It has nothing to
+say about the error side of `expected`, which `optional` does not have. A
+model says what each overload is for, so a missing one is visibly missing,
+and it gives the error side something to be checked against.
+
+## The sum reading
+
+A wrapper is a sum of alternatives. Each alternative is one of three kinds.
+
+- *Owned*: an object type `X`. The wrapper holds an `X`.
+- *Lent*: a reference type `X&`. The wrapper holds a pointer to an `X` that
+  something else owns. The wrapper is a *handle* on that side.
+- *Unit*: nothing to hold. `nullopt`, or the value side of
+  `expected<void, E>`.
+
+| Type | Reading |
+| --- | --- |
+| `optional<T>` | `T + 1` |
+| `optional<T&>` | `T& + 1` |
+| `expected<T, E>` | `T + E` |
+| `expected<T&, E>` | `T& + E` |
+| `expected<T, E&>` | `T + E&` |
+| `expected<T&, E&>` | `T& + E&` |
+| `expected<void, E>` | `1 + E` |
+| `expected<void, E&>` | `1 + E&` |
+
+`+` is notation. The standard has no sum type whose alternatives can be
+rebindable references. `variant<T&>` would be it, and when it exists these
+rules should be its rules, with `optional` and `expected` as instances.
+[`variant`](#variant) says what it adds.
+
+Three things to take from the table.
+
+- A wrapper is not an owner or a handle as a whole. `expected<T&, E>` is a
+  handle on the value side and an owner on the error side. Every rule below
+  is stated per alternative.
+- `expected<void, E&>` is `1 + E&`, which is `optional<E&>` with the bias
+  the other way round. So the error side has an `optional` precedent after
+  all, and it can be compared directly.
+- The alternatives of `expected<T&, E&>` are `T&` and `E&`. They are not
+  `T&` and `unexpected<E&>`. `unexpected` is an injection. See
+  [The bias and the injection](#the-bias-and-the-injection).
+
+A lent alternative is stored as a pointer, `T* val` in `[expected.ref]`,
+because it rebinds. `X&` is the type of the alternative in the model and
+what the observers yield. It is not the type of a member.
+
+`expected` is not an either. Three things about it are not a sum's: the
+bias, the injection, and the exit by exception. They are in
+[Where `expected` is not a sum](#where-expected-is-not-a-sum).
+
+## Three operations
+
+Between a source alternative and a target alternative of the same position
+there are three operations.
+
+- **Own.** The target ends with an `X` of its own, made from the source's
+  `X` by copying. The source is not disturbed.
+- **Give.** The target ends with the source's `X`, by moving. Only an owner
+  can give, and only when it is on its way out, which is what being an
+  rvalue says.
+- **Lend.** The target refers to the source's `X`. Nothing is copied or
+  moved. The `X` stays where it is and stays the owner's.
+
+Which one happens is decided by the kind of the source alternative, the
+value category of the source wrapper, and the kind of the target
+alternative.
+
+| Source alternative | Target owned, `X` | Target lent, `X&` |
+| --- | --- | --- |
+| owned, wrapper an lvalue | Own (copy) | Lend |
+| owned, wrapper an rvalue | Give (move) | refused |
+| lent, wrapper in any category | Own (copy, never move) | Lend (the loan is passed on) |
+
+What the table says, a row or a column at a time.
+
+- **Only an owner gives.** An rvalue handle gives nothing, because the `X`
+  is not its to give. Converting a handle to an owner copies. This is the
+  `boost::optional<T&>` pitfall stated as a rule, and D4280's "An rvalue
+  `expected` must not let its referent be stolen".
+- **An owner on its way out cannot lend.** It can only give. A loan from an
+  rvalue owner would outlive the owner, so it is refused, and refused as a
+  deleted overload so that a worse candidate cannot win.
+- **The right to lend passes on.** In common English a borrower cannot
+  lend. Here it can, because a loan is not exclusive and what is lent on
+  is the owner's `X`, not anything of the handle's. The term of the loan
+  is still the owner's. So the value category of a handle decides nothing,
+  and `const` on a handle is shallow. A handle can pass on fewer rights
+  (`const X&` from `X&`) and never more.
+- **A handle never owns by accident.** The only way from a lent
+  alternative to an owned one is a copy that the target type asks for.
+
+The table is per alternative. A conversion between two `expected` types
+applies it once on the value side and once on the error side, and the two
+cells need not be the same operation.
+
+The three are not a wrapper's invention. There are three things to do with
+one object: copy it, move it, bind a reference to it. Own, Give and Lend
+are those three done to whichever alternative the wrapper holds. That is
+why the table needs no row for the wrapper itself, and it is what a
+typeclass has to be able to say ([For a typeclass](#for-a-typeclass)).
+
+## One mechanism: ask the accessor
+
+Each alternative has a ref-qualified accessor, `*w` on the value side and
+`w.error()` on the error side. Forward the source wrapper and ask.
+
+| Alternative | `w` is `W&` | `const W&` | `W&&` | `const W&&` |
+| --- | --- | --- | --- | --- |
+| owned `X` | `X&` | `const X&` | `X&&` | `const X&&` |
+| lent `X&` | `X&` | `X&` | `X&` | `X&` |
+
+The whole table of operations is then two sentences and a caution.
+
+- A target owned alternative is direct-non-list-initialized from what the
+  accessor yields. An lvalue copies, an rvalue moves, and a lent source
+  always yields an lvalue, so it always copies. A `const` rvalue owner
+  yields `const X&&`, which copies: it is on its way out and still cannot
+  give.
+- A target lent alternative binds to what the accessor yields, and is
+  refused when its source would be a temporary.
+
+The caution is how the refusal is tested. It is not
+`reference_constructs_from_temporary_v` on the type the accessor yields.
+For an owner that is an rvalue the accessor yields `X&&`, an xvalue.
+Binding `const X&` to an xvalue materializes nothing, so the trait is
+`false` there and nothing would be refused. The type to test is the source
+alternative's template argument `A`, qualified as the source wrapper is,
+with an rvalue written as a prvalue.
+
+| | `W&` | `const W&` | `W&&` | `const W&&` |
+| --- | --- | --- | --- | --- |
+| type tested | `A&` | `const A&` | `A` | `const A` |
+| `A` owned, `X` | `X&` | `const X&` | `X` | `const X` |
+| `A` lent, `X&` | `X&` | `X&` | `X&` | `X&` |
+
+The target is refused when
+`reference_constructs_from_temporary_v<Target, tested>` holds. An owned
+source on its way out is tested as a prvalue, and a prvalue is a temporary.
+A lent source collapses to `X&` in every column and never is one.
+
+That is why the internal idiom is move the wrapper, then access:
+`*std::move(rhs)`, `std::move(rhs).error()`. Access then move,
+`std::move(*rhs)`, skips the accessor, which is the one place that knows
+whether the alternative is owned.
+
+This is how `optional<T&>` writes it. Its converting constructors take
+`optional<U>` for any `U` and test `U&`, `const U&`, `U` and `const U`.
+With `U = V&` all four are `V&`, so one overload set serves owners and
+handles, and the handle's category and `const` drop out.
+
+The test is on types, so it sees through an owned alternative that is
+itself a handle. `optional<int&>` binds from an rvalue
+`optional<reference_wrapper<int>>`. The blind spot is a type whose
+conversion returns a reference into itself. The trait cannot see that.
+
+## The lend, as a law
+
+A reference to a sum gives a sum of references:
+
+```txt
+(A + B)&  ->  A& + B&
+```
+
+At any moment the sum holds one alternative, so a reference to the sum can
+be turned into a reference to whichever it holds. For `optional` this is
+`(T + 1)& -> T& + 1`, the construction of `optional<T&>` from an lvalue
+`optional<T>`. It is the Lend column applied to every alternative at once.
+Several things follow.
+
+- **The full lend of an `expected<T, E>` is an `expected<T&, E&>`**, or
+  `expected<const T&, const E&>` from a `const` one. This is the canonical
+  map. Lending the error is not an extra symmetry.
+- **`expected<T&, E>` from an lvalue `expected<U, G>` is half a lend.** It
+  is the lend followed by an Own on the error side. It copies the error
+  when the source holds one, so passing an owning `expected` to a
+  parameter of type `expected<T&, E>` is not always a pointer copy, as it
+  is for `optional<T&>`. For a move-only `E` it does not exist.
+- **Passing a loan on is collapsing.** `(X&)&` is `X&`.
+- **The term of the loan is on the alternative, not on the sum.** It ends
+  when the lender changes alternative as well as when the lender dies. The
+  types do not check either. `optional` has the same hazard with `reset`.
+- **There is no way back.** `A& + B&` does not give an `(A + B)&`.
+
+## Where `expected` is not a sum
+
+### The bias and the injection
+
+Left injection is implicit. An `expected<T, E>` is constructed from a `U`
+with no tag, and `U` may be the same type as `E`, or convert to both. So
+the right injection needs a tag. There are two: `unexpect`, for
+construction in place, and `unexpected<G>`, a value that carries the tag
+until it meets an `expected`.
+
+`unexpected<G>` is the injection reified. It is not an alternative. In the
+working draft it appears only as an argument, of constructors, of
+assignment, and of `operator==`, and the stored member of `expected<T, E>`
+is `E unex`. Nothing in the interface yields an `unexpected`.
+
+Some history, since it explains the shape.
+
+- The early papers did read `expected<T, E>` as a variant of
+  `unexpected_type<E>` and `T` (P0323R0, appendices). The standard's
+  exposition did not keep that.
+- `make_unexpected` was removed in favour of deduction guides after Toronto
+  2017 (P0323R3). The idiomatic injection became `unexpected(x)`, and the
+  guide takes `E` by value, so it decays.
+- `unexpected<E&>` came into D4280 to simplify the template expansion: an
+  `expected` stores an `unexpected<E>`, and `unexpected<E&>` holds the
+  pointer. It was not introduced to solve a problem in the domain.
+
+For references this has three consequences.
+
+- **The idiomatic spelling cannot lend.** `unexpected(x)` owns a copy of
+  `x` before any `expected` sees it. It is then an rvalue owner, which can
+  give and cannot lend. The example in D4280's "An error you do not own"
+  is written that way and does not compile.
+- **`unexpected<E&>` has a real job, and it is injection.** It is the only
+  spelling that injects a lent error in a return statement without naming
+  the whole `expected` type. `return {unexpect, x};` is refused because
+  that constructor is explicit.
+- **An injection forwards its payload.** It is subject to the same rule
+  as a wrapper: bind `E&` to what `std::forward<Src>(u).error()` yields,
+  refused by the same test on `G` qualified as the `unexpected` is. Today
+  the rule for
+  `unexpected<G>` is stricter than that. It requires `G` to be a
+  reference, while the value side and the `unexpect` constructor both use
+  the trait. `expected<int, int&>` accepts `(unexpect, std::ref(i))` and
+  refuses `unexpected(std::ref(i))`.
+
+The two jobs `unexpected<E&>` does can be separated. Storage is the
+template-expansion convenience, and can be a private holder that is an `E`
+for an object type and a pointer for a reference. Injection is the public
+job, and the one D4280 has to justify.
+
+### The exit by exception
+
+`value()` on an `expected` that holds an error throws. An exception
+carries owned objects only, and its handler can run after the lender's
+frame is gone. So this exit is an Own: the error is copied into a
+`bad_expected_access<remove_cvref_t<E>>`. That is what the code does.
+
+`optional` gives no precedent. `bad_optional_access` carries nothing.
+
+What follows for a lent error.
+
+- The referent has to be copy constructible for `value()` to be usable.
+  With an abstract or a move-only referent `value()` fails its *Mandates*.
+  `has_value()` and `*e` still work.
+- A referent that is a concrete polymorphic base is sliced.
+  `expected<int, Base&>::value()` throws `bad_expected_access<Base>`.
+- `bad_expected_access<E&>` is never thrown and cannot be constructed. The
+  class template instantiates all the same. A handler written as
+  `catch (bad_expected_access<E&>&)` matches nothing.
+- Everything `bad_expected_access<E>` quietly asks of `E` falls on the
+  referent type: a copy constructor (LWG 3843), construction from an
+  rvalue, since its constructor takes `E` by value and moves, a destructor
+  that is non-throwing by specification, and, if `[exception]`/2 is read
+  literally, non-throwing copy operations (LWG 3688, open). A reference
+  `E` otherwise asks nothing of the referent.
+
+This exit is the residue of an older design. The first `expected` papers
+let the error type decide how it became an exception: `exception_ptr` was
+rethrown, and a traits class was an open point for the rest (N4015,
+N4109). The standard kept one wrapper that carries a copy. A lent error is
+where the cost of that is most visible.
+
+`value_or` and `error_or` are Owns too. They return by value.
+
+### Direction
+
+A lend goes down the stack. Its use is passing an owner's contents to a
+callee without copying. An error goes up: it is returned, carried through
+the monadic operations, or thrown. An `expected<T, E&>` in a return type
+is safe only when the error already lives somewhere longer-lived than the
+function, which is the diagnostics-engine case in D4280. The monadic
+operations carry the untouched alternative across by the same table: a
+lent error stays lent, an rvalue owner gives, an lvalue owner is copied.
+
+## Unit
+
+The third kind of alternative has one value and nothing to hold. For it the
+three operations are the same operation, and it does nothing: there is
+nothing to copy, nothing to move, and nothing to refer to. So a reference to
+unit is unit, `1& = 1`. That is why the lend of `expected<void, E>` is
+`expected<void, E&>`, with `void` on the value side and not a `void&`:
+
+```txt
+(1 + E)&  ->  1 + E&
+```
+
+C++ cannot say this with `void`. `void` is inhabited, since a function
+returning it returns. It is not an object type, there is no `void&`, and
+nothing can hold one or be initialized from one. So the unit alternative
+cannot be reached by the mechanism that serves the other two kinds. There
+is no accessor to ask. Everything that forks on `void` follows from that.
+
+- `expected<void, E>` is a second template, `[expected.void]`, where a sum
+  with a regular unit would be the primary template.
+- `operator*` and `value()` return `void`, `emplace()` takes nothing, and
+  the monadic operations call `f()` where the primary calls `f(*x)`.
+- `expected<void, E>` and `expected<T, E>` do not compare. The equality
+  operators are split on `is_void_v<T2>`.
+- Generic code over `expected<T, E>` forks wherever `T` may be `void`.
+
+The library spells unit four ways, and they are not interchangeable.
+
+| Spelling | Where | Regular |
+| --- | --- | --- |
+| `void` | the value side of `expected<void, E>` | no: not an object type |
+| `nullopt_t` | `optional`'s empty state | no: not default constructible, no `==` |
+| `monostate` | a `variant` alternative | yes |
+| `tuple<>` | the empty product | yes |
+
+`monostate` is what `variant` did about it. `variant<monostate, T>` needs
+no rule for unit, because its unit is an owned alternative of an ordinary
+type that costs nothing to copy. `expected<monostate, E>` is the primary
+template today and has none of the forks above.
+
+A regular `void` (P0146) would make the unit kind unnecessary. There would
+be two kinds, owned and lent, and unit would be an owned alternative whose
+Own and Give are free. `expected<void, E>` wants that. What the model adds
+is what a regular unit should do when it is lent.
+
+- **A lent unit should be unit.** A `void&`, or a `const monostate&`, is a
+  handle with an address and no information. It has a term and can dangle,
+  and it protects nothing.
+- **R3 over-refuses for unit.** `reference_constructs_from_temporary_v<const
+  monostate&, monostate>` is `true`, so `variant<const monostate&, T&>`
+  from an rvalue `variant<monostate, T>` would be refused on the
+  `monostate` alternative, for the sake of an address nobody reads.
+- **The fix is in the lend, not in the trait.** The lend of `1 + A` is
+  `1 + A&`, and a wrapper that wants it should say so: the lent form of a
+  unit alternative is the unit alternative. `expected<void, E&>` already
+  has this, by accident of `void`.
+
+`optional` hides its unit as a state, so none of this arises there.
+`expected<void, E>` and `variant<monostate, ...>` are where it shows.
+
+## Sums and products
+
+The lend law has a twin for products, and the library already has it:
+
+```txt
+(A + B)&  ->  A& + B&
+(A x B)&  ->  A& x B&
+```
+
+`tuple<int&, long&>` is constructible from an lvalue `tuple<int, long>`,
+and `tuple<const int&>` from a `const` one. A handle source lends in any
+category: `tuple<const int&>` from an rvalue `tuple<int&>`. A non-`const`
+target is refused from an rvalue owner because `int&` does not bind an
+rvalue, and the working draft deletes the `const` one by the same trait R3
+uses (P2255; libstdc++ 13.3 does not have that yet). So the Lend column is
+the same for both.
+
+Assignment is not. A product of references assigns through, and a sum of
+references rebinds.
+
+- `pair<int&, int&> p(a, b); p = r;` writes to `a` and `b`. `p` still
+  refers to them.
+- `tuple<int&>` is assignable when `const`, which a `tuple<int>` is not.
+  It is a proxy, and the `tie` idiom and `zip` depend on that.
+- `reference_wrapper<int>`, `optional<T&>` and `expected<T&, E>` rebind.
+
+The difference is forced, not chosen. Every component of a product is
+always there, so assigning through is defined for every pair of products.
+A sum holds one alternative. When the source holds a different one, there
+is nothing to assign through to, and the only thing assignment can do is
+rebind. Assigning through when the alternatives agree and rebinding when
+they differ makes the meaning of `a = b` depend on the state of `a`. That
+is the argument P2988 settled for `optional<T&>`, and it is an argument
+about sums.
+
+Two consequences.
+
+- **R1 is a rule of sums.** "Assignment rebinds" is not the rule for a
+  reference inside a library type in general. `tuple<T&>` is right as it
+  is. A product of references is a reference to a product, and it behaves
+  like one.
+- **A sum of products of references is where they meet.** `variant<tuple<
+  int&, long&>>` assigned from another holding the same alternative: the
+  sum's rule says rebind, and `tuple`'s own assignment writes through. See
+  [`variant`](#variant) for which wins and why it matters to
+  `std::execution`.
+
+## `variant`
+
+`variant<Ts...>` with reference alternatives is the model with *n*
+alternatives. Every rule is already per alternative, so most of it carries
+over unchanged. Read against `[variant]` as it stands, it comes out in
+three parts.
+
+What comes out by reference collapsing, with nothing to specify.
+
+- **Access.** `get<I>(variant&&)` is declared to return
+  `variant_alternative_t<I, variant<Types...>>&&`. For a lent alternative
+  `X& &&` is `X&`: an rvalue handle does not give. The `const` overloads
+  collapse the same way, since `const` applied to `X&` is `X&`. That is R2
+  and R5 with no wording.
+- **`visit`.** It forwards `get<I>(std::forward<V>(v))`, so the visitor is
+  handed what the accessor yields. `visit` is "ask the accessor", for a
+  sum.
+- **Equality and ordering.** Index, then the held values. R7.
+
+What has to be respecified, because the present text assigns through.
+
+- **Assignment from another `variant`.** When both hold the same
+  alternative, `[variant.assign]` assigns the contained value. Observed for
+  `variant<int, long>`: the object stays where it is and takes the new
+  value. For a lent alternative that writes through the handle. It has to
+  rebind (R1).
+- **Assignment from a value, `operator=(T&&)`.** The same sentence, the
+  same change.
+- **`swap`.** Same alternative: swaps the contained values today. Lent:
+  swaps the pointers.
+- **`emplace`** destroys and constructs, so it rebinds already.
+
+What `variant` has that neither `optional` nor `expected` has.
+
+- **Injection is by overload resolution.** The converting constructor
+  picks an alternative with the imaginary overload set `FUN`, one function
+  per alternative. A lent alternative `X&` beside an owned `X` makes an
+  lvalue argument ambiguous: `F(int&)` against `F(int)`. An rvalue
+  selects the owned one. `X&` beside a different owned type is fine. So
+  `variant<T&, T>` cannot be injected into implicitly from an lvalue, and
+  needs `in_place_type` or `in_place_index`. The bias of `expected` is this
+  problem solved by fiat for two alternatives. `variant` has no bias, and
+  needs a rule: R3's deleted twin has to be added to `FUN` so that a
+  temporary does not select `const X&` and dangle.
+- **No conversion between `variant` types.** `variant` has no constructor
+  from a `variant<Us...>`. The lend, `variant<A&, B&, C&>` from an lvalue
+  `variant<A, B, C>`, is the first one it would get. By position it is the
+  table, once per alternative. By type it is injection again, with the
+  ambiguity above.
+- **The valueless state.** A unit nobody declared, entered when a
+  constructor throws during a change of alternative. A lent alternative
+  cannot throw on being stored (R6), so a `variant` of lent alternatives
+  only is never valueless. The lend of a valueless `variant` is valueless.
+- **Duplicate alternatives.** `variant<T&, T&>` is two alternatives
+  distinguished by index. Nothing new.
+
+The nested case from [Sums and products](#sums-and-products): a `variant`
+whose alternative is `tuple<int&, long&>` holds an owned `tuple`, as far
+as the `variant` knows. Its assignment assigns the contained `tuple`, and
+the `tuple` writes through. The `variant` is not a handle on that
+alternative. The `tuple` is. That is consistent, and it is the case to
+state plainly, because `std::execution` builds exactly this type: the
+completion signatures of a sender are a sum of products, and `into_variant`
+and `sync_wait` decay every element, which is an Own of everything. A
+sender that completes with `set_value_t(T&)` is lending, and the place the
+loan is turned into a copy is where its term stops being a question.
+
+## Instances already in the library
+
+The model was read off two types. It describes several more that predate
+both, and comparing them shows which rules are the pattern.
+
+**`views::all` is the table with the Own cell left out.** An lvalue range
+gives `ref_view`, a pointer to it: Lend. An rvalue range gives
+`owning_view`, which moves it in: Give. A view, which is already a handle
+or cheap, passes through as itself. Nothing is copied on any path.
+`owning_view` is not copyable, so a given range cannot be owned twice.
+`ref_view` is not constructible from an rvalue of its range, `const` or
+not, and that refusal is spelled the way R3 spells it: an overload set
+`FUN(R&)` and a deleted `FUN(R&&)`. `reference_wrapper` uses the same
+device.
+
+**Handle-ness has a trait, and it is opt-in.** `borrowed_range` says a
+range's iterators may outlive it, which is the model's "this is a handle".
+`vector<int>` is not one, `vector<int>&` is, and `span` and `string_view`
+are by `enable_borrowed_range`. This is the declaration the model's blind
+spot needs: `reference_constructs_from_temporary_v` looks at types and
+cannot tell a class that refers elsewhere from one that owns. `ranges` asks
+the type to say. Its refusal is also a different device. An algorithm on an
+rvalue that is not borrowed returns `ranges::dangling`, so the call
+compiles and the result cannot be used.
+
+**Some handles lend from an owner on its way out, on purpose.**
+`string_view` is constructible from an rvalue `string`, and `span<const
+int>` from an rvalue `vector<int>`. R3 would refuse both. They are right
+for a function parameter and wrong for a variable, and the type cannot
+tell which it is. A parameter's loan ends with the full-expression, and
+the temporary lives that long. This is [Direction](#direction) again: a
+lend goes down the stack, and down the stack a temporary is a sound
+lender. `const T&` as a parameter has always allowed it.
+
+That is a real gap in R3 as stated. `optional<const T&>` as a parameter
+type refuses an rvalue `optional<T>` argument that would be safe for the
+length of the call. The rule protects the variable and the return value at
+the parameter's expense. `optional<T&>` chose that, `string_view` chose
+the other way, and the rules document has to say that it is a choice, and
+which uses it costs.
+
+| Type | Kind | Assignment | Lends from an rvalue owner |
+| --- | --- | --- | --- |
+| `reference_wrapper<T>` | one lent alternative | rebinds | no, deleted |
+| `ref_view<R>` | one lent alternative | rebinds | no, deleted |
+| `owning_view<R>` | one owned alternative, Give only | move only | does not lend |
+| `optional<T&>` | `T& + 1` | rebinds | no, deleted |
+| `expected<T&, E>` | `T& + E` | rebinds | no, deleted |
+| `string_view`, `span<const T>` | a lent sequence | rebinds | yes |
+| `tuple<T&...>`, `pair<T&, U&>` | a product of lent | assigns through | deleted in the draft |
+
+Types the rules would bind next, in the order they look ready.
+
+- **`variant<Ts...>` with reference alternatives.** Above.
+- **`single_view<T&>`.** `views::single` decays and owns. A lent `single`
+  is `ref_view` for one element, and `optional<T&>` is already a range of
+  at most one.
+- **`any`.** A sum over every type, owned. A lent `any` is a typed pointer
+  with a type identity, and it has the unit problem: an empty `any` is a
+  unit.
+- **The callable wrappers.** `function` owns, `move_only_function` is
+  given, `function_ref` is lent, and it lends from a temporary by design,
+  as a parameter type. They are the table for one alternative already, as
+  three types.
+
+`indirect` and `polymorphic` are owners that store a pointer. They show
+that what makes an alternative lent is who owns the object, and not how
+the wrapper stores it.
+
+Outside C++, Rust has the lend law as library functions, and on both
+sides: `Option::as_ref` is `&Option<T> -> Option<&T>` and `Result::as_ref`
+is `&Result<T, E> -> Result<&T, &E>`. `cloned` is the Own back from a
+handle. That is the full lend of [The lend, as a law](#the-lend-as-a-law),
+and it bears on the plan's `borrow-error`.
+
+## For a typeclass
+
+A typeclass over wrappers, a functor in the first place, has to decide
+what it means when the type argument is a reference. The model gives it
+the terms. This section is a proposal for the work on beman.typeclass and
+its Lean model, and nothing in it has been built.
+
+- **The argument ranges over references.** `optional` applied to `T&` is
+  an instance of the same constructor as `optional` applied to `T`. A
+  typeclass that treats `optional<T&>` as a different type constructor
+  cannot state the lend, which goes between the two.
+- **`fmap` asks the accessor.** It hands the function what the
+  ref-qualified accessor yields from the forwarded wrapper. Mapping over an
+  rvalue owner passes `X&&`. Mapping over an rvalue handle passes `X&`.
+  An instance written as `f(std::move(*w))` has R5's bug.
+- **The result is lent when the function's result is a reference.** A
+  function `X& -> Y&` maps `F<X&>` to `F<Y&>`: a member access keeps the
+  loan. A function that returns by value maps to `F<Y>`. Decaying a
+  reference result is an Own the caller did not ask for. `transform` on
+  `expected` already carries the untouched alternative this way.
+- **The three operations are `fmap` of the three primitives.** Lend is the
+  one that needs the instance: `lend : F<A>& -> F<A&>`. Then Own is
+  `fmap(copy)` after `lend`, and Give is `fmap(move)` on an rvalue. So a
+  typeclass needs one new member, and the law that Own factors through
+  Lend is what makes "half a lend" a derived notion and not a primitive.
+  For a wrapper of two arguments it is the same on each.
+- **`lend` is natural.** Mapping a function over the owner and then
+  lending is lending and then mapping the function on references. That is
+  the law to state and the one a differential test can check.
+- **The laws have to say which equality.** A handle's `==` compares
+  referents, and its assignment rebinds. `fmap(id)` on a handle returns an
+  equal handle whether or not the instance copied the referent on the way.
+  Under `==` the identity law cannot see an accidental Own. The law that
+  can is stated on addresses: `fmap` of a function returning its argument
+  by reference yields a handle to the same object.
+- **Unit forks the instance.** `expected<void, E>` needs its own instance
+  for the reason it needs its own template ([Unit](#unit)). With a regular
+  unit there is one.
+- **Products are the other instance.** `tuple<T&...>` has the same `lend`
+  and the opposite assignment ([Sums and products](#sums-and-products)). A
+  typeclass that includes assignment in its laws needs to know which it
+  has.
+
+The Lean model has the first piece: a class holding a pointer keeps value
+nature and one holding a reference does not
+(`pointer_member_keeps_value_nature`), which is R1 against the proxy
+reading. What it lacks for the rest is in the plan's
+[Lean check](plan/reference-parity.md#lean-check).
+
+## The rules, from the model
+
+| Rule in the plan | In the model |
+| --- | --- |
+| R1 It is a handle | a lent alternative is a pointer; copy, move, assignment and `swap` act on the pointer |
+| R2 Access is shallow | the accessor of a lent alternative yields `X&` whatever the wrapper is |
+| R3 No referent is a temporary | an owner on its way out can give and cannot lend |
+| R4 A lent alternative may borrow | the Lend column, per alternative, from an owner lvalue or from a handle |
+| R5 Copying out never moves out | only an owner gives |
+| R6 What only stores a pointer cannot throw | Lend stores a pointer; Own and Give cost what `X` costs |
+| R7 The rest is the owning template's | whatever is not in the table is the sum's |
+| R8 The referent is a non-array object type | a stated departure from `optional<T&>` |
+| R9 What leaves by exception is owned | the exit by exception is an Own |
+| R10 An injection forwards its payload | `unexpected<G>` is an argument, read through its accessor |
+
+## Open points
+
+- **The three words.** Own, lend and give are used here as: Own makes a
+  copy, Give moves from an owner that is an rvalue, Lend binds. Whether
+  "Own" is the right word for the copy, and whether Give should also name
+  the exit by exception, is not settled.
+- **Lending from an lvalue `unexpected<G>`.** R10 allows it. Nobody keeps
+  an `unexpected` as an lvalue, so it follows from the uniform rule and
+  has little use. Plan: `injection-payload`.
+- **Slicing on the exit by exception.** Accept and document, or change
+  what a lent error throws. Plan: `thrown-error`.
+- **The stored error.** `unexpected<E> unex`, or a private holder. Plan:
+  `error-storage`.
+- **Assignment.** The table is stated for construction. Assignment is
+  conversion followed by copy or move assignment of the wrapper, which
+  rebinds a lent alternative. Whether every assignment `expected` declares
+  agrees with that reading has not been checked.
+- **`variant`.** [Looked at](#variant) against `[variant]` as it stands.
+  Nothing is built. The rule for injection, a deleted twin in `FUN`, and
+  whether the lend between `variant` types is by position or by type, are
+  not settled.
+- **A lent unit.** The model says the lent form of a unit alternative is
+  unit. No wrapper can say that today except by `void`, and R3 refuses a
+  harmless `const monostate&`. Whether to state it as a rule, and for which
+  types, is open. It depends on what happens to P0146.
+- **A loan to a parameter.** R3 refuses a lend from an owner on its way
+  out. For a parameter that lend is sound, and `string_view` and
+  `function_ref` allow it. Whether the rules document states R3 as a
+  choice with a cost, or the wrappers get a second, parameter-only form,
+  is open.
+- **Which equality the laws use.** [For a typeclass](#for-a-typeclass)
+  needs a law stated on addresses to see an accidental Own. Whether a
+  handle with deep `==` and shallow assignment is regular in the sense the
+  typeclass laws assume has not been worked out.
+- **The term of a loan.** Stated, and checked by nothing. The Lean object
+  model is where it could be said precisely. See the plan's
+  [Lean check](plan/reference-parity.md#lean-check).
+
+## Evidence
+
+Each line was compiled or run at the commits in the header.
+
+Precedent, `optional<T&>`:
+
+- `optional<int&>` from `optional<int>&` and `optional<const int&>` from
+  `const optional<int>&` are constructible. From `optional<int>&&` it is
+  not.
+- `optional<const int&>` from `optional<int&>&&` is constructible: a handle
+  passes the loan on in any category.
+- `optional<int&>` from `const optional<int&>&` is constructible: `const`
+  on a handle is shallow.
+- `optional<int&>` from `optional<reference_wrapper<int>>&&` is
+  constructible: the test is the trait, on types.
+- The `&&` and `const&&` constructors test
+  `reference_constructs_from_temporary_v<T&, U>` and `<T&, const U>`
+  (`optional.hpp` lines 1642, 1659, 1708, 1724).
+
+The trait itself:
+
+- `reference_constructs_from_temporary_v<const int&, int>` and
+  `<const int&, const int>` are `true`.
+- `<const int&, int&&>`, `<const int&, const int&&>` and
+  `<const int&, int&>` are `false`.
+
+The mechanism in miniature, an owner `W<T>` and a handle `W<T&>` with the
+four lend constructors and their deleted twins:
+
+- Written with the test on the template argument, every cell of the table
+  comes out, and `W<const int&>` is not constructible from `W<int>&&` or
+  from `const W<int>&&`.
+- Written with the trait on the type the accessor yields, the other cells
+  are unchanged and `W<const int&>` is constructible from both.
+
+`expected` at `860e981`:
+
+- Handle from handle works on both sides: `expected<const int&, int>` from
+  `expected<int&, int>&&`, and `expected<int, const int&>` from
+  `expected<int, int&>&&`.
+- No lend from an owner lvalue on either side: `expected<int&, int>` from
+  `expected<int, int>&`, `expected<int, const int&>` from
+  `expected<int, int>&`, and `expected<void, int&>` from
+  `expected<void, int>&` are all not constructible. The last is the case
+  `optional<E&>` accepts.
+- A mixed source is not accepted: `expected<const int&, const int&>` from
+  `expected<int&, int>&`.
+- `unexpected(x)` deduces `unexpected<int>` from an `int&`.
+- For a function returning `expected<int, int&>`:
+  `return unexpected<int&>(i);` compiles, `return {unexpect, i};` is
+  refused as using an explicit constructor, and
+  `return unexpected(std::ref(i));` selects a deleted constructor.
+  `reference_constructs_from_temporary_v<int&, reference_wrapper<int>>` is
+  `false`, and `expected<int, int&>(unexpect, std::ref(i))` and
+  `expected<int&, int>(std::ref(i))` are accepted.
+- The parser example of D4280's "An error you do not own",
+  `return std::unexpected(d.report(s));` for an
+  `expected<Node&, Diagnostic&>`, selects a deleted constructor.
+- `expected<int, Base&>` holding a `Derived`: `error().name()` is
+  `Derived`; `value()` throws `bad_expected_access<Base>` whose
+  `error().name()` is `Base`.
+- `value()` on `expected<int, Abs&>` with `Abs` abstract, and on
+  `expected<int, unique_ptr<int>&>`, fails the static assertion on
+  `is_copy_constructible_v`.
+- `sizeof(bad_expected_access<int&>)` compiles.
+  `bad_expected_access<int&> b{i};` does not.
+- `transform` on `expected<int, int&>`, lvalue or rvalue, returns an
+  `expected<long, int&>` whose error is the same object. Converting an
+  rvalue `expected<int, string&>` to `expected<int, string>` leaves the
+  referent intact. `transform` on an rvalue `expected<int, string>` moves
+  the error out.
+
+Working draft, `papers/expected-base.tex`: the exposition-only member of
+`expected<T, E>` is `E unex`. D4280's wording has `unexpected<E> unex`.
+
+The standard library, libstdc++ 13.3 at C++23, 3 December 2026. One
+translation unit of static assertions and a short run; it is not checked
+in.
+
+Products:
+
+- `tuple<int&, long&>` from `tuple<int, long>&`, `tuple<const int&>` from
+  `const tuple<int>&`, `tuple<const int&>` from `tuple<int&>&&`, and
+  `pair<int&, long&>` from `pair<int, long>&` are constructible.
+  `tuple<int&>` from `tuple<int>&&` is not.
+- `tuple<const int&>` from `tuple<int>&&`, and the `pair` like it, are
+  constructible in libstdc++ 13.3. The working draft deletes them (P2255).
+  That was read, not run.
+- `const tuple<int&>` is assignable from one. `const tuple<int>` is not.
+- `pair<int&, int&> p(a, b); p = r;` leaves `&p.first == &a` and changes
+  `a`. `reference_wrapper<int>` assigned from another refers to the new
+  object and leaves the old one unchanged.
+
+`variant`:
+
+- `variant<int&>` fails libstdc++'s static assertion "variant must have no
+  reference alternative".
+- With `void F(int&); void F(int);`, `F` of an lvalue `int` is ambiguous
+  and `F` of an rvalue is not. With `G(int&)` and `G(long)` both are fine.
+- `variant<int, long> v(1), u(2); v = u;` leaves `get_if<int>(&v)` at the
+  same address, holding 2: same alternative, assigned through.
+- `X& &&` is `X&`, and `add_const_t<int&>` is `int&`.
+
+Ranges and the other handles:
+
+- `views::all_t<vector<int>&>` is `ref_view<vector<int>>`, of a `const`
+  one `ref_view<const vector<int>>`, and `views::all_t<vector<int>>` is
+  `owning_view<vector<int>>`. `views::all_t` of a `ref_view` or a `span`
+  is itself.
+- `owning_view<vector<int>>` is move constructible, not copy
+  constructible, and not constructible from an lvalue. `ref_view` is copy
+  constructible, and not constructible from `vector<int>&&`, nor
+  `ref_view<const vector<int>>` from `vector<int>&&` or `const
+  vector<int>&&`.
+- `reference_wrapper<int>` from `int&&`, and `reference_wrapper<const
+  int>` from `int&&` and from `const int&&`, are not constructible.
+- `borrowed_range` is `false` for `vector<int>` and `true` for
+  `vector<int>&`, `span<int>` and `string_view`. `ranges::find` on an
+  rvalue `vector<int>` returns `ranges::dangling`, and on an rvalue
+  `span<int>` an iterator.
+- `string_view` from `string&&` and `span<const int>` from `vector<int>&&`
+  are constructible. `span<int>` from `vector<int>&&` is not.
+
+Unit:
+
+- `monostate` and `tuple<>` model `regular`. `nullopt_t` does not. `void`
+  is neither an object type nor a reference.
+- `reference_constructs_from_temporary_v<const monostate&, monostate>` is
+  `true`.
+
+Not run here: `function_ref`, `indirect` and `polymorphic`, which
+libstdc++ 13.3 does not have; anything about `std::execution`; and the
+Rust signatures, which are from its documentation.
+
+## Revisions
+
+- 2026-12-02. First draft.
+- 2026-12-03. Corrected the refusal test in "One mechanism". The first
+  draft applied `reference_constructs_from_temporary_v` to the type the
+  accessor yields, which is `false` for an owner that is an rvalue and
+  would have let the refused cell of the table compile and dangle. Found
+  in review; see the plan's
+  [Review findings](plan/reference-parity.md#review-findings).
+- 2026-12-03. Carried the model past `expected`. New sections:
+  [Unit](#unit), [Sums and products](#sums-and-products),
+  [`variant`](#variant),
+  [Instances already in the library](#instances-already-in-the-library),
+  [For a typeclass](#for-a-typeclass). The three operations are stated as
+  copy, move and bind done to the held alternative. Open points gain the
+  lent unit, the loan to a parameter, and which equality the laws use.

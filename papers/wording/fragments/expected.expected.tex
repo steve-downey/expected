@@ -28,9 +28,15 @@ namespace std {
 
     template<class U, class G> constexpr explicit(@\seebelow@) expected(expected<U, G>&& rhs);
 
-    template<class U, class G> constexpr explicit(@\seebelow@) expected(const expected<U, G>& rhs);
+    template<class U, class G>
+    constexpr explicit(@\seebelow@)
+        expected(const expected<U, G>& rhs) noexcept(is_nothrow_constructible_v<T, const U&> &&
+                                                     is_nothrow_constructible_v<E, G>);
 
-    template<class U, class G> constexpr explicit(@\seebelow@) expected(expected<U, G>&& rhs);
+    template<class U, class G>
+    constexpr explicit(@\seebelow@)
+        expected(expected<U, G>&& rhs) noexcept(is_nothrow_constructible_v<T, U&&> &&
+                                                is_nothrow_constructible_v<E, G>);
 
     template<class U = remove_cv_t<T>>
     constexpr explicit(!is_convertible_v<U, T>) expected(U&& v);
@@ -88,9 +94,9 @@ namespace std {
 
     template<class G> constexpr expected& operator=(unexpected<G>&& e);
 
-    template<class G> constexpr expected& operator=(const unexpected<G>& e);
+    template<class G> constexpr expected& operator=(const unexpected<G>& e) noexcept;
 
-    template<class G> constexpr expected& operator=(unexpected<G>&& e);
+    template<class G> constexpr expected& operator=(unexpected<G>&& e) noexcept;
 
     template<class G> constexpr expected& operator=(const unexpected<G>&) = delete;
 
@@ -306,9 +312,13 @@ Any exception thrown by the initialization of \exposid{val} or \exposid{unex}.
 \indexlibraryctor{expected}%
 \begin{itemdecl}
 template<class U, class G>
-  constexpr explicit(@\seebelow@) expected(const expected<U, G>& rhs);
+  constexpr explicit(@\seebelow@)
+      expected(const expected<U, G>& rhs) noexcept(is_nothrow_constructible_v<T, const U&> &&
+                                                   is_nothrow_constructible_v<E, G>);
 template<class U, class G>
-  constexpr explicit(@\seebelow@) expected(expected<U, G>&& rhs);
+  constexpr explicit(@\seebelow@)
+      expected(expected<U, G>&& rhs) noexcept(is_nothrow_constructible_v<T, U&&> &&
+                                              is_nothrow_constructible_v<E, G>);
 \end{itemdecl}
 
 \begin{itemdescr}
@@ -621,7 +631,7 @@ If \tcode{this->has_value() \&\& rhs.has_value()}, equivalent to \tcode{\exposid
 
 \pnum
 \remarks
-The exception specification is equivalent to \tcode{is_nothrow_move_assignable_v<T> \&\& is_nothrow_move_constructible_v<T> \&\& is_nothrow_move_assignable_v<E> \&\& is_nothrow_move_constructible_v<E>}. This operator is trivial if \tcode{is_trivially_move_constructible_v<T>}, \tcode{is_trivially_move_assignable_v<T>}, \tcode{is_trivially_destructible_v<T>}, \tcode{is_trivially_move_constructible_v<E>}, \tcode{is_trivially_move_assignable_v<E>}, and \tcode{is_trivially_destructible_v<E>} are all \tcode{true}.
+The exception specification is equivalent to \tcode{is_nothrow_move_assignable_v<T> \&\& is_nothrow_move_constructible_v<T> \&\& (is_reference_v<E> || (is_nothrow_move_assignable_v<E> \&\& is_nothrow_move_constructible_v<E>))}. This operator is trivial if \tcode{is_trivially_move_constructible_v<T>}, \tcode{is_trivially_move_assignable_v<T>}, \tcode{is_trivially_destructible_v<T>}, \tcode{is_trivially_move_constructible_v<E>}, \tcode{is_trivially_move_assignable_v<E>}, and \tcode{is_trivially_destructible_v<E>} are all \tcode{true}.
 \end{itemdescr}
 
 \indexlibrarymember{operator=}{expected}%
@@ -669,9 +679,9 @@ If \tcode{has_value()} is \tcode{true}, equivalent to: \tcode{reinit-expected(\e
 \indexlibrarymember{operator=}{expected}%
 \begin{itemdecl}
 template<class G>
-  constexpr expected& operator=(const unexpected<G>& e);
+  constexpr expected& operator=(const unexpected<G>& e) noexcept;
 template<class G>
-  constexpr expected& operator=(unexpected<G>&& e);
+  constexpr expected& operator=(unexpected<G>&& e) noexcept;
 \end{itemdecl}
 
 \begin{itemdescr}
