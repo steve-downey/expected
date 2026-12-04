@@ -523,6 +523,68 @@ a theorem about particular traces, in
   expected and wants checking against the talk: a copy is taken to be
   issued by the handle copied, so the original cannot go back first,
   though dropping it first is defined.
+  [Values and places](#values-and-places) has a third reading, under
+  which a copy of a read-only loan is no entry at all.
+
+### Values and places
+
+Steve, thinking aloud, 4 December 2026, on why a copied handle sits
+badly in the ledger. Not a settled position.
+
+Copy is the strange operation. The value 5 is never created or
+destroyed. An `int` that has the value 5 is in a sense a reference to a
+member of the class of ints, in the sense the word had before C++ took
+it, and the machine spells that reference `0x5`. Destruction matters when
+a resource is involved, memory most often, because the world is finite.
+An object with no resource has a name already: trivial. How many 5s are
+there? The reasonable answers are one or uncountably many, and one may be
+the more tractable.
+
+The model lives, perhaps uncomfortably, between objects of classes that
+always exist and the abstract machine of C++, which models a physical
+one. It is lowered to code, and the lowering is not an isomorphism. Code
+may hold less than the model said, and code may be wrong, which is one of
+the main reasons to have a model: to rule that some code is incorrect. In
+correct code a destructor models what a type owns. Reading ownership back
+from a destructor assumes the code is correct.
+
+What follows was drawn from that in the same session and has not been
+confirmed.
+
+- **An object is a place.** With one 5, an `int` object is a place that
+  denotes it. Values are not copied; a copy is a second place denoting
+  the same value. Storage, lifetime and destruction are all about places.
+  The machine's answer is the other one, a 5 in every object's bytes, and
+  C++ carries both as value and object representation.
+- **A handle is a value type whose values are places.** There is one
+  "the place `x`", as there is one 5, and a copy of a handle is a second
+  place denoting it. That is the second line of the warrant with no
+  special pleading. The one difference from `int`: values are immortal
+  and places are not. A dangling handle is a value that outlived the
+  place it denotes, and only a value that denotes a place can.
+- **Own, lend and give are about places.** Give cannot transfer a value
+  when there is one of it, and for `int` a move is a copy. It transfers
+  the responsibility for a place. The three words apply where a value
+  denotes a place, which is what
+  [Which types need the model](#which-types-need-the-model) says from the
+  other side.
+- **An immunity is a fact and a right is a capability.** That a place
+  keeps denoting its value is a fact, and a fact has any number of
+  holders, in no order. The leave to change what a place denotes is a
+  resource, and resources are what cannot be duplicated. So a copied
+  read-only handle would be no entry in the books, and a copied mutable
+  handle stays a real disagreement, since C++ duplicates a capability
+  there.
+- **What the lowering loses.** Who owns, which code shows only in a
+  destructor and only if it is right. That a pointer is a loan, which is
+  why the warrant is declared. The term of a loan, since a fact about a
+  mortal place holds for an interval and nothing in the value says which.
+  The Lean results above are these three, each as a theorem.
+
+C++ makes places first-class, with addresses, sizes and lifetimes,
+because the machine has nothing else, and recovers values by convention,
+as regular types. The model goes the other way: values first, and a place
+only where a resource forces one.
 
 ### Which types need the model
 
@@ -1385,3 +1447,6 @@ Rust signatures, which are from its documentation.
 - 2026-12-04. And about the literal reference, after the third.
 - 2026-12-04. And about temporaries. What the Lean model says of the
   warrant, the refusal test and the ledger, with all nine stages built.
+- 2026-12-04. [Values and places](#values-and-places): one 5, an object
+  as a place, and what that says of a copied handle. Thinking aloud, and
+  marked as such.
