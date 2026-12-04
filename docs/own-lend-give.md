@@ -586,6 +586,56 @@ because the machine has nothing else, and recovers values by convention,
 as regular types. The model goes the other way: values first, and a place
 only where a resource forces one.
 
+### State and time
+
+Steve, thinking aloud, 4 December 2026. Not a settled position.
+
+State, and time, is still the hard problem of theory. In most of
+mathematics and physics, even when the talk is of state, what is worked
+with is a function over time. That is why models of object orientation
+have been unsatisfying to its theorists. OO was a pragmatic model and not
+one from theory, and it has been unreasonably successful. The recent work
+on codata is the exception.
+
+And a place being reused is the uninitialized object problem. It is not
+part of this work yet, and is noted so that it is remembered. See
+[Open points](#open-points).
+
+What follows was drawn from that in the same session and has not been
+confirmed.
+
+- **The Lean model is on the mathematician's side.** Its machine has
+  state, and no theorem is about a state. Every theorem is about a run, a
+  trace, which is the function over time. Owning is defined by running
+  the destructor and comparing before and after, and the hazard is a
+  property of a run.
+- **A place is a partial function of time, and its lifetime is the
+  domain.** A handle's value names that function, and dangling is
+  applying it outside its domain. 5 is the constant function, total, so
+  it never dangles and there is one of it.
+- **Types are timeless, so the term of a loan cannot be in one.** The
+  rvalue owner that dangles and the loan to a parameter that does not are
+  two runs that differ only in when something happens.
+- **The ledger does time without a clock.** Tokens turn "during this
+  interval" into "while this is held". That fits the right, which is a
+  resource. It strains for the immunity, which is a fact over an interval
+  and not a thing held.
+- **Ask the accessor is a definition by observation.** A wrapper is
+  defined there by what is read from it in each of the four ways of
+  holding it, and by nothing about how it was made. That is codata. An
+  owner is data: made, held and destroyed, with its meaning in its
+  destructor. A lender is codata: it is what its read yields.
+- **A copy is as good as the original is observational equivalence.** No
+  read tells the two apart. That is the equality codata comes with, and
+  it may be why
+  [which equality the laws use](#open-points) has been awkward: for a
+  handle the natural equality is on observations, and a deep `==` is a
+  different relation.
+- **The first line of the warrant over every run.** The Lean work left
+  it owed, as an induction over the operations that touch a wrapper. If a
+  lender is codata it is an invariant kept by every observation, which is
+  a coinductive statement and a different proof.
+
 ### Which types need the model
 
 Own, lend and give are questions about types with rebinding reference
@@ -1239,6 +1289,13 @@ deliberate.
   [What the Lean model says of it](#what-the-lean-model-says-of-it).
   What it leaves owed is in its
   [handoff](https://github.com/steve-downey/overload/blob/ccr-2a666569-5tbcud/docs/handoff.md).
+- **A place reused.** Storage that held one object and then holds
+  another is the uninitialized object problem: a value that denotes a
+  place says nothing of which object is there now. Steve, 4 December
+  2026: not to be worked on yet as part of this, and not to be
+  forgotten. The Lean object model has the machinery, in storage reuse
+  and transparent replacement, and
+  [State and time](#state-and-time) is where it came up.
 - **The term of a loan.** Stated, and checked only where it is written
   down by hand. The Lean model shows that no rule on the types of a lend
   can check it, and its ledger checks it from entries that say when each
@@ -1450,3 +1507,6 @@ Rust signatures, which are from its documentation.
 - 2026-12-04. [Values and places](#values-and-places): one 5, an object
   as a place, and what that says of a copied handle. Thinking aloud, and
   marked as such.
+- 2026-12-04. [State and time](#state-and-time): a run as the function
+  over time, and ask the accessor as a definition by observation. A place
+  reused is noted under Open points, for later.
