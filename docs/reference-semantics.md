@@ -1,17 +1,23 @@
 # Reference semantics: the rules a rebindable reference wrapper follows
 
 **Status:** first written 3 December 2026, as stage `rules` of
-[`docs/plan/reference-parity.md`](plan/reference-parity.md). Two rules wait
-on a decision and say so.
+[`docs/plan/reference-parity.md`](plan/reference-parity.md). Revised the
+same day for stage `borrow`, once the plan's
+[borrow-error](plan/reference-parity.md#borrow-error),
+[injection-payload](plan/reference-parity.md#injection-payload) and
+[thrown-error](plan/reference-parity.md#thrown-error) were decided. No rule
+waits on a decision now.
 **What this is:** the text a type is checked against. The reasons are in
 [`docs/own-lend-give.md`](own-lend-give.md), the model the rules are read
 off. This document gives each rule's statement, its place in the model,
 where `optional<T&>` has it, where `expected` has it, whether it holds
 today, and the tests that pin it.
-**Checked at:** the head of `reference-parity-noexcept`, GCC 13.3 at C++23. Each
+**Checked at:** the head of `reference-parity-borrow`, GCC 13.3 at C++23. Each
 "holds" and "missing" below is a check in
 `tests/beman/expected/expected_reference_rules.test.cpp`, one test case per
-rule, with what is missing in the cases tagged `[pending]`.
+rule, with what is missing in the cases tagged `[pending]`. R4 and the part
+of R10 that rests on it are checked at length in
+`tests/beman/expected/expected_borrow.test.cpp`.
 **Not checked:** the `optional` section names are those of P2988's wording,
 `[optional.optional.ref]` and its subclauses. They were not read against the
 working draft's source.
@@ -40,14 +46,14 @@ operations: *Own* copies, *Give* moves from an owner that is an rvalue,
 | --- | --- |
 | [R1](#r1-it-is-a-handle) It is a handle | yes |
 | [R2](#r2-access-is-shallow-in-const-and-in-value-category) Access is shallow | yes |
-| [R3](#r3-no-referent-is-a-temporary) No referent is a temporary | yes, for the overloads that exist |
-| [R4](#r4-a-lent-alternative-may-borrow) A lent alternative may borrow | from a handle only |
+| [R3](#r3-no-referent-is-a-temporary) No referent is a temporary | yes |
+| [R4](#r4-a-lent-alternative-may-borrow) A lent alternative may borrow | yes |
 | [R5](#r5-only-an-owner-gives) Only an owner gives | yes |
 | [R6](#r6-what-only-stores-a-pointer-cannot-throw) What only stores a pointer cannot throw | yes, but for construction from `unexpect` |
 | [R7](#r7-everything-not-about-reference-ness-is-the-owning-templates) The rest is the owning template's | yes |
 | [R8](#r8-the-referent-is-a-non-array-object-type) The referent is a non-array object type | yes, a stated departure |
-| [R9](#r9-what-leaves-by-exception-is-owned) What leaves by exception is owned | yes, unwritten until now |
-| [R10](#r10-an-injection-forwards-its-payload) An injection forwards its payload | for a reference payload only |
+| [R9](#r9-what-leaves-by-exception-is-owned) What leaves by exception is owned | yes, at the cost of a slice |
+| [R10](#r10-an-injection-forwards-its-payload) An injection forwards its payload | yes |
 
 ## R1. It is a handle
 
@@ -119,11 +125,12 @@ target lent.
 deleted twin, and the `&&` and `const&&` forms test `<T&, U>` and
 `<T&, const U>`.
 
-**`expected`.** `[expected.ref.cons]`, and the `unexpect` constructors of
-the reference-`E` specializations. D4280 "Dangling constructors are
-deleted".
+**`expected`.** `[expected.ref.cons]`, and in the reference-`E`
+specializations the `unexpect` constructors, the converting constructors
+and the constructors and assignments from `unexpected<G>`. D4280 "Dangling
+constructors are deleted".
 
-**Today.** Holds for the overloads that exist. `expected<const int&, int>`
+**Today.** Holds. `expected<const int&, int>`
 is not constructible from an `int` rvalue and is from an lvalue.
 `expected<int, const int&>` is not constructible from `(unexpect, int)`.
 The test is on types, so a handle-like owned type passes:
@@ -141,7 +148,10 @@ parameter".
 `expected_ref_both_temporary_err_fail.test.cpp`,
 `expected_void_ref_e_temporary_fail.test.cpp`.
 `expected_review_corrections.test.cpp`: "dangling detection is type-based:
-prvalue and xvalue are both rejected".
+prvalue and xvalue are both rejected". For a source wrapper, the six
+`..._rvalue_owner_fail.test.cpp`, two of them for a `const` rvalue, and
+`expected_ref_return_local_owner_fail.test.cpp`: returning a local owner as
+a handle selects the deleted constructor.
 
 ## R4. A lent alternative may borrow
 
@@ -159,31 +169,47 @@ sum of references: `(A + B)& -> A& + B&`.
 `optional<U>&`, `const optional<U>&`, `optional<U>&&` and
 `const optional<U>&&`, for any `U`, a reference included.
 
-**`expected`.** `[expected.ref.cons]` has the lent-source half only: the
-conversions from `expected<U&, G>`.
+**`expected`.** The four converting constructors from `expected<U, G>` in
+`[expected.ref.cons]`, for any `U` and `G`, and the same four in
+`expected<T, E&>` and `expected<void, E&>`. Each has a deleted twin. A side
+of the target that is owned is initialized from what the accessor yields,
+so beside a lent value an owned error is copied from an lvalue source.
+There is no converting assignment: `h = owner` converts and then
+move-assigns, and rebinds.
 
-**Today.** A handle lends on to a handle, on both sides and in every
-category. An owner does not lend on either side.
+**Today.** Holds, on both sides, for a source that is an owner, a handle,
+or one of each.
 
 | Target | Source | Today |
 | --- | --- | --- |
-| `expected<const int&, int>` | `expected<int&, int>`, all four categories | constructible |
-| `expected<int, const int&>` | `expected<int, int&>&` and `&&` | constructible |
-| `expected<void, const int&>` | `expected<void, int&>&&` | constructible |
-| `expected<int&, int>` | `expected<int, int>&` | **missing** |
-| `expected<const int&, int>` | `const expected<int, int>&` | **missing** |
-| `expected<int, int&>` | `expected<int, int>&` | **missing** |
-| `expected<void, int&>` | `expected<void, int>&` | **missing**; `optional<int&>` has it |
-| `expected<int&, int&>` | `expected<int, int>&` | **missing** |
-| `expected<const int&, const int&>` | `expected<int&, int>&` | **missing**: a handle and an owner |
+| `expected<const int&, int>` | `expected<int&, int>`, all four categories | binds |
+| `expected<int, const int&>` | `expected<int, int&>&` and `&&` | binds |
+| `expected<void, const int&>` | `expected<void, int&>&&` | binds |
+| `expected<int&, int>` | `expected<int, int>&` | binds |
+| `expected<const int&, int>` | `const expected<int, int>&` | binds |
+| `expected<int, int&>` | `expected<int, int>&` | binds |
+| `expected<void, int&>` | `expected<void, int>&` | binds, as `optional<int&>` does |
+| `expected<int&, int&>` | `expected<int, int>&` | binds, whichever it holds |
+| `expected<const int&, const int&>` | `expected<int&, int>&` | binds: a handle and an owner |
+| `expected<int&, std::string>` | `expected<int, std::string>&` | binds the value, or copies the error |
+| any of the above with an owned side | the same source as an rvalue | deleted (R3) |
 
-**Waits on.** The plan's `borrow-error`: whether the error side lends from
-an owner. The value side does not wait.
+**What it costs.** Where one side of the target is owned, the conversion
+copies that side when the source holds it. It is then not the pointer copy
+the `optional<T&>` conversion always is, and it is not viable for a
+move-only type on that side. With both sides lent nothing is copied.
 
-**Tests.** `expected_ref.test.cpp`: "construct from derived expected<U&,
+**Decided.** The plan's
+[borrow-error](plan/reference-parity.md#borrow-error): the error side lends
+from an owner, as the value side does.
+
+**Tests.** `expected_borrow.test.cpp`, which also holds the conversion
+matrix: every target against every source in each value category, compared
+with the rule asked of each side on its own.
+`expected_ref.test.cpp`: "construct from derived expected<U&,
 G>", "move-construct from expected<U&, G>&&".
 `expected_review_corrections.test.cpp`: "copying a reference expected from
-a const rvalue of its own type rebinds". The missing rows have none.
+a const rvalue of its own type rebinds".
 
 ## R5. Only an owner gives
 
@@ -313,10 +339,13 @@ can run after the lender is gone.
 
 - the referent has to be copy constructible for `value()` to be used;
 - a referent that is a polymorphic base is sliced;
-- `bad_expected_access<E&>` is never thrown.
+- `bad_expected_access<E&>` is never thrown, and is ill-formed.
 
-**Waits on.** The plan's `thrown-error`: accept the slice and document it,
-or change what a lent error throws.
+**Decided.** The plan's
+[thrown-error](plan/reference-parity.md#thrown-error): the slice is
+accepted. The exit is an Own, and an Own of a base is a slice everywhere
+else in the language. It keeps one catch clause for an owned and a lent
+`E`.
 
 **Tests.** `expected_ref_e.test.cpp`: "value() throws on error".
 `expected_review_corrections.test.cpp`: "rvalue value() does not steal a
@@ -336,25 +365,32 @@ yields, by R3 and R4 as for any other source. `expected` only.
 **`expected`.** The constructors and assignments from `unexpected<G>` in
 the three specializations with a reference `E`.
 
-**Today.** Holds for a reference `G`. For an owned `G` the rule in force is
-stricter than R3: construction is refused whatever the category of the
-`unexpected` and whatever `G` is.
+**Today.** Holds. Each of the four value categories of the `unexpected`
+has a constructor and an assignment, and each is deleted when `E` cannot
+bind to what that category yields.
 
-| Source, for `expected<int, int&>` | Today | Under R3 and R4 |
-| --- | --- | --- |
-| `unexpected<int&>` | constructible | constructible |
-| `unexpected<int>&` | refused | lends |
-| `unexpected<int>&&` | refused | refused |
-| `unexpected<reference_wrapper<int>>&&` | refused | accepted, as `(unexpect, std::ref(i))` is |
+| Source, for `expected<int, int&>` | Today |
+| --- | --- |
+| `unexpected<int&>`, any category | binds |
+| `unexpected<int>&` | binds to the error inside the `unexpected` |
+| `const unexpected<int>&` | deleted; binds for `expected<int, const int&>` |
+| `unexpected<int>&&` | deleted |
+| `unexpected<reference_wrapper<int>>&&` | binds, as `(unexpect, std::ref(i))` does |
 
-**Waits on.** The plan's `injection-payload`: keep the reference-only rule
-as a stated departure, as R8 is, or use R3's test. Review guide Decision 4
-describes the rule in force and is not changed until that is decided.
+The lvalue case has little use, since nobody keeps an `unexpected`. It is
+there so that the injection follows the rule every other source follows.
 
-**Tests.** `expected_ref_e_construct_from_unexpected_fail.test.cpp`,
-`expected_ref_both_construct_from_unexpected_fail.test.cpp`,
-`expected_void_ref_e_construct_from_unexpected_fail.test.cpp`, and the
-three `..._assign_unexpected_fail.test.cpp`.
+**Decided.** The plan's
+[injection-payload](plan/reference-parity.md#injection-payload): R3's test,
+with no stricter rule for the injection.
+
+**Tests.** `expected_borrow.test.cpp`: "an lvalue unexpected that owns its
+error lends it", "assignment from an lvalue unexpected rebinds to its
+error". The refusals:
+`expected_ref_e_construct_from_rvalue_unexpected_fail.test.cpp`,
+`expected_ref_both_construct_from_rvalue_unexpected_fail.test.cpp`,
+`expected_void_ref_e_construct_from_rvalue_unexpected_fail.test.cpp`, and
+the three `..._assign_rvalue_unexpected_fail.test.cpp`.
 
 ## What is derived, and not a rule
 

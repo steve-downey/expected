@@ -425,6 +425,19 @@ defines the type of objects thrown as exceptions to report the situation
 where an attempt is made to access the value of an \tcode{expected<T, E>} object
 for which \tcode{has_value()} is \tcode{false}.
 
+\begin{addedblock}
+\pnum
+A program that instantiates the definition of \tcode{bad_expected_access} for a
+reference type is ill-formed.
+
+\pnum
+\begin{note}
+\tcode{value()} of an \tcode{expected} whose error type is an lvalue reference
+throws a \tcode{bad_expected_access} of the referenced type, without its
+cv-qualification, holding a copy of the error.
+\end{note}
+\end{addedblock}
+
 \indexlibraryctor{bad_expected_access}%
 \begin{itemdecl}
 constexpr explicit bad_expected_access(E e);
@@ -506,6 +519,37 @@ which during constant evaluation is encoded with
 the ordinary literal encoding\iref{lex.ccon}.
 \end{itemdescr}
 
+\begin{addedblock}
+\rSec2[expected.holder]{Exposition-only class template \exposid{error-holder}}
+
+\pnum
+\exposid{error-holder} is an exposition-only class template.
+It is how an \tcode{expected} object stores its error.
+\begin{itemize}
+\item
+If \tcode{E} is an object type, an \tcode{\exposid{error-holder}<E>} contains an
+object of type \tcode{E}.
+Initializing it from arguments initializes the contained object from them.
+Its member \tcode{error()} returns a reference to the contained object that is
+\keyword{const} if the holder is, and an rvalue reference if the holder is an
+rvalue.
+Its copy, move, assignment, swap and destruction, with their triviality and
+exception specifications, are those of \tcode{E}.
+\item
+If \tcode{E} is an lvalue reference type \tcode{X\&}, an
+\tcode{\exposid{error-holder}<E>} holds a pointer to an object of type
+\tcode{X}, which it does not own.
+Its member \tcode{error()} returns an lvalue of type \tcode{X} denoting that
+object, whatever the cv-qualification and value category of the holder.
+Copying, moving, assigning and swapping it change which object it refers to
+and do not access that object; each is trivial where the language allows and
+does not throw.
+\end{itemize}
+A program that instantiates the definition of \exposid{error-holder} for a
+type that is not a valid template argument for \tcode{unexpected}, or a
+reference to one, is ill-formed.
+\end{addedblock}
+
 \rSec2[expected.expected]{Class template \tcode{expected}}
 
 \rSec3[expected.object.general]{General}
@@ -528,6 +572,10 @@ namespace std {
     constexpr expected(expected&&) noexcept(@\seebelow@);
     template<class U, class G>
       constexpr explicit(@\seebelow@) expected(const expected<U, G>&);
+    @\added{template<class U, class G>}@
+      @\added{constexpr explicit(\seebelow) expected(expected<U, G>\&) noexcept(\seebelow);}@
+    @\added{template<class U, class G>}@
+      @\added{constexpr explicit(\seebelow) expected(const expected<U, G>\&\&) noexcept(\seebelow);}@
     template<class U, class G>
       constexpr explicit(@\seebelow@) expected(expected<U, G>&&);
 
@@ -538,6 +586,10 @@ namespace std {
       constexpr explicit(@\seebelow@) expected(const unexpected<G>&);
     template<class G>
       constexpr explicit(@\seebelow@) expected(unexpected<G>&&);
+    @\added{template<class G>}@
+      @\added{constexpr explicit(\seebelow) expected(unexpected<G>\&) noexcept;}@
+    @\added{template<class G>}@
+      @\added{constexpr explicit(\seebelow) expected(const unexpected<G>\&\&) noexcept;}@
 
     template<class... Args>
       constexpr explicit expected(in_place_t, Args&&...);
@@ -559,6 +611,10 @@ namespace std {
       constexpr expected& operator=(const unexpected<G>&);
     template<class G>
       constexpr expected& operator=(unexpected<G>&&);
+    @\added{template<class G>}@
+      @\added{constexpr expected\& operator=(unexpected<G>\&) noexcept;}@
+    @\added{template<class G>}@
+      @\added{constexpr expected\& operator=(const unexpected<G>\&\&) noexcept;}@
 
     template<class... Args>
       constexpr T& emplace(Args&&...) noexcept;
@@ -623,7 +679,7 @@ namespace std {
     bool @\exposid{has_val}@;           // \expos
     union {
       remove_cv_t<T> @\exposid{val}@;   // \expos
-      unexpected<E> @\exposid{unex}@;   // \expos
+      @\removed{E}\added{\exposid{error-holder}<E>}@ @\exposid{unex}@;   // \expos
     };
   };
 }
@@ -640,10 +696,10 @@ contains an object of type \tcode{T}.
 \begin{addedblock}
 \pnum
 When \tcode{has_value()} is \tcode{false}, the error is
-\tcode{\exposid{unex}.error()}. The error is held as an \tcode{unexpected<E>},
-and not as an \tcode{E}, so that \tcode{E} may be an lvalue reference type: an
-\tcode{E\&} cannot be a union member, whereas \tcode{unexpected<E\&>} holds a
-pointer to an external object\iref{expected.un.ref}.
+\tcode{\exposid{unex}.error()}.
+The error is held in an \tcode{\exposid{error-holder}<E>}\iref{expected.holder}, and not as an
+\tcode{E}, so that \tcode{E} may be an lvalue reference type:
+an \tcode{E\&} cannot be a union member.
 \end{addedblock}
 
 \pnum
@@ -808,6 +864,8 @@ Let:
 \constraints
 \begin{itemize}
 \item
+\added{\tcode{E} is not an lvalue reference type; and}
+\item
 \tcode{is_constructible_v<T, UF>} is \tcode{true}; and
 \item
 \tcode{is_constructible_v<E, GF>} is \tcode{true}; and
@@ -845,6 +903,81 @@ Any exception thrown by the initialization of \exposid{val} or \exposid{unex}.
 The expression inside \tcode{explicit} is equivalent to
 \tcode{!is_convertible_v<UF, T> || !is_convertible_v<GF, E>}.
 \end{itemdescr}
+
+\begin{addedblock}
+\indexlibraryctor{expected}%
+\begin{itemdecl}
+template<class U, class G>
+  constexpr explicit(@\seebelow@) expected(expected<U, G>& rhs) noexcept(@\seebelow@);
+template<class U, class G>
+  constexpr explicit(@\seebelow@) expected(const expected<U, G>& rhs) noexcept(@\seebelow@);
+template<class U, class G>
+  constexpr explicit(@\seebelow@) expected(expected<U, G>&& rhs) noexcept(@\seebelow@);
+template<class U, class G>
+  constexpr explicit(@\seebelow@) expected(const expected<U, G>&& rhs) noexcept(@\seebelow@);
+\end{itemdecl}
+
+\begin{itemdescr}
+\pnum
+Let:
+\begin{itemize}
+\item
+\tcode{UF} be \tcode{U\&} for the first overload, \tcode{const U\&} for the
+second, \tcode{U} for the third and \tcode{const U} for the fourth;
+\item
+\tcode{GF} be \tcode{G\&} for the first overload, \tcode{const G\&} for the
+second, \tcode{G} for the third and \tcode{const G} for the fourth.
+\end{itemize}
+
+\pnum
+\constraints
+\begin{itemize}
+\item
+\tcode{E} is an lvalue reference type; and
+\item
+\tcode{is_same_v<expected<U, G>, expected>} is \tcode{false}; and
+\item
+\tcode{is_constructible_v<T, UF>} is \tcode{true}; and
+\item
+\tcode{is_constructible_v<E, GF>} is \tcode{true}; and
+\item
+if \tcode{T} is not \cv{} \tcode{bool},
+\tcode{\exposid{converts-from-any-cvref}<T, expected<U, G>>} is \tcode{false}.
+\end{itemize}
+
+\pnum
+\effects
+If \tcode{rhs.has_value()},
+direct-non-list-initializes \exposid{val} with \tcode{std::forward<UF>(*rhs)}.
+Otherwise, initializes \exposid{unex} so that it refers to the object that
+\tcode{static_cast<E>(std::forward<GF>(rhs.error()))} refers to.
+
+\pnum
+\ensures
+\tcode{rhs.has_value()} is unchanged;
+\tcode{rhs.has_value() == this->has_value()} is \tcode{true}.
+
+\pnum
+\throws
+Any exception thrown by the initialization of \exposid{val}.
+
+\pnum
+\remarks
+Each of these constructors is defined as deleted if
+\tcode{reference_constructs_from_temporary_v<E, GF>} is \tcode{true}.
+The expression inside \tcode{explicit} is equivalent to
+\tcode{!is_convertible_v<UF, T> || !is_convertible_v<GF, E>}.
+The exception specification is equivalent to
+\tcode{is_nothrow_constructible_v<T, UF> \&\& is_nothrow_constructible_v<E, GF>}.
+
+\pnum
+\begin{note}
+A source that owns its value or its error lends it only as an lvalue.
+A source that itself refers to one lends it in any value category,
+and no object it refers to is moved from.
+\end{note}
+\end{itemdescr}
+\end{addedblock}
 
 \indexlibraryctor{expected}%
 \begin{itemdecl}
@@ -899,7 +1032,7 @@ Let \tcode{GF} be \tcode{const G\&} for the first overload and
 
 \pnum
 \constraints
-\tcode{is_constructible_v<E, GF>} is \tcode{true}.
+\added{\tcode{E} is not an lvalue reference type and }\tcode{is_constructible_v<E, GF>} is \tcode{true}.
 
 \pnum
 \effects
@@ -913,6 +1046,58 @@ Direct-non-list-initializes \exposid{unex} with \tcode{std::forward<GF>(e.error(
 \throws
 Any exception thrown by the initialization of \exposid{unex}.
 \end{itemdescr}
+
+\begin{addedblock}
+\indexlibraryctor{expected}%
+\begin{itemdecl}
+template<class G>
+  constexpr explicit(!is_convertible_v<G&, E>) expected(unexpected<G>& e) noexcept;
+template<class G>
+  constexpr explicit(!is_convertible_v<const G&, E>) expected(const unexpected<G>& e) noexcept;
+template<class G>
+  constexpr explicit(!is_convertible_v<G, E>) expected(unexpected<G>&& e) noexcept;
+template<class G>
+  constexpr explicit(!is_convertible_v<const G, E>) expected(const unexpected<G>&& e) noexcept;
+\end{itemdecl}
+
+\begin{itemdescr}
+\pnum
+Let \tcode{GF} be \tcode{G\&} for the first overload, \tcode{const G\&} for the
+second, \tcode{G} for the third and \tcode{const G} for the fourth.
+
+\pnum
+\constraints
+\begin{itemize}
+\item
+\tcode{E} is an lvalue reference type; and
+\item
+\tcode{is_constructible_v<E, GF>} is \tcode{true}; and
+\item
+\tcode{reference_constructs_from_temporary_v<E, GF>} is \tcode{false}.
+\end{itemize}
+
+\pnum
+\effects
+Initializes \exposid{unex} so that it refers to the object that
+\tcode{static_cast<E>(std::forward<GF>(e.error()))} refers to.
+
+\pnum
+\ensures
+\tcode{has_value()} is \tcode{false}.
+
+\pnum
+\remarks
+When \tcode{E} is an lvalue reference type and the other constraints are not
+met, each of these constructors is defined as deleted.
+
+\pnum
+\begin{note}
+An \tcode{unexpected<G>} that owns its error lends it as an lvalue and not as
+an rvalue.
+An \tcode{unexpected<G\&>} lends what it refers to in any value category.
+\end{note}
+\end{itemdescr}
+\end{addedblock}
 
 \indexlibraryctor{expected}%
 \begin{itemdecl}
@@ -1272,6 +1457,8 @@ Let \tcode{GF} be \tcode{const G\&} for the first overload and
 \constraints
 \begin{itemize}
 \item
+\added{\tcode{E} is not an lvalue reference type; and}
+\item
 \tcode{is_constructible_v<E, GF>} is \tcode{true}; and
 \item
 \tcode{is_assignable_v<E\&, GF>} is \tcode{true}; and
@@ -1291,13 +1478,64 @@ If \tcode{has_value()} is \tcode{true}, equivalent to:
 \end{codeblock}
 \item
 Otherwise, equivalent to:
-\tcode{\exposid{unex} = unexpected<E>(std::forward<GF>(e.error()));}
+\tcode{\exposid{unex}\added{.error()} = std::forward<GF>(e.error());}
 \end{itemize}
 
 \pnum
 \returns
 \tcode{*this}.
 \end{itemdescr}
+
+\begin{addedblock}
+\indexlibrarymember{operator=}{expected}%
+\begin{itemdecl}
+template<class G>
+  constexpr expected& operator=(unexpected<G>& e) noexcept;
+template<class G>
+  constexpr expected& operator=(const unexpected<G>& e) noexcept;
+template<class G>
+  constexpr expected& operator=(unexpected<G>&& e) noexcept;
+template<class G>
+  constexpr expected& operator=(const unexpected<G>&& e) noexcept;
+\end{itemdecl}
+
+\begin{itemdescr}
+\pnum
+Let \tcode{GF} be \tcode{G\&} for the first overload, \tcode{const G\&} for the
+second, \tcode{G} for the third and \tcode{const G} for the fourth.
+
+\pnum
+\constraints
+\begin{itemize}
+\item
+\tcode{E} is an lvalue reference type; and
+\item
+\tcode{is_constructible_v<E, GF>} is \tcode{true}; and
+\item
+\tcode{reference_constructs_from_temporary_v<E, GF>} is \tcode{false}.
+\end{itemize}
+
+\pnum
+\effects
+If \tcode{has_value()} is \tcode{true}, destroys \exposid{val}.
+Makes \exposid{unex} refer to the object that
+\tcode{static_cast<E>(std::forward<GF>(e.error()))} refers to.
+The object \exposid{unex} previously referred to, if any, is not accessed.
+
+\pnum
+\ensures
+\tcode{has_value()} is \tcode{false}.
+
+\pnum
+\returns
+\tcode{*this}.
+
+\pnum
+\remarks
+When \tcode{E} is an lvalue reference type and the other constraints are not
+met, each of these operators is defined as deleted.
+\end{itemdescr}
+\end{addedblock}
 
 \indexlibrarymember{emplace}{expected}%
 \begin{itemdecl}
@@ -1392,8 +1630,8 @@ See \tref{expected.object.swap}.
 For the case where \tcode{rhs.has_value()} is \tcode{false} and
 \tcode{this->has_value()} is \tcode{true}, equivalent to:
 \begin{codeblock}
-if constexpr (is_nothrow_move_constructible_v<unexpected<E>>) {
-  unexpected<E> tmp(std::move(rhs.@\exposid{unex}@));
+if constexpr (is_nothrow_move_constructible_v<E>) {
+  @\removed{E}\added{\exposid{error-holder}<E>}@ tmp(std::move(rhs.@\exposid{unex}@));
   destroy_at(addressof(rhs.@\exposid{unex}@));
   try {
     construct_at(addressof(rhs.@\exposid{val}@), std::move(@\exposid{val}@));
@@ -2011,11 +2249,19 @@ public:
     constexpr explicit(@\seebelow@) expected(const expected<U, G>&);
   template<class U, class G>
     constexpr explicit(@\seebelow@) expected(expected<U, G>&&);
+  @\added{template<class U, class G>}@
+    @\added{constexpr explicit(\seebelow) expected(expected<U, G>\&) noexcept(\seebelow);}@
+  @\added{template<class U, class G>}@
+    @\added{constexpr explicit(\seebelow) expected(const expected<U, G>\&\&) noexcept(\seebelow);}@
 
   template<class G>
     constexpr explicit(@\seebelow@) expected(const unexpected<G>&);
   template<class G>
     constexpr explicit(@\seebelow@) expected(unexpected<G>&&);
+  @\added{template<class G>}@
+    @\added{constexpr explicit(\seebelow) expected(unexpected<G>\&) noexcept;}@
+  @\added{template<class G>}@
+    @\added{constexpr explicit(\seebelow) expected(const unexpected<G>\&\&) noexcept;}@
 
   constexpr explicit expected(in_place_t) noexcept;
   template<class... Args>
@@ -2033,6 +2279,10 @@ public:
     constexpr expected& operator=(const unexpected<G>&);
   template<class G>
     constexpr expected& operator=(unexpected<G>&&);
+  @\added{template<class G>}@
+    @\added{constexpr expected\& operator=(unexpected<G>\&) noexcept;}@
+  @\added{template<class G>}@
+    @\added{constexpr expected\& operator=(const unexpected<G>\&\&) noexcept;}@
   constexpr void emplace() noexcept;
 
   // \ref{expected.void.swap}, swap
@@ -2081,7 +2331,7 @@ public:
 private:
   bool @\exposid{has_val}@;         // \expos
   union {
-    unexpected<E> @\exposid{unex}@; // \expos
+    @\removed{E}\added{\exposid{error-holder}<E>}@ @\exposid{unex}@; // \expos
   };
 };
 \end{codeblock}
@@ -2097,10 +2347,9 @@ represents a value of type \tcode{T}.
 \begin{addedblock}
 \pnum
 When \tcode{has_value()} is \tcode{false}, the error is
-\tcode{\exposid{unex}.error()}. The error is held as an \tcode{unexpected<E>},
-and not as an \tcode{E}, so that \tcode{E} may be an lvalue reference type: an
-\tcode{E\&} cannot be a union member, whereas \tcode{unexpected<E\&>} holds a
-pointer to an external object\iref{expected.un.ref}.
+\tcode{\exposid{unex}.error()}. The error is held in an
+\tcode{\exposid{error-holder}<E>}\iref{expected.holder}, so that \tcode{E} may be an
+lvalue reference type.
 \end{addedblock}
 
 \pnum
@@ -2202,6 +2451,8 @@ Let \tcode{GF} be \tcode{const G\&} for the first overload and
 \constraints
 \begin{itemize}
 \item
+\added{\tcode{E} is not an lvalue reference type; and}
+\item
 \tcode{is_void_v<U>} is \tcode{true}; and
 \item
 \tcode{is_constructible_v<E, GF>} is \tcode{true}; and
@@ -2235,6 +2486,59 @@ with \tcode{std::forward<GF>(rhs.er\-ror())}.
 Any exception thrown by the initialization of \exposid{unex}.
 \end{itemdescr}
 
+\begin{addedblock}
+\indexlibraryctor{expected<void>}%
+\begin{itemdecl}
+template<class U, class G>
+  constexpr explicit(@\seebelow@) expected(expected<U, G>& rhs) noexcept(@\seebelow@);
+template<class U, class G>
+  constexpr explicit(@\seebelow@) expected(const expected<U, G>& rhs) noexcept(@\seebelow@);
+template<class U, class G>
+  constexpr explicit(@\seebelow@) expected(expected<U, G>&& rhs) noexcept(@\seebelow@);
+template<class U, class G>
+  constexpr explicit(@\seebelow@) expected(const expected<U, G>&& rhs) noexcept(@\seebelow@);
+\end{itemdecl}
+
+\begin{itemdescr}
+\pnum
+Let \tcode{GF} be \tcode{G\&} for the first overload, \tcode{const G\&} for the
+second, \tcode{G} for the third and \tcode{const G} for the fourth.
+
+\pnum
+\constraints
+\begin{itemize}
+\item
+\tcode{E} is an lvalue reference type; and
+\item
+\tcode{is_void_v<U>} is \tcode{true}; and
+\item
+\tcode{is_same_v<G, E>} is \tcode{false}; and
+\item
+\tcode{is_constructible_v<E, GF>} is \tcode{true}.
+\end{itemize}
+
+\pnum
+\effects
+If \tcode{rhs.has_value()} is \tcode{false},
+initializes \exposid{unex} so that it refers to the object that
+\tcode{static_cast<E>(std::forward<GF>(rhs.error()))} refers to.
+
+\pnum
+\ensures
+\tcode{rhs.has_value()} is unchanged;
+\tcode{rhs.has_value() == this->has_value()} is \tcode{true}.
+
+\pnum
+\remarks
+Each of these constructors is defined as deleted if
+\tcode{reference_constructs_from_temporary_v<E, GF>} is \tcode{true}.
+The expression inside \tcode{explicit} is equivalent to
+\tcode{!is_convertible_v<GF, E>}.
+The exception specification is equivalent to
+\tcode{is_nothrow_constructible_v<E, GF>}.
+\end{itemdescr}
+\end{addedblock}
+
 \indexlibraryctor{expected<void>}%
 \begin{itemdecl}
 template<class G>
@@ -2250,7 +2554,7 @@ Let \tcode{GF} be \tcode{const G\&} for the first overload and
 
 \pnum
 \constraints
-\tcode{is_constructible_v<E, GF>} is \tcode{true}.
+\added{\tcode{E} is not an lvalue reference type and }\tcode{is_constructible_v<E, GF>} is \tcode{true}.
 
 \pnum
 \effects
@@ -2265,6 +2569,58 @@ with \tcode{std::forward<GF>(e.error())}.
 \throws
 Any exception thrown by the initialization of \exposid{unex}.
 \end{itemdescr}
+
+\begin{addedblock}
+\indexlibraryctor{expected<void>}%
+\begin{itemdecl}
+template<class G>
+  constexpr explicit(!is_convertible_v<G&, E>) expected(unexpected<G>& e) noexcept;
+template<class G>
+  constexpr explicit(!is_convertible_v<const G&, E>) expected(const unexpected<G>& e) noexcept;
+template<class G>
+  constexpr explicit(!is_convertible_v<G, E>) expected(unexpected<G>&& e) noexcept;
+template<class G>
+  constexpr explicit(!is_convertible_v<const G, E>) expected(const unexpected<G>&& e) noexcept;
+\end{itemdecl}
+
+\begin{itemdescr}
+\pnum
+Let \tcode{GF} be \tcode{G\&} for the first overload, \tcode{const G\&} for the
+second, \tcode{G} for the third and \tcode{const G} for the fourth.
+
+\pnum
+\constraints
+\begin{itemize}
+\item
+\tcode{E} is an lvalue reference type; and
+\item
+\tcode{is_constructible_v<E, GF>} is \tcode{true}; and
+\item
+\tcode{reference_constructs_from_temporary_v<E, GF>} is \tcode{false}.
+\end{itemize}
+
+\pnum
+\effects
+Initializes \exposid{unex} so that it refers to the object that
+\tcode{static_cast<E>(std::forward<GF>(e.error()))} refers to.
+
+\pnum
+\ensures
+\tcode{has_value()} is \tcode{false}.
+
+\pnum
+\remarks
+When \tcode{E} is an lvalue reference type and the other constraints are not
+met, each of these constructors is defined as deleted.
+
+\pnum
+\begin{note}
+An \tcode{unexpected<G>} that owns its error lends it as an lvalue and not as
+an rvalue.
+An \tcode{unexpected<G\&>} lends what it refers to in any value category.
+\end{note}
+\end{itemdescr}
+\end{addedblock}
 
 \indexlibraryctor{expected<void>}%
 \begin{itemdecl}
@@ -2478,7 +2834,7 @@ Let \tcode{GF} be \tcode{const G\&} for the first overload and
 
 \pnum
 \constraints
-\tcode{is_constructible_v<E, GF>} is \tcode{true} and
+\added{\tcode{E} is not an lvalue reference type, }\tcode{is_constructible_v<E, GF>} is \tcode{true}\added{,} and
 \tcode{is_assignable_v<E\&, GF>} is \tcode{true}.
 
 \pnum
@@ -2492,13 +2848,63 @@ construct_at(addressof(@\exposid{unex}@), std::forward<GF>(e.error()));
 \end{codeblock}
 \item
 Otherwise, equivalent to:
-\tcode{\exposid{unex} = unexpected<E>(std::forward<GF>(e.error()));}
+\tcode{\exposid{unex}\added{.error()} = std::forward<GF>(e.error());}
 \end{itemize}
 
 \pnum
 \returns
 \tcode{*this}.
 \end{itemdescr}
+
+\begin{addedblock}
+\indexlibrarymember{operator=}{expected<void>}%
+\begin{itemdecl}
+template<class G>
+  constexpr expected& operator=(unexpected<G>& e) noexcept;
+template<class G>
+  constexpr expected& operator=(const unexpected<G>& e) noexcept;
+template<class G>
+  constexpr expected& operator=(unexpected<G>&& e) noexcept;
+template<class G>
+  constexpr expected& operator=(const unexpected<G>&& e) noexcept;
+\end{itemdecl}
+
+\begin{itemdescr}
+\pnum
+Let \tcode{GF} be \tcode{G\&} for the first overload, \tcode{const G\&} for the
+second, \tcode{G} for the third and \tcode{const G} for the fourth.
+
+\pnum
+\constraints
+\begin{itemize}
+\item
+\tcode{E} is an lvalue reference type; and
+\item
+\tcode{is_constructible_v<E, GF>} is \tcode{true}; and
+\item
+\tcode{reference_constructs_from_temporary_v<E, GF>} is \tcode{false}.
+\end{itemize}
+
+\pnum
+\effects
+Makes \exposid{unex} refer to the object that
+\tcode{static_cast<E>(std::forward<GF>(e.error()))} refers to.
+The object \exposid{unex} previously referred to, if any, is not accessed.
+
+\pnum
+\ensures
+\tcode{has_value()} is \tcode{false}.
+
+\pnum
+\returns
+\tcode{*this}.
+
+\pnum
+\remarks
+When \tcode{E} is an lvalue reference type and the other constraints are not
+met, each of these operators is defined as deleted.
+\end{itemdescr}
+\end{addedblock}
 
 \indexlibrarymember{emplace}{expected<void>}%
 \begin{itemdecl}
@@ -3018,13 +3424,21 @@ public:
   template<class U>
     constexpr expected(U&&) = delete;
   template<class U, class G>
-    constexpr explicit(@\seebelow@) expected(const expected<U&, G>&);
+    constexpr explicit(@\seebelow@) expected(expected<U, G>&) noexcept(@\seebelow@);
   template<class U, class G>
-    constexpr explicit(@\seebelow@) expected(expected<U&, G>&&);
+    constexpr explicit(@\seebelow@) expected(const expected<U, G>&) noexcept(@\seebelow@);
+  template<class U, class G>
+    constexpr explicit(@\seebelow@) expected(expected<U, G>&&) noexcept(@\seebelow@);
+  template<class U, class G>
+    constexpr explicit(@\seebelow@) expected(const expected<U, G>&&) noexcept(@\seebelow@);
   template<class G>
     constexpr explicit(@\seebelow@) expected(const unexpected<G>&);
   template<class G>
     constexpr explicit(@\seebelow@) expected(unexpected<G>&&);
+  template<class G>
+    constexpr explicit(@\seebelow@) expected(unexpected<G>&) noexcept;
+  template<class G>
+    constexpr explicit(@\seebelow@) expected(const unexpected<G>&&) noexcept;
   template<class... Args>
     constexpr expected(in_place_t, Args&&...) = delete;
   template<class... Args>
@@ -3044,6 +3458,10 @@ public:
     constexpr expected& operator=(const unexpected<G>&);
   template<class G>
     constexpr expected& operator=(unexpected<G>&&);
+  template<class G>
+    constexpr expected& operator=(unexpected<G>&) noexcept;
+  template<class G>
+    constexpr expected& operator=(const unexpected<G>&&) noexcept;
   template<class U = T>
     constexpr T& emplace(U&&) noexcept(@\seebelow@);
 
@@ -3098,7 +3516,7 @@ private:
   bool @\exposid{has_val}@;           // \expos
   union {
     T* @\exposid{val}@;               // \expos
-    unexpected<E> @\exposid{unex}@;   // \expos
+    @\exposid{error-holder}@<E> @\exposid{unex}@;   // \expos
   };
 };
 \end{codeblock}
@@ -3112,10 +3530,9 @@ object, which is not owned by the \tcode{expected} object.
 Otherwise, the error is \tcode{\exposid{unex}.error()}.
 
 \pnum
-The error is held as an \tcode{unexpected<E>}, and not as an \tcode{E}, so that
-\tcode{E} can be an lvalue reference type: an \tcode{E\&} cannot be a union
-member, whereas \tcode{unexpected<E\&>} holds a pointer to an external
-object\iref{expected.un.ref}.
+The error is held in an
+\tcode{\exposid{error-holder}<E>}\iref{expected.holder}, so that
+\tcode{E} can be an lvalue reference type.
 
 \pnum
 A program that instantiates the definition of
@@ -3192,69 +3609,155 @@ This constructor is defined as deleted if
 \indexlibraryctor{expected}%
 \begin{itemdecl}
 template<class U, class G>
-  constexpr explicit(@\seebelow@) expected(const expected<U&, G>& rhs);
+  constexpr explicit(@\seebelow@) expected(expected<U, G>& rhs) noexcept(@\seebelow@);
 template<class U, class G>
-  constexpr explicit(@\seebelow@) expected(expected<U&, G>&& rhs);
+  constexpr explicit(@\seebelow@) expected(const expected<U, G>& rhs) noexcept(@\seebelow@);
+template<class U, class G>
+  constexpr explicit(@\seebelow@) expected(expected<U, G>&& rhs) noexcept(@\seebelow@);
+template<class U, class G>
+  constexpr explicit(@\seebelow@) expected(const expected<U, G>&& rhs) noexcept(@\seebelow@);
 \end{itemdecl}
 
 \begin{itemdescr}
 \pnum
+Let:
+\begin{itemize}
+\item
+\tcode{UF} be \tcode{U\&} for the first overload, \tcode{const U\&} for the
+second, \tcode{U} for the third and \tcode{const U} for the fourth;
+\item
+\tcode{GF} be \tcode{G\&} for the first overload, \tcode{const G\&} for the
+second, \tcode{G} for the third and \tcode{const G} for the fourth.
+\end{itemize}
+
+\pnum
 \constraints
 \begin{itemize}
-\item \tcode{is_constructible_v<T\&, U\&>} is \tcode{true};
-\item \tcode{reference_constructs_from_temporary_v<T\&, U\&>} is \tcode{false};
-and
-\item if \tcode{E} is an lvalue reference type, \tcode{G} is an lvalue
-reference type and \tcode{is_convertible_v<G, E>} is \tcode{true}; otherwise
-\tcode{is_constructible_v<E, const G\&>} (for the first overload) or
-\tcode{is_constructible_v<E, G>} (for the second) is \tcode{true}.
+\item \tcode{is_same_v<expected<U, G>, expected>} is \tcode{false};
+\item \tcode{is_same_v<remove_cv_t<T>, expected<U, G>>} is \tcode{false};
+\item \tcode{is_constructible_v<T\&, UF>} is \tcode{true}; and
+\item \tcode{is_constructible_v<E, GF>} is \tcode{true}.
 \end{itemize}
 
 \pnum
 \effects
 If \tcode{rhs.has_value()} is \tcode{true}, initializes \exposid{val} with
-\tcode{addressof(*rhs)}, so that \tcode{*this} refers to the object referred to
-by \tcode{rhs}; otherwise, initializes \exposid{unex} with the error of
-\tcode{rhs}. No object referred to by \tcode{rhs} is moved from.
+\tcode{addressof(static_cast<T\&>(std::forward<UF>(*rhs)))}, so that
+\tcode{*this} refers to the object \tcode{*rhs} refers to.
+Otherwise, if \tcode{E} is an lvalue reference type, initializes \exposid{unex}
+so that it refers to the object that
+\tcode{static_cast<E>(std::forward<GF>(rhs.error()))} refers to;
+if it is not, direct-non-list-initializes \exposid{unex} with
+\tcode{std::forward<GF>(rhs.error())}.
+
+\pnum
+\ensures
+\tcode{rhs.has_value()} is unchanged;
+\tcode{rhs.has_value() == this->has_value()} is \tcode{true}.
+
+\pnum
+\throws
+Any exception thrown by the initialization of \exposid{unex}.
 
 \pnum
 \remarks
+Each of these constructors is defined as deleted if
+\tcode{reference_constructs_from_temporary_v<T\&, UF>} is \tcode{true}, or if
+\tcode{E} is an lvalue reference type and
+\tcode{reference_constructs_from_temporary_v<E, GF>} is \tcode{true}.
 The expression inside \keyword{explicit} is equivalent to
-\tcode{!is_convertible_v<U\&, T\&> || !is_convertible_v<G, E>}.
+\tcode{!is_convertible_v<UF, T\&> || !is_convertible_v<GF, E>}.
+The exception specification is equivalent to
+\tcode{is_nothrow_constructible_v<T\&, UF> \&\& is_nothrow_constructible_v<E, GF>}.
+
+\pnum
+\begin{note}
+A source that owns its value or its error lends it only as an lvalue.
+A source that itself refers to one lends it in any value category,
+and no object it refers to is moved from.
+\end{note}
 \end{itemdescr}
 
 \indexlibraryctor{expected}%
 \begin{itemdecl}
 template<class G>
-  constexpr explicit(@\seebelow@) expected(const unexpected<G>& e);
+  constexpr explicit(!is_convertible_v<const G&, E>) expected(const unexpected<G>& e);
 template<class G>
-  constexpr explicit(@\seebelow@) expected(unexpected<G>&& e);
+  constexpr explicit(!is_convertible_v<G, E>) expected(unexpected<G>&& e);
 \end{itemdecl}
 
 \begin{itemdescr}
 \pnum
+Let \tcode{GF} be \tcode{const G\&} for the first overload and
+\tcode{G} for the second overload.
+
+\pnum
 \constraints
-If \tcode{E} is an lvalue reference type, all of the following are true:
-\begin{itemize}
-\item \tcode{G} is an lvalue reference type,
-\item \tcode{is_convertible_v<G, E>} is \tcode{true}, and
-\item \tcode{reference_constructs_from_temporary_v<E, G>} is \tcode{false}.
-\end{itemize}
-Otherwise, \tcode{is_constructible_v<E, const G\&>} is \tcode{true} for the
-first overload, or \tcode{is_constructible_v<E, G>} is \tcode{true} for the
-second overload.
+\tcode{E} is not an lvalue reference type and
+\tcode{is_constructible_v<E, GF>} is \tcode{true}.
 
 \pnum
 \effects
-Initializes \exposid{unex} with the error of \tcode{e}.
+Direct-non-list-initializes \exposid{unex} with
+\tcode{std::forward<GF>(e.error())}.
+
+\pnum
+\ensures
+\tcode{has_value()} is \tcode{false}.
+
+\pnum
+\throws
+Any exception thrown by the initialization of \exposid{unex}.
+\end{itemdescr}
+
+\indexlibraryctor{expected}%
+\begin{itemdecl}
+template<class G>
+  constexpr explicit(!is_convertible_v<G&, E>) expected(unexpected<G>& e) noexcept;
+template<class G>
+  constexpr explicit(!is_convertible_v<const G&, E>) expected(const unexpected<G>& e) noexcept;
+template<class G>
+  constexpr explicit(!is_convertible_v<G, E>) expected(unexpected<G>&& e) noexcept;
+template<class G>
+  constexpr explicit(!is_convertible_v<const G, E>) expected(const unexpected<G>&& e) noexcept;
+\end{itemdecl}
+
+\begin{itemdescr}
+\pnum
+Let \tcode{GF} be \tcode{G\&} for the first overload, \tcode{const G\&} for the
+second, \tcode{G} for the third and \tcode{const G} for the fourth.
+
+\pnum
+\constraints
+\begin{itemize}
+\item
+\tcode{E} is an lvalue reference type; and
+\item
+\tcode{is_constructible_v<E, GF>} is \tcode{true}; and
+\item
+\tcode{reference_constructs_from_temporary_v<E, GF>} is \tcode{false}.
+\end{itemize}
+
+\pnum
+\effects
+Initializes \exposid{unex} so that it refers to the object that
+\tcode{static_cast<E>(std::forward<GF>(e.error()))} refers to.
+
+\pnum
+\ensures
 \tcode{has_value()} is \tcode{false}.
 
 \pnum
 \remarks
-When \tcode{E} is an lvalue reference type and \tcode{G} is not a reference
-type, these constructors are defined as deleted: the referent would be the
-value owned by \tcode{e}, and binding \tcode{E} to it would dangle once
-\tcode{e} is destroyed.
+When \tcode{E} is an lvalue reference type and the other constraints are not
+met, each of these constructors is defined as deleted.
+
+\pnum
+\begin{note}
+An \tcode{unexpected<G>} that owns its error lends it as an lvalue and not as
+an rvalue.
+An \tcode{unexpected<G\&>} lends what it refers to in any value category.
+\end{note}
 \end{itemdescr}
 
 \indexlibraryctor{expected}%
@@ -3377,18 +3880,71 @@ template<class G>
 
 \begin{itemdescr}
 \pnum
+Let \tcode{GF} be \tcode{const G\&} for the first overload and
+\tcode{G} for the second overload.
+
+\pnum
 \constraints
-If \tcode{E} is an lvalue reference type, \tcode{G} is an lvalue reference
-type, \tcode{is_convertible_v<G, E>} is \tcode{true}, and
-\tcode{reference_constructs_from_temporary_v<E, G>} is \tcode{false};
-otherwise the corresponding requirements of the primary template hold.
+\tcode{E} is not an lvalue reference type,
+\tcode{is_constructible_v<E, GF>} is \tcode{true}, and
+\tcode{is_assignable_v<E\&, GF>} is \tcode{true}.
 
 \pnum
 \effects
-Makes \tcode{*this} hold the error of \tcode{e}, reinitializing \exposid{unex}
-from \tcode{e} rather than assigning through it. When \tcode{E} is a reference
-type, \tcode{\exposid{unex}.error()} thereafter refers to the same object as
-\tcode{e.error()}; the previously referenced object, if any, is not modified.
+\begin{itemize}
+\item
+If \tcode{has_value()} is \tcode{true}, equivalent to:
+\begin{codeblock}
+construct_at(addressof(@\exposid{unex}@), std::forward<GF>(e.error()));
+@\exposid{has_val}@ = false;
+\end{codeblock}
+\item
+Otherwise, equivalent to:
+\tcode{\exposid{unex}.error() = std::forward<GF>(e.error());}
+\end{itemize}
+
+\pnum
+\returns
+\tcode{*this}.
+\end{itemdescr}
+
+\indexlibrarymember{operator=}{expected}%
+\begin{itemdecl}
+template<class G>
+  constexpr expected& operator=(unexpected<G>& e) noexcept;
+template<class G>
+  constexpr expected& operator=(const unexpected<G>& e) noexcept;
+template<class G>
+  constexpr expected& operator=(unexpected<G>&& e) noexcept;
+template<class G>
+  constexpr expected& operator=(const unexpected<G>&& e) noexcept;
+\end{itemdecl}
+
+\begin{itemdescr}
+\pnum
+Let \tcode{GF} be \tcode{G\&} for the first overload, \tcode{const G\&} for the
+second, \tcode{G} for the third and \tcode{const G} for the fourth.
+
+\pnum
+\constraints
+\begin{itemize}
+\item
+\tcode{E} is an lvalue reference type; and
+\item
+\tcode{is_constructible_v<E, GF>} is \tcode{true}; and
+\item
+\tcode{reference_constructs_from_temporary_v<E, GF>} is \tcode{false}.
+\end{itemize}
+
+\pnum
+\effects
+Makes \exposid{unex} refer to the object that
+\tcode{static_cast<E>(std::forward<GF>(e.error()))} refers to.
+The object \exposid{unex} previously referred to, if any, is not accessed.
+
+\pnum
+\ensures
+\tcode{has_value()} is \tcode{false}.
 
 \pnum
 \returns
@@ -3396,8 +3952,8 @@ type, \tcode{\exposid{unex}.error()} thereafter refers to the same object as
 
 \pnum
 \remarks
-When \tcode{E} is an lvalue reference type and \tcode{G} is not a reference
-type, these overloads are defined as deleted.
+When \tcode{E} is an lvalue reference type and the other constraints are not
+met, each of these operators is defined as deleted.
 \end{itemdescr}
 
 \indexlibrarymember{emplace}{expected}%
@@ -3598,10 +4154,66 @@ by these operations.
 
 \rSec3[expected.ref.eq]{Equality operators}
 
+\indexlibrarymember{operator==}{expected}%
+\begin{itemdecl}
+template<class T2, class E2> requires (!is_void_v<T2>)
+  friend constexpr bool operator==(const expected& x, const expected<T2, E2>& y);
+\end{itemdecl}
+
+\begin{itemdescr}
 \pnum
-The equality operators behave as specified for the primary template
-(\ref{expected.object.eq}), comparing referents through \tcode{operator*} and
-errors through \tcode{error()}.
+\constraints
+The expressions \tcode{*x == *y} and \tcode{x.error() == y.error()}
+are well-formed and their results are convertible to \tcode{bool}.
+
+\pnum
+\returns
+If \tcode{x.has_value()} does not equal \tcode{y.has_value()}, \tcode{false};
+otherwise if \tcode{x.has_value()} is \tcode{true}, \tcode{*x == *y};
+otherwise \tcode{x.error() == y.error()}.
+
+\pnum
+\begin{note}
+The referents are compared, and not their addresses.
+\end{note}
+\end{itemdescr}
+
+\indexlibrarymember{operator==}{expected}%
+\begin{itemdecl}
+template<class T2> friend constexpr bool operator==(const expected& x, const T2& v);
+\end{itemdecl}
+
+\begin{itemdescr}
+\pnum
+\constraints
+\tcode{T2} is not a specialization of \tcode{expected}.
+The expression \tcode{*x == v} is well-formed and
+its result is convertible to \tcode{bool}.
+
+\pnum
+\returns
+If \tcode{x.has_value()} is \tcode{true},
+\tcode{*x == v};
+otherwise \tcode{false}.
+\end{itemdescr}
+
+\indexlibrarymember{operator==}{expected}%
+\begin{itemdecl}
+template<class E2> friend constexpr bool operator==(const expected& x, const unexpected<E2>& e);
+\end{itemdecl}
+
+\begin{itemdescr}
+\pnum
+\constraints
+The expression \tcode{x.error() == e.error()} is well-formed and
+its result is convertible to \tcode{bool}.
+
+\pnum
+\returns
+If \tcode{x.has_value()} is \tcode{true},
+\tcode{false};
+otherwise \tcode{x.error() == e.error()}.
+\end{itemdescr}
 \end{addedblock}
 
 %%% Local Variables:

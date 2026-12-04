@@ -192,25 +192,32 @@ TEST_CASE("R4: a lent alternative borrows from a handle, in any category", "[rul
     CHECK(&*from_rvalue == &i);
 }
 
-TEST_CASE("R4, pending: a lent alternative does not yet borrow from an owner", "[rules][R4][pending]") {
-    // Stage borrow. The value side.
-    CHECK_FALSE(constructs<expected<int&, int>, expected<int, int>&>);
-    CHECK_FALSE(constructs<expected<const int&, int>, const expected<int, int>&>);
-    // The error side, which waits on the decision borrow-error.
-    CHECK_FALSE(constructs<expected<int, int&>, expected<int, int>&>);
-    CHECK_FALSE(constructs<expected<int, const int&>, const expected<int, int>&>);
-    CHECK_FALSE(constructs<expected<void, int&>, expected<void, int>&>);
-    CHECK_FALSE(constructs<expected<int&, int&>, expected<int, int>&>);
+TEST_CASE("R4: a lent alternative borrows from an owner that is an lvalue", "[rules][R4]") {
+    // The value side.
+    CHECK(constructs<expected<int&, int>, expected<int, int>&>);
+    CHECK(constructs<expected<const int&, int>, const expected<int, int>&>);
+    // A const owner lends a const referent and no other.
+    CHECK_FALSE(constructs<expected<int&, int>, const expected<int, int>&>);
+    // The error side.
+    CHECK(constructs<expected<int, int&>, expected<int, int>&>);
+    CHECK(constructs<expected<int, const int&>, const expected<int, int>&>);
+    CHECK(constructs<expected<void, int&>, expected<void, int>&>);
+    CHECK(constructs<expected<int&, int&>, expected<int, int>&>);
     // A source that is a handle on one side and an owner on the other.
-    CHECK_FALSE(constructs<expected<const int&, const int&>, expected<int&, int>&>);
-    CHECK_FALSE(constructs<expected<const int&, const int&>, expected<int, int&>&>);
+    CHECK(constructs<expected<const int&, const int&>, expected<int&, int>&>);
+    CHECK(constructs<expected<const int&, const int&>, expected<int, int&>&>);
+
+    expected<int, int>   owner(1);
+    expected<int, int>   failed(unexpect, 2);
+    expected<int&, int&> hv(owner);
+    expected<int&, int&> he(failed);
+    CHECK(&*hv == &*owner);
+    CHECK(&he.error() == &failed.error());
 }
 
 TEST_CASE("R3 and R4: an owner on its way out does not lend", "[rules][R3][R4]") {
-    // These hold today because no constructor takes an owner at all. They
-    // have to go on holding once stage borrow adds the lvalue forms, and
-    // for a const target that takes a deleted overload: the const& form
-    // would otherwise accept an rvalue.
+    // Each is a deleted constructor, not a missing one. For a const target
+    // the const& form would otherwise accept the rvalue.
     CHECK_FALSE(constructs<expected<const int&, int>, expected<int, int>&&>);
     CHECK_FALSE(constructs<expected<const int&, int>, const expected<int, int>&&>);
     CHECK_FALSE(constructs<expected<int, const int&>, expected<int, int>&&>);
@@ -398,17 +405,17 @@ TEST_CASE("R10: an injection with a reference payload lends", "[rules][R10]") {
     CHECK_FALSE(returns_braced_unexpect<expected<int, int&>>);
 #endif
 
-    // An rvalue injection that owns its payload is an owner on its way out.
+    // An injection that owns its payload lends it as an lvalue, by R3 and
+    // R4 as any other source does.
+    CHECK(constructs<expected<int, int&>, unexpected<int>&>);
+    CHECK(constructs<expected<int, const int&>, const unexpected<int>&>);
+    CHECK_FALSE(constructs<expected<int, int&>, const unexpected<int>&>);
+    // On its way out it is refused.
     CHECK_FALSE(constructs<expected<int, int&>, unexpected<int>>);
     CHECK_FALSE(constructs<expected<int, const int&>, unexpected<int>>);
-}
-
-TEST_CASE("R10, pending: an injection is held to a stricter rule than R3", "[rules][R10][pending]") {
-    // Waits on the decision injection-payload. Under R3 and R4 an lvalue
-    // unexpected<G> would lend, and an owned payload that is itself a
-    // handle would be accepted, as (unexpect, std::ref(i)) is.
-    CHECK_FALSE(constructs<expected<int, int&>, unexpected<int>&>);
-    CHECK_FALSE(constructs<expected<int, const int&>, const unexpected<int>&>);
-    CHECK_FALSE(constructs<expected<int, int&>, unexpected<std::reference_wrapper<int>>>);
+    CHECK_FALSE(constructs<expected<int, const int&>, const unexpected<int>>);
+    // The test is on types: an owned payload that is itself a handle is
+    // accepted, as (unexpect, std::ref(i)) is.
+    CHECK(constructs<expected<int, int&>, unexpected<std::reference_wrapper<int>>>);
     CHECK(std::is_constructible_v<expected<int, int&>, unexpect_t, std::reference_wrapper<int>>);
 }

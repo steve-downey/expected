@@ -196,6 +196,7 @@ WORDING_CLAUSES := \
     expected.unexpected \
     expected.bad \
     expected.bad.void \
+    expected.holder \
     expected.expected \
     expected.void \
     expected.ref

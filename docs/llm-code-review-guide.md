@@ -99,7 +99,7 @@ Each reference specialization should offer the **same user-facing operations** a
 
 Verify each cell. Pay special attention to the **deleted** entries — each should have a `= delete("message")` with a clear diagnostic and a corresponding negative compile test.
 
-For the `from <G&> only` cells: construction and rebinding assignment from `unexpected<G>` are permitted for reference `E` **only when `G` is itself a reference** (`unexpected<E&>`, which holds a pointer to an external object). The value-typed form stays deleted because it would dangle. Verify construction and assignment traits for the accepted reference case, rejected value case, and rejected const-dropping case.
+For the `from <G&> only` cells: the heading is the rule before 3 December 2026. Construction and rebinding assignment from `unexpected<G>` for a reference `E` now bind to what `std::forward<Src>(u).error()` yields, one overload for each value category, each deleted when `E` cannot bind without dangling (`reference_constructs_from_temporary_v<E, GF>`). An `unexpected<E&>` is accepted in any category. An `unexpected<G>` that owns its `G` is accepted as an lvalue and deleted as an rvalue. Verify construction and assignment traits for the accepted reference case, the accepted lvalue case, the rejected rvalue case, and the rejected const-dropping case.
 
 #### 2. Dangling Prevention
 

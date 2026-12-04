@@ -26,9 +26,9 @@ primary covers `expected<T, E>` and `expected<T, E&>`.
 
 | Template | Value storage | Error storage |
 |----------------|-------|---------|
-| `expected<T, E>` (primary) | `union { T val_; unexpected<E> unex_; }` + bool | `unexpected<E>` (pointer when `E` is `E&`) |
-| `expected<void, E>` | `union { unexpected<E> unex_; }` + bool | `unexpected<E>` |
-| `expected<T&, E>` | `union { T* val_; unexpected<E> unex_; }` + bool | `unexpected<E>` |
+| `expected<T, E>` (primary) | `union { T val_; detail::error_holder<E> unex_; }` + bool | `error_holder<E>` (pointer when `E` is `E&`) |
+| `expected<void, E>` | `union { detail::error_holder<E> unex_; }` + bool | `error_holder<E>` |
+| `expected<T&, E>` | `union { T* val_; detail::error_holder<E> unex_; }` + bool | `error_holder<E>` |
 | `unexpected<E>` | — | `E` by value |
 | `unexpected<E&>` | — | `E*` |
 
@@ -47,7 +47,7 @@ The total is 3,413 lines of template code in a single header. A factored impleme
 
 - Standard library implementations (libstdc++, libc++, MSVC STL) use flat specializations for `optional` and `expected`. Inheritance-based factoring produces incomprehensible error messages.
 - Each specialization can be read and audited independently against whatever future standard wording emerges.
-- When constraints differ subtly between templates (and they do — `T&` doesn't need `is_nothrow_move_constructible` checks, and a reference `E` accepts `unexpected<G>` construction only when `G` is itself a reference), a shared base must either disable features via SFINAE or push complexity into the base, which hides it rather than removing it.
+- When constraints differ subtly between templates (and they do — `T&` doesn't need `is_nothrow_move_constructible` checks, and a reference `E` accepts `unexpected<G>` construction only when `E` can bind to its error without dangling), a shared base must either disable features via SFINAE or push complexity into the base, which hides it rather than removing it.
 
 ### The argument against
 
@@ -102,29 +102,33 @@ This matches `T* const` (const pointer to non-const T), `std::reference_wrapper`
 
 ---
 
-## Decision 4: `unexpected<G>` Construction for `E&` Specializations — Allowed Only When `G` Is a Reference
+## Decision 4: `unexpected<G>` Construction for `E&` Specializations — Bind to What the `unexpected` Yields, Unless It Would Dangle
 
 ### What was done
 
-For `expected<T, E&>`, `expected<T&, E&>`, and `expected<void, E&>`, construction from `unexpected<G>` is allowed **only when `G` is itself a reference** (i.e. from `unexpected<E&>`), and `= delete`d when `G` is a value type. Rebinding assignment from `unexpected<E&>` is now supported alongside construction, following the same reference-`G`-only rule.
+For `expected<T, E&>`, `expected<T&, E&>`, and `expected<void, E&>`, construction and rebinding assignment from `unexpected<G>` bind `E&` to what `std::forward<Src>(u).error()` yields. There is one overload for each value category of the `unexpected`, and each is `= delete`d when `E&` cannot bind to what that category yields without dangling. The test is `reference_constructs_from_temporary_v<E, GF>` (Decision 5), with `GF` being `G&`, `const G&`, `G` or `const G`.
 
 ```cpp
 int err = 42;
-expected<int, int&> a(unexpect, err);           // OK: unexpect_t ctor takes an lvalue
-expected<int, int&> b(unexpected<int&>(err));    // OK: source holds a reference to external err
-expected<int, int&> c(unexpected(42));           // ERROR: deleted — value G would dangle
+expected<int, int&> a(unexpect, err);                 // OK: unexpect_t ctor takes an lvalue
+expected<int, int&> b(unexpected<int&>(err));          // OK: source holds a reference to external err
+expected<int, int&> c(unexpected(42));                 // ERROR: deleted — an rvalue that owns its error
+unexpected<int> u(7);
+expected<int, int&> d(u);                              // OK: binds to the error inside u, an lvalue
+expected<int, int&> e(unexpected(std::ref(err)));      // OK: reference_wrapper is itself a handle
 ```
 
 ### Why
 
-`unexpected<E&>` stores a *pointer* to an external object, so binding `E&` to its `error()` cannot dangle regardless of the source's value category (even a temporary `unexpected<int&>` refers to something external). `unexpected<G>` for a *value* `G` owns its `G`, so binding `E&` to it dangles the moment the (typically temporary) `unexpected` is destroyed — that overload stays deleted.
+`unexpected<G>` is not an alternative of `expected`. It is the argument that says "this is the error", and it is held to the rule every other source is held to (rules R3, R4 and R10 of `docs/reference-semantics.md`). An `unexpected<E&>` stores a *pointer* to an external object, so it lends in any value category. An `unexpected<G>` for a *value* `G` owns its `G`: as an lvalue it can lend it, and as an rvalue it is on its way out and cannot.
 
-This supersedes the original blanket deletion ("Option A"): the earlier design deleted *all* `unexpected<G>` construction for reference `E`, which also rejected the safe `unexpected<E&>` case. The current rule ("Option B") accommodates that safe case, consistent with the WG21 view that reasonably-safe uses should work. The dangling guard is `reference_constructs_from_temporary_v` (Decision 5), reliable now that GCC 13 — which provides the builtin — is the baseline.
+This supersedes two earlier rules. The original blanket deletion ("Option A") deleted *all* `unexpected<G>` construction for reference `E`. The rule after it ("Option B") allowed a reference `G` only, which was stricter than the value side and stricter than the `unexpect` constructor: `(unexpect, std::ref(i))` was accepted and `unexpected(std::ref(i))` was deleted. The current rule is the plan's decision [injection-payload](plan/reference-parity.md#injection-payload), of 3 December 2026.
 
 ### What to discuss
 
-- **Assignment symmetry.** Rebinding *assignment* from `unexpected<E&>` (`e = unexpected<int&>(g)`) is now supported alongside construction, with the same reference-`G`-only rule (value `G` and const-drop are rejected). Its body repoints `unex_` via `construct_at` rather than `unex_.error() = …` (which would mutate the old pointee), and copies the pointer with no move — see the move-steal hazard in Decision 11.
-- **The value-`G` cliff.** `expected<T,E&>(unexpected<int&>(g))` works; `expected<T,E&>(unexpected(42))` does not. The distinction (reference vs. value `G`) is principled but still a likely FAQ; the `= delete` diagnostic should name it.
+- **The lvalue case has little use.** Nobody keeps an `unexpected`. The case is there so that the rule has no exception, not because it is wanted.
+- **The rvalue cliff.** `expected<T,E&>(unexpected<int&>(g))` works; `expected<T,E&>(unexpected(42))` does not. The second is still the likely FAQ, because `unexpected(x)` decays and owns a copy; the `= delete` diagnostic names it.
+- **Assignment.** Rebinding assignment follows the same rule. Its body repoints `unex_` via `construct_at` rather than `unex_.error() = …` (which would mutate the old pointee), and copies the pointer with no move — see the move-steal hazard in Decision 11.
 
 ---
 
