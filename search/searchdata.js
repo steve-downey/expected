@@ -5,7 +5,7 @@ var indexSectionsWithContent =
   2: "b",
   3: "abehostuvw~",
   4: "os",
-  5: "bcfhilprst"
+  5: "bcfhiloprst"
 };
 
 var indexSectionNames =

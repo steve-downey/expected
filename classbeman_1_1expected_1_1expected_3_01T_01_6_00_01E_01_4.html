@@ -100,7 +100,6 @@ $(document).ready(function(){initNavTree('classbeman_1_1expected_1_1expected_3_0
   <div class="summary">
 <a href="#pub-types">Public Types</a> &#124;
 <a href="#pub-methods">Public Member Functions</a> &#124;
-<a href="#pub-attribs">Public Attributes</a> &#124;
 <a href="#friends">Friends</a> &#124;
 <a href="classbeman_1_1expected_1_1expected_3_01T_01_6_00_01E_01_4-members.html">List of all members</a>  </div>
   <div class="headertitle"><div class="title">beman::expected::expected&lt; T &amp;, E &gt; Class Template Reference</div></div>
@@ -156,21 +155,33 @@ template&lt;class U , class G &gt; <br />
 requires (!std::is_reference_v&lt;E&gt; &amp;&amp; std::is_constructible_v&lt;T&amp;, U&amp;&gt; &amp;&amp; std::is_constructible_v&lt;E, const G&amp;&gt; &amp;&amp; !detail::reference_constructs_from_temporary_v&lt;T&amp;, U&amp;&gt;)</td></tr>
 <tr class="memitem:a31f8be856ba0f38ee1dd7b69700b282d"><td class="memTemplItemLeft" align="right" valign="top">constexpr&#160;</td><td class="memTemplItemRight" valign="bottom"><b>explicit</b> (!std::is_convertible_v&lt; U &amp;, T &amp; &gt;||!std::is_convertible_v&lt; const G &amp;, E &gt;) <a class="el" href="classbeman_1_1expected_1_1expected.html">expected</a>(const <a class="el" href="classbeman_1_1expected_1_1expected.html">expected</a>&lt; U &amp;</td></tr>
 <tr class="separator:a31f8be856ba0f38ee1dd7b69700b282d"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:ab2d6b8c290a383662d966a118c7d9825"><td class="memItemLeft" align="right" valign="top"><a id="ab2d6b8c290a383662d966a118c7d9825" name="ab2d6b8c290a383662d966a118c7d9825"></a>
+constexpr G &amp;rhs&#160;</td><td class="memItemRight" valign="bottom"><b>noexcept</b> (std::is_nothrow_constructible_v&lt; T &amp;, U &amp; &gt; &amp;&amp;std::is_nothrow_constructible_v&lt; E, const G &amp; &gt;)</td></tr>
+<tr class="separator:ab2d6b8c290a383662d966a118c7d9825"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a23ab3ab6e3520e3dbacf71d1211269f7"><td class="memTemplParams" colspan="2"><a id="a23ab3ab6e3520e3dbacf71d1211269f7" name="a23ab3ab6e3520e3dbacf71d1211269f7"></a>
 template&lt;class U , class G &gt; <br />
 requires (!std::is_reference_v&lt;E&gt; &amp;&amp; std::is_constructible_v&lt;T&amp;, U&amp;&gt; &amp;&amp; std::is_constructible_v&lt;E, G&gt; &amp;&amp; !detail::reference_constructs_from_temporary_v&lt;T&amp;, U&amp;&gt;)</td></tr>
 <tr class="memitem:a23ab3ab6e3520e3dbacf71d1211269f7"><td class="memTemplItemLeft" align="right" valign="top">constexpr&#160;</td><td class="memTemplItemRight" valign="bottom"><b>explicit</b> (!std::is_convertible_v&lt; U &amp;, T &amp; &gt;||!std::is_convertible_v&lt; G, E &gt;) <a class="el" href="classbeman_1_1expected_1_1expected.html">expected</a>(<a class="el" href="classbeman_1_1expected_1_1expected.html">expected</a>&lt; U &amp;</td></tr>
 <tr class="separator:a23ab3ab6e3520e3dbacf71d1211269f7"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:aab5000d3571a0f39104d95fba61707bf"><td class="memItemLeft" align="right" valign="top"><a id="aab5000d3571a0f39104d95fba61707bf" name="aab5000d3571a0f39104d95fba61707bf"></a>
+constexpr G &amp;&amp;rhs&#160;</td><td class="memItemRight" valign="bottom"><b>noexcept</b> (std::is_nothrow_constructible_v&lt; T &amp;, U &amp; &gt; &amp;&amp;std::is_nothrow_constructible_v&lt; E, G &gt;)</td></tr>
+<tr class="separator:aab5000d3571a0f39104d95fba61707bf"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:ab4a45dc95360162b2bd58e4327d08e24"><td class="memTemplParams" colspan="2"><a id="ab4a45dc95360162b2bd58e4327d08e24" name="ab4a45dc95360162b2bd58e4327d08e24"></a>
 template&lt;class U , class G &gt; <br />
 requires (std::is_reference_v&lt;E&gt; &amp;&amp; std::is_reference_v&lt;G&gt; &amp;&amp; std::is_constructible_v&lt;T&amp;, U&amp;&gt; &amp;&amp; std::is_convertible_v&lt;G, E&gt; &amp;&amp; !detail::reference_constructs_from_temporary_v&lt;T&amp;, U&amp;&gt;)</td></tr>
 <tr class="memitem:ab4a45dc95360162b2bd58e4327d08e24"><td class="memTemplItemLeft" align="right" valign="top">constexpr&#160;</td><td class="memTemplItemRight" valign="bottom"><b>explicit</b> (!std::is_convertible_v&lt; U &amp;, T &amp; &gt;||!std::is_convertible_v&lt; G, E &gt;) <a class="el" href="classbeman_1_1expected_1_1expected.html">expected</a>(const <a class="el" href="classbeman_1_1expected_1_1expected.html">expected</a>&lt; U &amp;</td></tr>
 <tr class="separator:ab4a45dc95360162b2bd58e4327d08e24"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a39070233874b3fc94c133281288372f1"><td class="memItemLeft" align="right" valign="top"><a id="a39070233874b3fc94c133281288372f1" name="a39070233874b3fc94c133281288372f1"></a>
+constexpr G &amp;rhs&#160;</td><td class="memItemRight" valign="bottom"><b>noexcept</b> (std::is_nothrow_constructible_v&lt; T &amp;, U &amp; &gt; &amp;&amp;std::is_nothrow_constructible_v&lt; E, G &gt;)</td></tr>
+<tr class="separator:a39070233874b3fc94c133281288372f1"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a5dd0e018e531cd4b811911e5b18a7755"><td class="memTemplParams" colspan="2"><a id="a5dd0e018e531cd4b811911e5b18a7755" name="a5dd0e018e531cd4b811911e5b18a7755"></a>
 template&lt;class U , class G &gt; <br />
 requires (std::is_reference_v&lt;E&gt; &amp;&amp; std::is_reference_v&lt;G&gt; &amp;&amp; std::is_constructible_v&lt;T&amp;, U&amp;&gt; &amp;&amp; std::is_convertible_v&lt;G, E&gt; &amp;&amp; !detail::reference_constructs_from_temporary_v&lt;T&amp;, U&amp;&gt;)</td></tr>
 <tr class="memitem:a5dd0e018e531cd4b811911e5b18a7755"><td class="memTemplItemLeft" align="right" valign="top">constexpr&#160;</td><td class="memTemplItemRight" valign="bottom"><b>explicit</b> (!std::is_convertible_v&lt; U &amp;, T &amp; &gt;||!std::is_convertible_v&lt; G, E &gt;) <a class="el" href="classbeman_1_1expected_1_1expected.html">expected</a>(<a class="el" href="classbeman_1_1expected_1_1expected.html">expected</a>&lt; U &amp;</td></tr>
 <tr class="separator:a5dd0e018e531cd4b811911e5b18a7755"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:aab5000d3571a0f39104d95fba61707bf"><td class="memItemLeft" align="right" valign="top"><a id="aab5000d3571a0f39104d95fba61707bf" name="aab5000d3571a0f39104d95fba61707bf"></a>
+constexpr G &amp;&amp;rhs&#160;</td><td class="memItemRight" valign="bottom"><b>noexcept</b> (std::is_nothrow_constructible_v&lt; T &amp;, U &amp; &gt; &amp;&amp;std::is_nothrow_constructible_v&lt; E, G &gt;)</td></tr>
+<tr class="separator:aab5000d3571a0f39104d95fba61707bf"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a0fd4ba59292b9ddf26e19fb8480851a3"><td class="memTemplParams" colspan="2"><a id="a0fd4ba59292b9ddf26e19fb8480851a3" name="a0fd4ba59292b9ddf26e19fb8480851a3"></a>
 template&lt;class G &gt; <br />
 requires (!std::is_reference_v&lt;E&gt; &amp;&amp; std::is_constructible_v&lt;E, const G&amp;&gt;)</td></tr>
@@ -226,21 +237,21 @@ requires std::is_reference_v&lt;E&gt;</td></tr>
 <tr class="separator:ae28d4e8adba496d4e5e7406bc0e495f0"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:ae34317132f841912178d6a9dc0bffdc3"><td class="memItemLeft" align="right" valign="top">constexpr <a class="el" href="classbeman_1_1expected_1_1expected.html">expected</a> &amp;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classbeman_1_1expected_1_1expected_3_01T_01_6_00_01E_01_4.html#ae34317132f841912178d6a9dc0bffdc3">operator=</a> (const <a class="el" href="classbeman_1_1expected_1_1expected.html">expected</a> &amp;)=default</td></tr>
 <tr class="separator:ae34317132f841912178d6a9dc0bffdc3"><td class="memSeparator" colspan="2">&#160;</td></tr>
-<tr class="memitem:a4b977003f7640de3886c63ae14bd1843"><td class="memItemLeft" align="right" valign="top"><a id="a4b977003f7640de3886c63ae14bd1843" name="a4b977003f7640de3886c63ae14bd1843"></a>
-constexpr <a class="el" href="classbeman_1_1expected_1_1expected.html">expected</a> &amp;&#160;</td><td class="memItemRight" valign="bottom"><b>operator=</b> (const <a class="el" href="classbeman_1_1expected_1_1expected.html">expected</a> &amp;rhs) noexcept(std::is_nothrow_copy_constructible_v&lt; E &gt; &amp;&amp;std::is_nothrow_copy_assignable_v&lt; E &gt;)</td></tr>
-<tr class="separator:a4b977003f7640de3886c63ae14bd1843"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:aa9ad23e951cfd9bf7fc391e3daa1f1e7"><td class="memItemLeft" align="right" valign="top"><a id="aa9ad23e951cfd9bf7fc391e3daa1f1e7" name="aa9ad23e951cfd9bf7fc391e3daa1f1e7"></a>
+constexpr <a class="el" href="classbeman_1_1expected_1_1expected.html">expected</a> &amp;&#160;</td><td class="memItemRight" valign="bottom"><b>operator=</b> (const <a class="el" href="classbeman_1_1expected_1_1expected.html">expected</a> &amp;rhs) noexcept(std::is_reference_v&lt; E &gt;||(std::is_nothrow_copy_constructible_v&lt; E &gt; &amp;&amp;std::is_nothrow_copy_assignable_v&lt; E &gt;))</td></tr>
+<tr class="separator:aa9ad23e951cfd9bf7fc391e3daa1f1e7"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a3d585f09ed88a3105963eb216684669a"><td class="memItemLeft" align="right" valign="top"><a id="a3d585f09ed88a3105963eb216684669a" name="a3d585f09ed88a3105963eb216684669a"></a>
 constexpr <a class="el" href="classbeman_1_1expected_1_1expected.html">expected</a> &amp;&#160;</td><td class="memItemRight" valign="bottom"><b>operator=</b> (const <a class="el" href="classbeman_1_1expected_1_1expected.html">expected</a> &amp;)=delete</td></tr>
 <tr class="separator:a3d585f09ed88a3105963eb216684669a"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:af1a202c7247ff8ad90d10237cf164004"><td class="memItemLeft" align="right" valign="top">constexpr <a class="el" href="classbeman_1_1expected_1_1expected.html">expected</a> &amp;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classbeman_1_1expected_1_1expected_3_01T_01_6_00_01E_01_4.html#af1a202c7247ff8ad90d10237cf164004">operator=</a> (<a class="el" href="classbeman_1_1expected_1_1expected.html">expected</a> &amp;&amp;) noexcept=default</td></tr>
 <tr class="separator:af1a202c7247ff8ad90d10237cf164004"><td class="memSeparator" colspan="2">&#160;</td></tr>
-<tr class="memitem:a8a2c6df30fb2e94bdd45fec11e728a18"><td class="memItemLeft" align="right" valign="top"><a id="a8a2c6df30fb2e94bdd45fec11e728a18" name="a8a2c6df30fb2e94bdd45fec11e728a18"></a>
-constexpr <a class="el" href="classbeman_1_1expected_1_1expected.html">expected</a> &amp;&#160;</td><td class="memItemRight" valign="bottom"><b>operator=</b> (<a class="el" href="classbeman_1_1expected_1_1expected.html">expected</a> &amp;&amp;rhs) noexcept(std::is_nothrow_move_constructible_v&lt; E &gt; &amp;&amp;std::is_nothrow_move_assignable_v&lt; E &gt;)</td></tr>
-<tr class="separator:a8a2c6df30fb2e94bdd45fec11e728a18"><td class="memSeparator" colspan="2">&#160;</td></tr>
-<tr class="memitem:ac11ab9c7ad76f61ffbf5ecd17d757266"><td class="memTemplParams" colspan="2">template&lt;class U  = T&gt; <br />
+<tr class="memitem:ab1ed6d0348f82cc63545579a9129e55d"><td class="memItemLeft" align="right" valign="top"><a id="ab1ed6d0348f82cc63545579a9129e55d" name="ab1ed6d0348f82cc63545579a9129e55d"></a>
+constexpr <a class="el" href="classbeman_1_1expected_1_1expected.html">expected</a> &amp;&#160;</td><td class="memItemRight" valign="bottom"><b>operator=</b> (<a class="el" href="classbeman_1_1expected_1_1expected.html">expected</a> &amp;&amp;rhs) noexcept(std::is_reference_v&lt; E &gt;||(std::is_nothrow_move_constructible_v&lt; E &gt; &amp;&amp;std::is_nothrow_move_assignable_v&lt; E &gt;))</td></tr>
+<tr class="separator:ab1ed6d0348f82cc63545579a9129e55d"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:acff3f78bf02c7e3c05e218581033a344"><td class="memTemplParams" colspan="2">template&lt;class U  = T&gt; <br />
 requires (!std::is_same_v&lt;std::remove_cvref_t&lt;U&gt;, <a class="el" href="classbeman_1_1expected_1_1expected.html">expected</a>&lt;T&amp;, E&gt;&gt; &amp;&amp; !detail::is_unexpected_specialization&lt;std::remove_cvref_t&lt;U&gt;&gt;<a class="el" href="classbeman_1_1expected_1_1expected_3_01T_01_6_00_01E_01_4.html#a6f5bf212ff8cc225ee33af9b4d3a2b7c">::value</a> &amp;&amp; std::is_constructible_v&lt;T&amp;, U&gt; &amp;&amp; !detail::reference_constructs_from_temporary_v&lt;T&amp;, U&gt;)</td></tr>
-<tr class="memitem:ac11ab9c7ad76f61ffbf5ecd17d757266"><td class="memTemplItemLeft" align="right" valign="top">constexpr <a class="el" href="classbeman_1_1expected_1_1expected.html">expected</a> &amp;&#160;</td><td class="memTemplItemRight" valign="bottom"><a class="el" href="classbeman_1_1expected_1_1expected_3_01T_01_6_00_01E_01_4.html#ac11ab9c7ad76f61ffbf5ecd17d757266">operator=</a> (U &amp;&amp;u)</td></tr>
-<tr class="separator:ac11ab9c7ad76f61ffbf5ecd17d757266"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:acff3f78bf02c7e3c05e218581033a344"><td class="memTemplItemLeft" align="right" valign="top">constexpr <a class="el" href="classbeman_1_1expected_1_1expected.html">expected</a> &amp;&#160;</td><td class="memTemplItemRight" valign="bottom"><a class="el" href="classbeman_1_1expected_1_1expected_3_01T_01_6_00_01E_01_4.html#acff3f78bf02c7e3c05e218581033a344">operator=</a> (U &amp;&amp;u) noexcept(std::is_nothrow_constructible_v&lt; T &amp;, U &gt;)</td></tr>
+<tr class="separator:acff3f78bf02c7e3c05e218581033a344"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a6e7d2b70a256b8668050f4cdbbb1d314"><td class="memTemplParams" colspan="2"><a id="a6e7d2b70a256b8668050f4cdbbb1d314" name="a6e7d2b70a256b8668050f4cdbbb1d314"></a>
 template&lt;class G &gt; <br />
 requires (!std::is_reference_v&lt;E&gt; &amp;&amp; std::is_constructible_v&lt;E, const G&amp;&gt; &amp;&amp; std::is_assignable_v&lt;E&amp;, const G&amp;&gt;)</td></tr>
@@ -251,16 +262,16 @@ template&lt;class G &gt; <br />
 requires (!std::is_reference_v&lt;E&gt; &amp;&amp; std::is_constructible_v&lt;E, G&gt; &amp;&amp; std::is_assignable_v&lt;E&amp;, G&gt;)</td></tr>
 <tr class="memitem:ab9076b30756fd69f2fb99c1371325ddf"><td class="memTemplItemLeft" align="right" valign="top">constexpr <a class="el" href="classbeman_1_1expected_1_1expected.html">expected</a> &amp;&#160;</td><td class="memTemplItemRight" valign="bottom"><b>operator=</b> (<a class="el" href="classbeman_1_1expected_1_1unexpected.html">unexpected</a>&lt; G &gt; &amp;&amp;e)</td></tr>
 <tr class="separator:ab9076b30756fd69f2fb99c1371325ddf"><td class="memSeparator" colspan="2">&#160;</td></tr>
-<tr class="memitem:a807e72f4c8cb19035562bb464c5147fe"><td class="memTemplParams" colspan="2"><a id="a807e72f4c8cb19035562bb464c5147fe" name="a807e72f4c8cb19035562bb464c5147fe"></a>
+<tr class="memitem:a186d531386d08c4b8e89a1678e6bb8a9"><td class="memTemplParams" colspan="2"><a id="a186d531386d08c4b8e89a1678e6bb8a9" name="a186d531386d08c4b8e89a1678e6bb8a9"></a>
 template&lt;class G &gt; <br />
 requires (std::is_reference_v&lt;E&gt; &amp;&amp; std::is_reference_v&lt;G&gt; &amp;&amp; std::is_constructible_v&lt;E, G&gt; &amp;&amp; !detail::reference_constructs_from_temporary_v&lt;E, G&gt;)</td></tr>
-<tr class="memitem:a807e72f4c8cb19035562bb464c5147fe"><td class="memTemplItemLeft" align="right" valign="top">constexpr <a class="el" href="classbeman_1_1expected_1_1expected.html">expected</a> &amp;&#160;</td><td class="memTemplItemRight" valign="bottom"><b>operator=</b> (const <a class="el" href="classbeman_1_1expected_1_1unexpected.html">unexpected</a>&lt; G &gt; &amp;e)</td></tr>
-<tr class="separator:a807e72f4c8cb19035562bb464c5147fe"><td class="memSeparator" colspan="2">&#160;</td></tr>
-<tr class="memitem:ac24c6fbf0233455966493e95e3b25f53"><td class="memTemplParams" colspan="2"><a id="ac24c6fbf0233455966493e95e3b25f53" name="ac24c6fbf0233455966493e95e3b25f53"></a>
+<tr class="memitem:a186d531386d08c4b8e89a1678e6bb8a9"><td class="memTemplItemLeft" align="right" valign="top">constexpr <a class="el" href="classbeman_1_1expected_1_1expected.html">expected</a> &amp;&#160;</td><td class="memTemplItemRight" valign="bottom"><b>operator=</b> (const <a class="el" href="classbeman_1_1expected_1_1unexpected.html">unexpected</a>&lt; G &gt; &amp;e) noexcept</td></tr>
+<tr class="separator:a186d531386d08c4b8e89a1678e6bb8a9"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:af8250bb9959b2b11ae2d4dc1df5d1634"><td class="memTemplParams" colspan="2"><a id="af8250bb9959b2b11ae2d4dc1df5d1634" name="af8250bb9959b2b11ae2d4dc1df5d1634"></a>
 template&lt;class G &gt; <br />
 requires (std::is_reference_v&lt;E&gt; &amp;&amp; std::is_reference_v&lt;G&gt; &amp;&amp; std::is_constructible_v&lt;E, G&gt; &amp;&amp; !detail::reference_constructs_from_temporary_v&lt;E, G&gt;)</td></tr>
-<tr class="memitem:ac24c6fbf0233455966493e95e3b25f53"><td class="memTemplItemLeft" align="right" valign="top">constexpr <a class="el" href="classbeman_1_1expected_1_1expected.html">expected</a> &amp;&#160;</td><td class="memTemplItemRight" valign="bottom"><b>operator=</b> (<a class="el" href="classbeman_1_1expected_1_1unexpected.html">unexpected</a>&lt; G &gt; &amp;&amp;e)</td></tr>
-<tr class="separator:ac24c6fbf0233455966493e95e3b25f53"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:af8250bb9959b2b11ae2d4dc1df5d1634"><td class="memTemplItemLeft" align="right" valign="top">constexpr <a class="el" href="classbeman_1_1expected_1_1expected.html">expected</a> &amp;&#160;</td><td class="memTemplItemRight" valign="bottom"><b>operator=</b> (<a class="el" href="classbeman_1_1expected_1_1unexpected.html">unexpected</a>&lt; G &gt; &amp;&amp;e) noexcept</td></tr>
+<tr class="separator:af8250bb9959b2b11ae2d4dc1df5d1634"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:acbfcdff762642dadabe28bb00181d5fd"><td class="memTemplParams" colspan="2">template&lt;class G &gt; <br />
 requires (std::is_reference_v&lt;E&gt; &amp;&amp; !std::is_reference_v&lt;G&gt;)</td></tr>
 <tr class="memitem:acbfcdff762642dadabe28bb00181d5fd"><td class="memTemplItemLeft" align="right" valign="top">constexpr <a class="el" href="classbeman_1_1expected_1_1expected.html">expected</a> &amp;&#160;</td><td class="memTemplItemRight" valign="bottom"><a class="el" href="classbeman_1_1expected_1_1expected_3_01T_01_6_00_01E_01_4.html#acbfcdff762642dadabe28bb00181d5fd">operator=</a> (const <a class="el" href="classbeman_1_1expected_1_1unexpected.html">unexpected</a>&lt; G &gt; &amp;)</td></tr>
@@ -389,14 +400,14 @@ template&lt;class F &gt; </td></tr>
 template&lt;class F &gt; </td></tr>
 <tr class="memitem:a0fc8a0c9b83474d14b495d4027cafb46"><td class="memTemplItemLeft" align="right" valign="top">constexpr auto&#160;</td><td class="memTemplItemRight" valign="bottom"><b>transform_error</b> (F &amp;&amp;f) const &amp;&amp;</td></tr>
 <tr class="separator:a0fc8a0c9b83474d14b495d4027cafb46"><td class="memSeparator" colspan="2">&#160;</td></tr>
-<tr class="memitem:a6d8009ebb780a6a5b9d33fc5dfbff6f2"><td class="memTemplParams" colspan="2">template&lt;class U , class G &gt; <br />
+<tr class="memitem:aa70af414dd37e987da392edcc53b3fb4"><td class="memTemplParams" colspan="2">template&lt;class U , class G &gt; <br />
 requires (!std::is_reference_v&lt;E&gt; &amp;&amp; std::is_constructible_v&lt;T&amp;, U&amp;&gt; &amp;&amp; std::is_constructible_v&lt;E, const G&amp;&gt; &amp;&amp; !detail::reference_constructs_from_temporary_v&lt;T&amp;, U&amp;&gt;)</td></tr>
-<tr class="memitem:a6d8009ebb780a6a5b9d33fc5dfbff6f2"><td class="memTemplItemLeft" align="right" valign="top">constexpr&#160;</td><td class="memTemplItemRight" valign="bottom"><a class="el" href="classbeman_1_1expected_1_1expected_3_01T_01_6_00_01E_01_4.html#a6d8009ebb780a6a5b9d33fc5dfbff6f2">expected</a> (const <a class="el" href="classbeman_1_1expected_1_1expected.html">expected</a>&lt; U &amp;, G &gt; &amp;rhs)</td></tr>
-<tr class="separator:a6d8009ebb780a6a5b9d33fc5dfbff6f2"><td class="memSeparator" colspan="2">&#160;</td></tr>
-<tr class="memitem:a9177a9971d959ad30a4cd6ee12036d39"><td class="memTemplParams" colspan="2">template&lt;class U , class G &gt; <br />
+<tr class="memitem:aa70af414dd37e987da392edcc53b3fb4"><td class="memTemplItemLeft" align="right" valign="top">constexpr&#160;</td><td class="memTemplItemRight" valign="bottom"><a class="el" href="classbeman_1_1expected_1_1expected_3_01T_01_6_00_01E_01_4.html#aa70af414dd37e987da392edcc53b3fb4">expected</a> (const <a class="el" href="classbeman_1_1expected_1_1expected.html">expected</a>&lt; U &amp;, G &gt; &amp;rhs) noexcept(std::is_nothrow_constructible_v&lt; T &amp;, U &amp; &gt; &amp;&amp;std::is_nothrow_constructible_v&lt; E, const G &amp; &gt;)</td></tr>
+<tr class="separator:aa70af414dd37e987da392edcc53b3fb4"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a13a9316bde68ba25da250184f0acd2d9"><td class="memTemplParams" colspan="2">template&lt;class U , class G &gt; <br />
 requires (!std::is_reference_v&lt;E&gt; &amp;&amp; std::is_constructible_v&lt;T&amp;, U&amp;&gt; &amp;&amp; std::is_constructible_v&lt;E, G&gt; &amp;&amp; !detail::reference_constructs_from_temporary_v&lt;T&amp;, U&amp;&gt;)</td></tr>
-<tr class="memitem:a9177a9971d959ad30a4cd6ee12036d39"><td class="memTemplItemLeft" align="right" valign="top">constexpr&#160;</td><td class="memTemplItemRight" valign="bottom"><a class="el" href="classbeman_1_1expected_1_1expected_3_01T_01_6_00_01E_01_4.html#a9177a9971d959ad30a4cd6ee12036d39">expected</a> (<a class="el" href="classbeman_1_1expected_1_1expected.html">expected</a>&lt; U &amp;, G &gt; &amp;&amp;rhs)</td></tr>
-<tr class="separator:a9177a9971d959ad30a4cd6ee12036d39"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a13a9316bde68ba25da250184f0acd2d9"><td class="memTemplItemLeft" align="right" valign="top">constexpr&#160;</td><td class="memTemplItemRight" valign="bottom"><a class="el" href="classbeman_1_1expected_1_1expected_3_01T_01_6_00_01E_01_4.html#a13a9316bde68ba25da250184f0acd2d9">expected</a> (<a class="el" href="classbeman_1_1expected_1_1expected.html">expected</a>&lt; U &amp;, G &gt; &amp;&amp;rhs) noexcept(std::is_nothrow_constructible_v&lt; T &amp;, U &amp; &gt; &amp;&amp;std::is_nothrow_constructible_v&lt; E, G &gt;)</td></tr>
+<tr class="separator:a13a9316bde68ba25da250184f0acd2d9"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a184f07d62f107d2fb122180a5736be89"><td class="memTemplParams" colspan="2">template&lt;class G &gt; <br />
 requires (!std::is_reference_v&lt;E&gt; &amp;&amp; std::is_constructible_v&lt;E, const G&amp;&gt; &amp;&amp; std::is_assignable_v&lt;E&amp;, const G&amp;&gt;)</td></tr>
 <tr class="memitem:a184f07d62f107d2fb122180a5736be89"><td class="memTemplItemLeft" align="right" valign="top">constexpr <a class="el" href="classbeman_1_1expected_1_1expected.html">expected</a>&lt; T &amp;, E &gt; &amp;&#160;</td><td class="memTemplItemRight" valign="bottom"><a class="el" href="classbeman_1_1expected_1_1expected_3_01T_01_6_00_01E_01_4.html#a184f07d62f107d2fb122180a5736be89">operator=</a> (const <a class="el" href="classbeman_1_1expected_1_1unexpected.html">unexpected</a>&lt; G &gt; &amp;e)</td></tr>
@@ -487,21 +498,6 @@ template&lt;class F &gt; </td></tr>
 <tr class="memitem:a0fc8a0c9b83474d14b495d4027cafb46"><td class="memTemplItemLeft" align="right" valign="top">constexpr auto&#160;</td><td class="memTemplItemRight" valign="bottom"><b>transform_error</b> (F &amp;&amp;f) const &amp;&amp;</td></tr>
 <tr class="memdesc:a0fc8a0c9b83474d14b495d4027cafb46"><td class="mdescLeft">&#160;</td><td class="mdescRight">This is an overloaded member function, provided for convenience. It differs from the above function only in what argument(s) it accepts. <br /></td></tr>
 <tr class="separator:a0fc8a0c9b83474d14b495d4027cafb46"><td class="memSeparator" colspan="2">&#160;</td></tr>
-</table><table class="memberdecls">
-<tr class="heading"><td colspan="2"><h2 class="groupheader"><a id="pub-attribs" name="pub-attribs"></a>
-Public Attributes</h2></td></tr>
-<tr class="memitem:a41b77754bc90607b76aa25b0e6e1de0a"><td class="memItemLeft" align="right" valign="top"><a id="a41b77754bc90607b76aa25b0e6e1de0a" name="a41b77754bc90607b76aa25b0e6e1de0a"></a>
-constexpr G &amp;&#160;</td><td class="memItemRight" valign="bottom"><b>rhs</b></td></tr>
-<tr class="separator:a41b77754bc90607b76aa25b0e6e1de0a"><td class="memSeparator" colspan="2">&#160;</td></tr>
-<tr class="memitem:ab049f5c3d4ad177668f9cc108fa2ebe6"><td class="memItemLeft" align="right" valign="top"><a id="ab049f5c3d4ad177668f9cc108fa2ebe6" name="ab049f5c3d4ad177668f9cc108fa2ebe6"></a>
-constexpr G &amp;&amp;&#160;</td><td class="memItemRight" valign="bottom"><b>rhs</b></td></tr>
-<tr class="separator:ab049f5c3d4ad177668f9cc108fa2ebe6"><td class="memSeparator" colspan="2">&#160;</td></tr>
-<tr class="memitem:a8416ac4f8fc5943eb826b0132b6db870"><td class="memItemLeft" align="right" valign="top"><a id="a8416ac4f8fc5943eb826b0132b6db870" name="a8416ac4f8fc5943eb826b0132b6db870"></a>
-T *&#160;</td><td class="memItemRight" valign="bottom"><b>val_</b></td></tr>
-<tr class="separator:a8416ac4f8fc5943eb826b0132b6db870"><td class="memSeparator" colspan="2">&#160;</td></tr>
-<tr class="memitem:a55b1ba00a2f7efda3d6ff04a255fceb9"><td class="memItemLeft" align="right" valign="top"><a id="a55b1ba00a2f7efda3d6ff04a255fceb9" name="a55b1ba00a2f7efda3d6ff04a255fceb9"></a>
-<a class="el" href="classbeman_1_1expected_1_1unexpected.html">unexpected</a>&lt; E &gt;&#160;</td><td class="memItemRight" valign="bottom"><b>unex_</b></td></tr>
-<tr class="separator:a55b1ba00a2f7efda3d6ff04a255fceb9"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 class="groupheader"><a id="friends" name="friends"></a>
 Friends</h2></td></tr>
@@ -940,8 +936,8 @@ requires std::is_trivially_destructible_v&lt;E&gt;</div>
 
 </div>
 </div>
-<a id="a6d8009ebb780a6a5b9d33fc5dfbff6f2" name="a6d8009ebb780a6a5b9d33fc5dfbff6f2"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a6d8009ebb780a6a5b9d33fc5dfbff6f2">&#9670;&#160;</a></span>expected() <span class="overload">[11/12]</span></h2>
+<a id="aa70af414dd37e987da392edcc53b3fb4" name="aa70af414dd37e987da392edcc53b3fb4"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aa70af414dd37e987da392edcc53b3fb4">&#9670;&#160;</a></span>expected() <span class="overload">[11/12]</span></h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -965,7 +961,7 @@ requires (!std::is_reference_v&lt;E&gt; &amp;&amp; std::is_constructible_v&lt;T&
       </table>
   </td>
   <td class="mlabels-right">
-<span class="mlabels"><span class="mlabel">constexpr</span></span>  </td>
+<span class="mlabels"><span class="mlabel">constexpr</span><span class="mlabel">noexcept</span></span>  </td>
   </tr>
 </table>
 </div><div class="memdoc">
@@ -977,8 +973,8 @@ requires (!std::is_reference_v&lt;E&gt; &amp;&amp; std::is_constructible_v&lt;T&
 
 </div>
 </div>
-<a id="a9177a9971d959ad30a4cd6ee12036d39" name="a9177a9971d959ad30a4cd6ee12036d39"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a9177a9971d959ad30a4cd6ee12036d39">&#9670;&#160;</a></span>expected() <span class="overload">[12/12]</span></h2>
+<a id="a13a9316bde68ba25da250184f0acd2d9" name="a13a9316bde68ba25da250184f0acd2d9"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a13a9316bde68ba25da250184f0acd2d9">&#9670;&#160;</a></span>expected() <span class="overload">[12/12]</span></h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -1002,7 +998,7 @@ requires (!std::is_reference_v&lt;E&gt; &amp;&amp; std::is_constructible_v&lt;T&
       </table>
   </td>
   <td class="mlabels-right">
-<span class="mlabels"><span class="mlabel">constexpr</span></span>  </td>
+<span class="mlabels"><span class="mlabel">constexpr</span><span class="mlabel">noexcept</span></span>  </td>
   </tr>
 </table>
 </div><div class="memdoc">
@@ -1380,7 +1376,7 @@ requires (std::is_trivially_copy_constructible_v&lt;E&gt; &amp;&amp; std::is_tri
 <p>Assignment rebinds: assigning to an <code>expected&lt;T&amp;, E&gt;</code> that holds a value changes which object it refers to. It never assigns through to the referent. </p><dl class="section user"><dt>Constraints:</dt><dd></dd></dl>
 <dl class="section user"><dt>Effects:</dt><dd>If <code>rhs.has_value()</code> is <code>true</code>: if <code><a class="el" href="classbeman_1_1expected_1_1expected_3_01T_01_6_00_01E_01_4.html#a3121e626e1d459cf0af99a53d4cf31c1" title="This is an overloaded member function, provided for convenience. It differs from the above function o...">has_value()</a></code> is <code>true</code>, assigns <code>rhs.val</code> to <code>val</code>; otherwise destroys <code>unex</code> and initializes <code>val</code> with <code>rhs.val</code>. If <code>rhs.has_value()</code> is <code>false</code>, the error of <code>rhs</code> is assigned to or used to initialize <code>unex</code>, as for the primary template. In every case <code>*this</code> comes to refer to the object <code>rhs</code> refers to, or to hold the error of <code>rhs</code>. </dd></dl>
 <dl class="section return"><dt>Returns</dt><dd><code>*this</code>. </dd></dl>
-<dl class="section remark"><dt>Remarks</dt><dd>The exception specification of the move assignment operator is equivalent to <code>is_nothrow_move_constructible_v&lt;E&gt; &amp;&amp; is_nothrow_move_assignable_v&lt;E&gt;</code>. The copy assignment operator is defined as deleted unless <code>is_copy_assignable_v&lt;E&gt;</code> is <code>true</code> and <code>is_copy_constructible_v&lt;E&gt;</code> is <code>true</code>, and the move assignment operator unless <code>is_move_assignable_v&lt;E&gt;</code> is <code>true</code> and <code>is_move_constructible_v&lt;E&gt;</code> is <code>true</code>. Each of these operators is trivial if the corresponding constructor and assignment operator of <code>E</code> are trivial and <code>is_trivially_destructible_v&lt;E&gt;</code> is <code>true</code>. </dd></dl>
+<dl class="section remark"><dt>Remarks</dt><dd>The exception specification of the move assignment operator is equivalent to <code>is_reference_v&lt;E&gt; || (is_nothrow_move_constructible_v&lt;E&gt; &amp;&amp; is_nothrow_move_assignable_v&lt;E&gt;)</code>. The copy assignment operator is defined as deleted unless <code>is_copy_assignable_v&lt;E&gt;</code> is <code>true</code> and <code>is_copy_constructible_v&lt;E&gt;</code> is <code>true</code>, and the move assignment operator unless <code>is_move_assignable_v&lt;E&gt;</code> is <code>true</code> and <code>is_move_constructible_v&lt;E&gt;</code> is <code>true</code>. Each of these operators is trivial if the corresponding constructor and assignment operator of <code>E</code> are trivial and <code>is_trivially_destructible_v&lt;E&gt;</code> is <code>true</code>. </dd></dl>
 
 </div>
 </div>
@@ -1441,7 +1437,7 @@ requires (!std::is_reference_v&lt;E&gt; &amp;&amp; std::is_constructible_v&lt;E,
       </table>
   </td>
   <td class="mlabels-right">
-<span class="mlabels"><span class="mlabel">constexpr</span></span>  </td>
+<span class="mlabels"><span class="mlabel">constexpr</span><span class="mlabel">noexcept</span></span>  </td>
   </tr>
 </table>
 </div><div class="memdoc">
@@ -1485,8 +1481,8 @@ requires (std::is_trivially_move_constructible_v&lt;E&gt; &amp;&amp; std::is_tri
 
 </div>
 </div>
-<a id="ac11ab9c7ad76f61ffbf5ecd17d757266" name="ac11ab9c7ad76f61ffbf5ecd17d757266"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#ac11ab9c7ad76f61ffbf5ecd17d757266">&#9670;&#160;</a></span>operator=() <span class="overload">[5/5]</span></h2>
+<a id="acff3f78bf02c7e3c05e218581033a344" name="acff3f78bf02c7e3c05e218581033a344"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#acff3f78bf02c7e3c05e218581033a344">&#9670;&#160;</a></span>operator=() <span class="overload">[5/5]</span></h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -1509,7 +1505,7 @@ requires (!std::is_same_v&lt;std::remove_cvref_t&lt;U&gt;, <a class="el" href="c
       </table>
   </td>
   <td class="mlabels-right">
-<span class="mlabels"><span class="mlabel">inline</span><span class="mlabel">constexpr</span></span>  </td>
+<span class="mlabels"><span class="mlabel">inline</span><span class="mlabel">constexpr</span><span class="mlabel">noexcept</span></span>  </td>
   </tr>
 </table>
 </div><div class="memdoc">
