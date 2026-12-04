@@ -290,6 +290,21 @@ Where it needs care.
 - **The alternative that is not held.** A sum's destructor destroys the
   alternative it holds. It owns the storage of the others and no object
   there.
+- **A reference member is the hard case, and the difficulty is the
+  language's.** Steve, 4 December 2026: that a reference can be a member
+  and its referent is not destroyed, and that it is hard to speak of the
+  reference apart from the referent, come from references in general. The
+  language did not decide what they are, so they are several things, not
+  entirely coherently. A reference is not an object. It has no address and
+  no size of its own, and every expression that names it means the
+  referent. So "a `T` owns its reference member" has nothing to point at,
+  where "a handle owns its pointer" does. And a reference does not even
+  keep to one side of the definition: a `const X&` bound to a temporary,
+  as a local or as a member of an aggregate, extends its lifetime, and the
+  temporary is destroyed when the reference goes. That reference owns. One
+  bound to an lvalue does not, and the type is the same. A rebinding
+  reference is the part of this that can be stated, because what it holds
+  is an object.
 - **Nothing owns a temporary by name.** The full-expression destroys it.
   That is the owner on its way out, and the reason it can give and cannot
   lend.
@@ -1228,3 +1243,6 @@ Rust signatures, which are from its documentation.
   lender, the reference result of `fmap`, and what the rules leave to an
   author are added. The ledger is named as a way to state the term of a
   loan.
+- 2026-12-04. [What owns](#what-owns): a reference member is the hard
+  case for the definition, because a reference is not an object and can
+  own by lifetime extension.
