@@ -260,6 +260,10 @@ account, 4 December 2026, offered as a start and not a ruling.
 - A `T` owns its members, whatever they are. A member that is a wrapper, a
   pointer or a reference is tied to the `T` like any other.
 - Perhaps: what a `T` owns is what its destructor destroys.
+- Refined the same day: a type owns the things its destructor always
+  destroys. That is an as-if rule. Real code destroys conditionally, and
+  for the cases that are not broken an object can be invented that does
+  own.
 
 What that gives, read against the rest of this document.
 
@@ -294,7 +298,10 @@ Where it needs care.
 - **Shared owners.** The destructor of `shared_ptr<T>` destroys the
   referent sometimes. Each one keeps the first line of the warrant, since
   destroying one invalidates nothing read from a copy, and none of them is
-  the owner. They own jointly, and the definition needs a word for that.
+  the owner. The as-if rule gives the account: the count is the invented
+  owner, which always destroys the referent when it goes, and each
+  `shared_ptr` is a handle onto it. A conditional destruction for which
+  no such object can be invented is the broken case.
 - **The alternative that is not held.** A sum's destructor destroys the
   alternative it holds. It owns the storage of the others and no object
   there.
@@ -988,8 +995,10 @@ deliberate.
 - **What owning is.** Settled, 4 December 2026: what an object owns is
   what its destructor destroys, said of objects. A wrapper owns an
   alternative when the wrapper object owns the object the alternative
-  holds. Shared owners are left out, and the definition still needs a
-  word for owning jointly. Lean plan:
+  holds. A type owns what its destructor always destroys, and a shared
+  owner is a handle onto an invented one. The first Lean results are in:
+  an object owns itself and its subobjects and nothing beside it. Lean
+  plan:
   [owning-definition](https://github.com/steve-downey/overload/blob/ccr-2a666569-5tbcud/docs/decisions.md#owning-definition).
 - **The special cases of literal references.** To be called out and
   modelled, one at a time, as what they are: rules the language has for
@@ -1278,3 +1287,5 @@ Rust signatures, which are from its documentation.
   the one who certified it when it is false.
 - 2026-12-04. Open points settled with the Lean plan: owning is on
   objects, and a mutable loan is shared. The plan is linked.
+- 2026-12-04. Owning as an as-if rule: what the destructor always
+  destroys, with an invented owner for a shared one.
