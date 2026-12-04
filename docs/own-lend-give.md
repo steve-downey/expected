@@ -223,8 +223,12 @@ constructor do, or it is a deleted overload, as for `ref`, `cref` and
 
 Lend has no type, so that an alternative is lent is something the author
 of the wrapper certifies. "Warrant" is meant in that sense: an assurance
-that a fact about the type is true, not a promise of an outcome. These are
-the facts, for every value of the type.
+that a fact about the type is true, not a promise of an outcome. The point
+of it is where the fault lies. If the author warrants a fact and it is
+false, what breaks is the author's fault, and not the fault of the code
+that relied on it. A consumer that checks the declaration and then keeps a
+reference has done all that can be asked of it. These are the facts, for
+every value of the type.
 
 - **The referent's lifetime is not the wrapper's.** Destroying the
   wrapper, moving from it or assigning to it invalidates no reference
@@ -235,7 +239,8 @@ the facts, for every value of the type.
   cannot give leave to move from it.
 
 It does not warrant that the referent is alive, only that the wrapper does
-not shorten what it was given. It does not warrant exclusivity. It does
+not shorten what it was given. A referent that dies under a sound handle is
+the fault of whoever made the loan, not of the type. It does not warrant exclusivity. It does
 not warrant constness.
 
 A consumer gains one permission and loses one. A reference read from an
@@ -1258,3 +1263,5 @@ Rust signatures, which are from its documentation.
 - 2026-12-04. [What owns](#what-owns): a reference member is the hard
   case for the definition, because a reference is not an object and can
   own by lifetime extension.
+- 2026-12-04. What "warrant" means: certifying a fact, with the fault on
+  the one who certified it when it is false.
