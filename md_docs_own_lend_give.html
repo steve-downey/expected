@@ -202,6 +202,23 @@ One mechanism: ask the accessor</h1>
 <p>This is how <code>optional&lt;T&amp;&gt;</code> writes it. Its converting constructors take <code>optional&lt;U&gt;</code> for any <code>U</code> and test <code>U&amp;</code>, <code>const U&amp;</code>, <code>U</code> and <code>const U</code>. With <code>U = V&amp;</code> all four are <code>V&amp;</code>, so one overload set serves owners and handles, and the handle's category and <code>const</code> drop out.</p>
 <p>The test is on types, so it sees through an owned alternative that is itself a handle. <code>optional&lt;int&amp;&gt;</code> binds from an rvalue <code>optional&lt;reference_wrapper&lt;int&gt;&gt;</code>. The blind spot is a type whose conversion returns a reference into itself. The trait cannot see that.</p>
 <h1><a class="anchor" id="autotoc_md244"></a>
+What the language can say</h1>
+<p>The three operations are not equally well written down in C++. A parameter type can announce that its source is on its way out, and it can make an offer. It does the two unevenly.</p>
+<table class="markdownTable">
+<tr class="markdownTableHead">
+<th class="markdownTableHeadNone">Form   </th><th class="markdownTableHeadNone">Departure   </th><th class="markdownTableHeadNone">Offer    </th></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone"><code>X&amp;&amp;</code>   </td><td class="markdownTableBodyNone">announced   </td><td class="markdownTableBodyNone">to give    </td></tr>
+<tr class="markdownTableRowEven">
+<td class="markdownTableBodyNone"><code>const X&amp;&amp;</code>   </td><td class="markdownTableBodyNone">announced   </td><td class="markdownTableBodyNone">none    </td></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone"><code>X&amp;</code>, <code>const X&amp;</code>   </td><td class="markdownTableBodyNone">not announced, and <code>const X&amp;</code> accepts one   </td><td class="markdownTableBodyNone">none   </td></tr>
+</table>
+<p><b>Give is nearly a type.</b> <code>X&amp;&amp;</code> is an offer to give, and <code>std::move</code> is how one is made. It is only an offer. The callee may decline it, and the object stays behind either way, to be destroyed by its owner. For a lent alternative the offer is void, because the accessor yields <code>X&amp;</code> whatever the handle is.</p>
+<p><b>Lend has no type.</b> An offer to lend an <code>X</code> implies an <code>X&amp;</code>. An <code>X&amp;</code> is not an offer to lend. It may be an alias, an in-out parameter, access for the length of a call, or something the callee keeps, and only the last is a loan. The term of the loan appears nowhere in the signature. <code>const X&amp;</code> is further from it still, since it binds to a temporary. So a lend is said in two other ways. By convention: the constructor of a handle keeps what it is given. And by proxy: the value category of the source stands in for whether the source will still be there. The deleted twins are that proxy written out. It errs toward refusal, and the loan to a parameter under Instances already in the library is what it refuses wrongly.</p>
+<p>**<code>const X&amp;&amp;</code> announces a departure and offers nothing.** <code>std::move</code> of a <code>const X</code> is a <code>const X&amp;&amp;</code>. That does not bind to <code>X&amp;&amp;</code>, so it selects the copy constructor, and no <code>static_cast</code> removes the <code>const</code>. An expiring object that cannot be modified can only be copied, which is why a <code>const</code> rvalue owner cannot give.</p>
+<p>What the form is good for is refusing. It says "on its way out" without "may be taken from", and that is the one thing a lend has to know. Leave the <code>const W&amp;&amp;</code> overload out of a lend set and a <code>const</code> rvalue owner binds to the <code>const W&amp;</code> constructor, so the loan is made from an object that is about to go. For an owned source, the <code>const&amp;&amp;</code> constructor of <code>optional&lt;T&amp;&gt;</code> has no job except to be the deleted one. Elsewhere in the library the form mostly has the same two roles. It passes the qualification along, as the fourth accessor and the fourth converting constructor do, or it is a deleted overload, as for <code>ref</code>, <code>cref</code> and <code>as_const</code>.</p>
+<h1><a class="anchor" id="autotoc_md245"></a>
 The lend, as a law</h1>
 <p>A reference to a sum gives a sum of references:</p>
 <div class="fragment"><div class="line">(A + B)&amp;  -&gt;  A&amp; + B&amp;</div>
@@ -213,9 +230,9 @@ The lend, as a law</h1>
 <li><b>The term of the loan is on the alternative, not on the sum.</b> It ends when the lender changes alternative as well as when the lender dies. The types do not check either. <code>optional</code> has the same hazard with <code>reset</code>.</li>
 <li><b>There is no way back.</b> <code>A&amp; + B&amp;</code> does not give an <code>(A + B)&amp;</code>.</li>
 </ul>
-<h1><a class="anchor" id="autotoc_md245"></a>
+<h1><a class="anchor" id="autotoc_md246"></a>
 Where &lt;tt&gt;expected&lt;/tt&gt; is not a sum</h1>
-<h2><a class="anchor" id="autotoc_md246"></a>
+<h2><a class="anchor" id="autotoc_md247"></a>
 The bias and the injection</h2>
 <p>Left injection is implicit. An <code>expected&lt;T, E&gt;</code> is constructed from a <code>U</code> with no tag, and <code>U</code> may be the same type as <code>E</code>, or convert to both. So the right injection needs a tag. There are two: <code>unexpect</code>, for construction in place, and <code>unexpected&lt;G&gt;</code>, a value that carries the tag until it meets an <code>expected</code>.</p>
 <p><code>unexpected&lt;G&gt;</code> is the injection reified. It is not an alternative. In the working draft it appears only as an argument, of constructors, of assignment, and of <code>operator==</code>, and the stored member of <code>expected&lt;T, E&gt;</code> is <code>E unex</code>. Nothing in the interface yields an <code>unexpected</code>.</p>
@@ -229,10 +246,10 @@ The bias and the injection</h2>
 <ul>
 <li><b>The idiomatic spelling cannot lend.</b> <code>unexpected(x)</code> owns a copy of <code>x</code> before any <code>expected</code> sees it. It is then an rvalue owner, which can give and cannot lend. The example in D4280's "An error you do not own" is written that way and does not compile.</li>
 <li>**<code>unexpected&lt;E&amp;&gt;</code> has a real job, and it is injection.** It is the only spelling that injects a lent error in a return statement without naming the whole <code>expected</code> type. <code>return {unexpect, x};</code> is refused because that constructor is explicit.</li>
-<li><b>An injection forwards its payload.</b> It is subject to the same rule as a wrapper: bind <code>E&amp;</code> to what <code>std::forward&lt;Src&gt;(u).error()</code> yields, refused by the same test on <code>G</code> qualified as the <code>unexpected</code> is. Today the rule for <code>unexpected&lt;G&gt;</code> is stricter than that. It requires <code>G</code> to be a reference, while the value side and the <code>unexpect</code> constructor both use the trait. <code>expected&lt;int, int&amp;&gt;</code> accepts <code>(unexpect, std::ref(i))</code> and refuses <code>unexpected(std::ref(i))</code>.</li>
+<li><b>An injection forwards its payload.</b> It is subject to the same rule as a wrapper: bind <code>E&amp;</code> to what <code>std::forward&lt;Src&gt;(u).error()</code> yields, refused by the same test on <code>G</code> qualified as the <code>unexpected</code> is. Until 3 December 2026 the rule for <code>unexpected&lt;G&gt;</code> was stricter than that. It required <code>G</code> to be a reference, while the value side and the <code>unexpect</code> constructor both used the trait: <code>expected&lt;int, int&amp;&gt;</code> accepted <code>(unexpect, std::ref(i))</code> and refused <code>unexpected(std::ref(i))</code>. It now accepts both.</li>
 </ul>
 <p>The two jobs <code>unexpected&lt;E&amp;&gt;</code> does can be separated. Storage is the template-expansion convenience, and can be a private holder that is an <code>E</code> for an object type and a pointer for a reference. Injection is the public job, and the one D4280 has to justify.</p>
-<h2><a class="anchor" id="autotoc_md247"></a>
+<h2><a class="anchor" id="autotoc_md248"></a>
 The exit by exception</h2>
 <p><code>value()</code> on an <code>expected</code> that holds an error throws. An exception carries owned objects only, and its handler can run after the lender's frame is gone. So this exit is an Own: the error is copied into a <code>bad_expected_access&lt;remove_cvref_t&lt;E&gt;&gt;</code>. That is what the code does.</p>
 <p><code>optional</code> gives no precedent. <code>bad_optional_access</code> carries nothing.</p>
@@ -245,10 +262,10 @@ The exit by exception</h2>
 </ul>
 <p>This exit is the residue of an older design. The first <code>expected</code> papers let the error type decide how it became an exception: <code>exception_ptr</code> was rethrown, and a traits class was an open point for the rest (N4015, N4109). The standard kept one wrapper that carries a copy. A lent error is where the cost of that is most visible.</p>
 <p><code>value_or</code> and <code>error_or</code> are Owns too. They return by value.</p>
-<h2><a class="anchor" id="autotoc_md248"></a>
+<h2><a class="anchor" id="autotoc_md249"></a>
 Direction</h2>
 <p>A lend goes down the stack. Its use is passing an owner's contents to a callee without copying. An error goes up: it is returned, carried through the monadic operations, or thrown. An <code>expected&lt;T, E&amp;&gt;</code> in a return type is safe only when the error already lives somewhere longer-lived than the function, which is the diagnostics-engine case in D4280. The monadic operations carry the untouched alternative across by the same table: a lent error stays lent, an rvalue owner gives, an lvalue owner is copied.</p>
-<h1><a class="anchor" id="autotoc_md249"></a>
+<h1><a class="anchor" id="autotoc_md250"></a>
 Unit</h1>
 <p>The third kind of alternative has one value and nothing to hold. For it the three operations are the same operation, and it does nothing: there is nothing to copy, nothing to move, and nothing to refer to. So a reference to unit is unit, <code>1&amp; = 1</code>. That is why the lend of <code>expected&lt;void, E&gt;</code> is <code>expected&lt;void, E&amp;&gt;</code>, with <code>void</code> on the value side and not a <code>void&amp;</code>:</p>
 <div class="fragment"><div class="line">(1 + E)&amp;  -&gt;  1 + E&amp;</div>
@@ -280,7 +297,7 @@ Unit</h1>
 <li><b>The fix is in the lend, not in the trait.</b> The lend of <code>1 + A</code> is <code>1 + A&amp;</code>, and a wrapper that wants it should say so: the lent form of a unit alternative is the unit alternative. <code>expected&lt;void, E&amp;&gt;</code> already has this, by accident of <code>void</code>.</li>
 </ul>
 <p><code>optional</code> hides its unit as a state, so none of this arises there. <code>expected&lt;void, E&gt;</code> and <code>variant&lt;monostate, ...&gt;</code> are where it shows.</p>
-<h1><a class="anchor" id="autotoc_md250"></a>
+<h1><a class="anchor" id="autotoc_md251"></a>
 Sums and products</h1>
 <p>The lend law has a twin for products, and the library already has it:</p>
 <div class="fragment"><div class="line">(A + B)&amp;  -&gt;  A&amp; + B&amp;</div>
@@ -298,7 +315,7 @@ Sums and products</h1>
 <li><b>R1 is a rule of sums.</b> "Assignment rebinds" is not the rule for a reference inside a library type in general. <code>tuple&lt;T&amp;&gt;</code> is right as it is. A product of references is a reference to a product, and it behaves like one.</li>
 <li><b>A sum of products of references is where they meet.</b> <code>variant&lt;tuple&lt; int&amp;, long&amp;&gt;&gt;</code> assigned from another holding the same alternative: the sum's rule says rebind, and <code>tuple</code>'s own assignment writes through. See `variant` for which wins and why it matters to <code>std::execution</code>.</li>
 </ul>
-<h1><a class="anchor" id="autotoc_md251"></a>
+<h1><a class="anchor" id="autotoc_md252"></a>
 &lt;tt&gt;variant&lt;/tt&gt;</h1>
 <p><code>variant&lt;Ts...&gt;</code> with reference alternatives is the model with <em>n</em> alternatives. Every rule is already per alternative, so most of it carries over unchanged. Read against <code>[variant]</code> as it stands, it comes out in three parts.</p>
 <p>What comes out by reference collapsing, with nothing to specify.</p>
@@ -322,7 +339,7 @@ Sums and products</h1>
 <li><b>Duplicate alternatives.</b> <code>variant&lt;T&amp;, T&amp;&gt;</code> is two alternatives distinguished by index. Nothing new.</li>
 </ul>
 <p>The nested case from Sums and products: a <code>variant</code> whose alternative is <code>tuple&lt;int&amp;, long&amp;&gt;</code> holds an owned <code>tuple</code>, as far as the <code>variant</code> knows. Its assignment assigns the contained <code>tuple</code>, and the <code>tuple</code> writes through. The <code>variant</code> is not a handle on that alternative. The <code>tuple</code> is. That is consistent, and it is the case to state plainly, because <code>std::execution</code> builds exactly this type: the completion signatures of a sender are a sum of products, and <code>into_variant</code> and <code>sync_wait</code> decay every element, which is an Own of everything. A sender that completes with <code>set_value_t(T&amp;)</code> is lending, and the place the loan is turned into a copy is where its term stops being a question.</p>
-<h1><a class="anchor" id="autotoc_md252"></a>
+<h1><a class="anchor" id="autotoc_md253"></a>
 Instances already in the library</h1>
 <p>The model was read off two types. It describes several more that predate both, and comparing them shows which rules are the pattern.</p>
 <p>**<code>views::all</code> is the table with the Own cell left out.** An lvalue range gives <code>ref_view</code>, a pointer to it: Lend. An rvalue range gives <code>owning_view</code>, which moves it in: Give. A view, which is already a handle or cheap, passes through as itself. Nothing is copied on any path. <code>owning_view</code> is not copyable, so a given range cannot be owned twice. <code>ref_view</code> is not constructible from an rvalue of its range, <code>const</code> or not, and that refusal is spelled the way R3 spells it: an overload set <code>FUN(R&amp;)</code> and a deleted <code>FUN(R&amp;&amp;)</code>. <code>reference_wrapper</code> uses the same device.</p>
@@ -356,7 +373,7 @@ Instances already in the library</h1>
 </ul>
 <p><code>indirect</code> and <code>polymorphic</code> are owners that store a pointer. They show that what makes an alternative lent is who owns the object, and not how the wrapper stores it.</p>
 <p>Outside C++, Rust has the lend law as library functions, and on both sides: <code>Option::as_ref</code> is <code>&amp;Option&lt;T&gt; -&gt; Option&lt;&amp;T&gt;</code> and <code>Result::as_ref</code> is <code>&amp;Result&lt;T, E&gt; -&gt; Result&lt;&amp;T, &amp;E&gt;</code>. <code>cloned</code> is the Own back from a handle. That is the full lend of The lend, as a law, and it bears on the plan's <code>borrow-error</code>.</p>
-<h1><a class="anchor" id="autotoc_md253"></a>
+<h1><a class="anchor" id="autotoc_md254"></a>
 For a typeclass</h1>
 <p>A typeclass over wrappers, a functor in the first place, has to decide what it means when the type argument is a reference. The model gives it the terms. This section is a proposal for the work on beman.typeclass and its Lean model, and nothing in it has been built.</p>
 <ul>
@@ -370,7 +387,7 @@ For a typeclass</h1>
 <li><b>Products are the other instance.</b> <code>tuple&lt;T&amp;...&gt;</code> has the same <code>lend</code> and the opposite assignment (Sums and products). A typeclass that includes assignment in its laws needs to know which it has.</li>
 </ul>
 <p>The Lean model has the first piece: a class holding a pointer keeps value nature and one holding a reference does not (<code>pointer_member_keeps_value_nature</code>), which is R1 against the proxy reading. What it lacks for the rest is in the plan's <a href="plan/reference-parity.md#lean-check">Lean check</a>.</p>
-<h1><a class="anchor" id="autotoc_md254"></a>
+<h1><a class="anchor" id="autotoc_md255"></a>
 The rules, from the model</h1>
 <table class="markdownTable">
 <tr class="markdownTableHead">
@@ -396,21 +413,23 @@ The rules, from the model</h1>
 <tr class="markdownTableRowEven">
 <td class="markdownTableBodyNone">R10 An injection forwards its payload   </td><td class="markdownTableBodyNone"><code>unexpected&lt;G&gt;</code> is an argument, read through its accessor   </td></tr>
 </table>
-<h1><a class="anchor" id="autotoc_md255"></a>
+<h1><a class="anchor" id="autotoc_md256"></a>
 Open points</h1>
 <ul>
 <li><b>The three words.</b> Own, lend and give are used here as: Own makes a copy, Give moves from an owner that is an rvalue, Lend binds. Whether "Own" is the right word for the copy, and whether Give should also name the exit by exception, is not settled.</li>
-<li><b>Lending from an lvalue <code>unexpected&lt;G&gt;</code>.</b> R10 allows it. Nobody keeps an <code>unexpected</code> as an lvalue, so it follows from the uniform rule and has little use. Plan: <code>injection-payload</code>.</li>
-<li><b>Slicing on the exit by exception.</b> Accept and document, or change what a lent error throws. Plan: <code>thrown-error</code>.</li>
-<li><b>The stored error.</b> <code>unexpected&lt;E&gt; unex</code>, or a private holder. Plan: <code>error-storage</code>.</li>
+<li><b>Lending from an lvalue <code>unexpected&lt;G&gt;</code>.</b> Settled, 3 December 2026: R10 allows it, and it is built. Nobody keeps an <code>unexpected</code> as an lvalue, so it follows from the uniform rule and has little use. Plan: <a href="plan/reference-parity.md#injection-payload">injection-payload</a>.</li>
+<li><b>Slicing on the exit by exception.</b> Settled, 3 December 2026: accepted and documented. Plan: <a href="plan/reference-parity.md#thrown-error">thrown-error</a>.</li>
+<li><b>The stored error.</b> Was <code>unexpected&lt;E&gt; unex</code>; is a private holder, <code>error-holder&lt;E&gt; unex</code>, since stage <code>holder</code>. Plan: <code>error-storage</code>.</li>
 <li><b>Assignment.</b> The table is stated for construction. Assignment is conversion followed by copy or move assignment of the wrapper, which rebinds a lent alternative. Whether every assignment <code>expected</code> declares agrees with that reading has not been checked.</li>
 <li>**<code>variant</code>.** Looked at against <code>[variant]</code> as it stands. Nothing is built. The rule for injection, a deleted twin in <code>FUN</code>, and whether the lend between <code>variant</code> types is by position or by type, are not settled.</li>
 <li><b>A lent unit.</b> The model says the lent form of a unit alternative is unit. No wrapper can say that today except by <code>void</code>, and R3 refuses a harmless <code>const monostate&amp;</code>. Whether to state it as a rule, and for which types, is open. It depends on what happens to P0146.</li>
-<li><b>A loan to a parameter.</b> R3 refuses a lend from an owner on its way out. For a parameter that lend is sound, and <code>string_view</code> and <code>function_ref</code> allow it. Whether the rules document states R3 as a choice with a cost, or the wrappers get a second, parameter-only form, is open.</li>
+<li><p class="startli"><b>A loan to a parameter.</b> R3 refuses a lend from an owner on its way out. For a parameter that lend is sound, and <code>string_view</code> and <code>function_ref</code> allow it. Whether the rules document states R3 as a choice with a cost, or the wrappers get a second, parameter-only form, is open.</p>
+<p class="startli">Steve's account of the choice, 3 December 2026. The conversion from a temporary is safe for one particular call stack and unsafe in general, so <code>optional&lt;const T&amp;&gt;</code> and <code>expected&lt;const T&amp;, E&gt;</code> do not automate it: the caller has to spell it out. The handle made from a temporary cannot lend on, cannot safely be copied or stashed, and does not carry over to an asynchronous call, at least not without async scopes. The choice was guided in part by the failures <code>string_view</code> has produced. Lend may be the more principled way to say it: what <code>string_view</code> takes from a temporary is a loan whose term is the full-expression, and nothing in its type says so. To be explored, and formalized if it holds up, once the concepts for <code>expected</code> are settled. It is the same question as "The term of a loan" below.</p>
+</li>
 <li><b>Which equality the laws use.</b> For a typeclass needs a law stated on addresses to see an accidental Own. Whether a handle with deep <code>==</code> and shallow assignment is regular in the sense the typeclass laws assume has not been worked out.</li>
 <li><b>The term of a loan.</b> Stated, and checked by nothing. The Lean object model is where it could be said precisely. See the plan's <a href="plan/reference-parity.md#lean-check">Lean check</a>.</li>
 </ul>
-<h1><a class="anchor" id="autotoc_md256"></a>
+<h1><a class="anchor" id="autotoc_md257"></a>
 Evidence</h1>
 <p>Each line was compiled or run at the commits in the header.</p>
 <p>Precedent, <code>optional&lt;T&amp;&gt;</code>:</p>
@@ -426,12 +445,19 @@ Evidence</h1>
 <li><code>reference_constructs_from_temporary_v&lt;const int&amp;, int&gt;</code> and <code>&lt;const int&amp;, const int&gt;</code> are <code>true</code>.</li>
 <li><code>&lt;const int&amp;, int&amp;&amp;&gt;</code>, <code>&lt;const int&amp;, const int&amp;&amp;&gt;</code> and <code>&lt;const int&amp;, int&amp;&gt;</code> are <code>false</code>.</li>
 </ul>
+<p><code>const</code> and expiring:</p>
+<ul>
+<li><code>std::move</code> of a <code>const X</code> has type <code>const X&amp;&amp;</code>. <code>X&amp;&amp;</code> is not constructible from <code>const X&amp;&amp;</code>, and <code>static_cast&lt;X&amp;&amp;&gt;</code> of a <code>const X</code> is ill-formed.</li>
+<li><code>X a(std::move(cx));</code> with <code>cx</code> a <code>const X</code> runs the copy constructor. With a non-<code>const</code> source it runs the move constructor.</li>
+<li>A handle with constructors from <code>W&amp;</code> and <code>const W&amp;</code> and a deleted one from <code>W&amp;&amp;</code> is constructible from <code>const W&amp;&amp;</code>. Adding a deleted constructor from <code>const W&amp;&amp;</code> is what refuses it.</li>
+<li><code>std::ref</code>, <code>std::cref</code> and <code>std::as_const</code> are not callable with a <code>const int&amp;&amp;</code>.</li>
+</ul>
 <p>The mechanism in miniature, an owner <code>W&lt;T&gt;</code> and a handle <code>W&lt;T&amp;&gt;</code> with the four lend constructors and their deleted twins:</p>
 <ul>
 <li>Written with the test on the template argument, every cell of the table comes out, and <code>W&lt;const int&amp;&gt;</code> is not constructible from <code>W&lt;int&gt;&amp;&amp;</code> or from <code>const W&lt;int&gt;&amp;&amp;</code>.</li>
 <li>Written with the trait on the type the accessor yields, the other cells are unchanged and <code>W&lt;const int&amp;&gt;</code> is constructible from both.</li>
 </ul>
-<p><code>expected</code> at <code>860e981</code>:</p>
+<p><code>expected</code> at <code>860e981</code>, before the lend was built. The lines on lending from an owner, on a mixed source and on <code>unexpected(std::ref(i))</code> describe what was missing. Each now holds the other way, and is checked by <code>tests/beman/expected/expected_borrow.test.cpp</code>:</p>
 <ul>
 <li>Handle from handle works on both sides: <code>expected&lt;const int&amp;, int&gt;</code> from <code>expected&lt;int&amp;, int&gt;&amp;&amp;</code>, and <code>expected&lt;int, const int&amp;&gt;</code> from <code>expected&lt;int, int&amp;&gt;&amp;&amp;</code>.</li>
 <li>No lend from an owner lvalue on either side: <code>expected&lt;int&amp;, int&gt;</code> from <code>expected&lt;int, int&gt;&amp;</code>, <code>expected&lt;int, const int&amp;&gt;</code> from <code>expected&lt;int, int&gt;&amp;</code>, and <code>expected&lt;void, int&amp;&gt;</code> from <code>expected&lt;void, int&gt;&amp;</code> are all not constructible. The last is the case <code>optional&lt;E&amp;&gt;</code> accepts.</li>
@@ -444,7 +470,7 @@ Evidence</h1>
 <li><code>sizeof(bad_expected_access&lt;int&amp;&gt;)</code> compiles. <code>bad_expected_access&lt;int&amp;&gt; b{i};</code> does not.</li>
 <li><code>transform</code> on <code>expected&lt;int, int&amp;&gt;</code>, lvalue or rvalue, returns an <code>expected&lt;long, int&amp;&gt;</code> whose error is the same object. Converting an rvalue <code>expected&lt;int, string&amp;&gt;</code> to <code>expected&lt;int, string&gt;</code> leaves the referent intact. <code>transform</code> on an rvalue <code>expected&lt;int, string&gt;</code> moves the error out.</li>
 </ul>
-<p>Working draft, <code>papers/expected-base.tex</code>: the exposition-only member of <code>expected&lt;T, E&gt;</code> is <code>E unex</code>. D4280's wording has <code>unexpected&lt;E&gt; unex</code>.</p>
+<p>Working draft, <code>papers/expected-base.tex</code>: the exposition-only member of <code>expected&lt;T, E&gt;</code> is <code>E unex</code>. D4280's wording has <code>unexpected&lt;E&gt; unex</code>; the generated wording has <code>error-holder&lt;E&gt; unex</code> since stage <code>holder</code>.</p>
 <p>The standard library, libstdc++ 13.3 at C++23, 3 December 2026. One translation unit of static assertions and a short run; it is not checked in.</p>
 <p>Products:</p>
 <ul>
@@ -475,12 +501,14 @@ Evidence</h1>
 <li><code>reference_constructs_from_temporary_v&lt;const monostate&amp;, monostate&gt;</code> is <code>true</code>.</li>
 </ul>
 <p>Not run here: <code>function_ref</code>, <code>indirect</code> and <code>polymorphic</code>, which libstdc++ 13.3 does not have; anything about <code>std::execution</code>; and the Rust signatures, which are from its documentation.</p>
-<h1><a class="anchor" id="autotoc_md257"></a>
+<h1><a class="anchor" id="autotoc_md258"></a>
 Revisions</h1>
 <ul>
 <li>2026-12-02. First draft.</li>
 <li>2026-12-03. Corrected the refusal test in "One mechanism". The first draft applied <code>reference_constructs_from_temporary_v</code> to the type the accessor yields, which is <code>false</code> for an owner that is an rvalue and would have let the refused cell of the table compile and dangle. Found in review; see the plan's <a href="plan/reference-parity.md#review-findings">Review findings</a>.</li>
-<li>2026-12-03. Carried the model past <code>expected</code>. New sections: Unit, Sums and products, `variant`, Instances already in the library, For a typeclass. The three operations are stated as copy, move and bind done to the held alternative. Open points gain the lent unit, the loan to a parameter, and which equality the laws use. </li>
+<li>2026-12-03. Carried the model past <code>expected</code>. New sections: Unit, Sums and products, `variant`, Instances already in the library, For a typeclass. The three operations are stated as copy, move and bind done to the held alternative. Open points gain the lent unit, the loan to a parameter, and which equality the laws use.</li>
+<li>2026-12-03. The lend is built on both sides, and the injection follows R3's test. "The bias and the injection" and the header of the <code>expected</code> evidence say so.</li>
+<li>2026-12-03. Added What the language can say: <code>X&amp;&amp;</code> is an offer to give, an <code>X&amp;</code> is not an offer to lend, and <code>const X&amp;&amp;</code> announces a departure with nothing on offer, which is what a deleted <code>const&amp;&amp;</code> overload is for. </li>
 </ul>
 </div></div><!-- contents -->
 </div><!-- PageDoc -->

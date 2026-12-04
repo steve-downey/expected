@@ -127,7 +127,8 @@ constexpr const E &amp;&amp;&#160;</td><td class="memItemRight" valign="bottom">
 </table>
 <a name="details" id="details"></a><h2 class="groupheader">Detailed Description</h2>
 <div class="textblock"><div class="compoundTemplParams">template&lt;class E&gt;<br />
-class beman::expected::bad_expected_access&lt; E &gt;</div><p>The class template <code><a class="el" href="classbeman_1_1expected_1_1bad__expected__access.html">bad_expected_access</a></code> defines the type of objects thrown as exceptions to report the situation where an attempt is made to access the value of an <code>expected&lt;T, E&gt;</code> object for which <code>has_value()</code> is <code>false</code>. </p>
+class beman::expected::bad_expected_access&lt; E &gt;</div><p>The class template <code><a class="el" href="classbeman_1_1expected_1_1bad__expected__access.html">bad_expected_access</a></code> defines the type of objects thrown as exceptions to report the situation where an attempt is made to access the value of an <code>expected&lt;T, E&gt;</code> object for which <code>has_value()</code> is <code>false</code>.</p>
+<p>\begin{note} <code>value()</code> of an <code>expected</code> whose error type is an lvalue reference throws a <code><a class="el" href="classbeman_1_1expected_1_1bad__expected__access.html">bad_expected_access</a></code> of the referenced type, without its cv-qualification, holding a copy of the error. \end{note} </p>
 </div><h2 class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="ab33728a313e76fe1fc6768768ba84658" name="ab33728a313e76fe1fc6768768ba84658"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ab33728a313e76fe1fc6768768ba84658">&#9670;&#160;</a></span>bad_expected_access()</h2>

@@ -116,11 +116,11 @@ What was done</h2>
 <tr class="markdownTableHead">
 <th class="markdownTableHeadNone">Template   </th><th class="markdownTableHeadNone">Value storage   </th><th class="markdownTableHeadNone">Error storage    </th></tr>
 <tr class="markdownTableRowOdd">
-<td class="markdownTableBodyNone"><code>expected&lt;T, E&gt;</code> (primary)   </td><td class="markdownTableBodyNone"><code>union { T val_; unexpected&lt;E&gt; unex_; }</code> + bool   </td><td class="markdownTableBodyNone"><code>unexpected&lt;E&gt;</code> (pointer when <code>E</code> is <code>E&amp;</code>)    </td></tr>
+<td class="markdownTableBodyNone"><code>expected&lt;T, E&gt;</code> (primary)   </td><td class="markdownTableBodyNone"><code>union { T val_; detail::error_holder&lt;E&gt; unex_; }</code> + bool   </td><td class="markdownTableBodyNone"><code>error_holder&lt;E&gt;</code> (pointer when <code>E</code> is <code>E&amp;</code>)    </td></tr>
 <tr class="markdownTableRowEven">
-<td class="markdownTableBodyNone"><code>expected&lt;void, E&gt;</code>   </td><td class="markdownTableBodyNone"><code>union { unexpected&lt;E&gt; unex_; }</code> + bool   </td><td class="markdownTableBodyNone"><code>unexpected&lt;E&gt;</code>    </td></tr>
+<td class="markdownTableBodyNone"><code>expected&lt;void, E&gt;</code>   </td><td class="markdownTableBodyNone"><code>union { detail::error_holder&lt;E&gt; unex_; }</code> + bool   </td><td class="markdownTableBodyNone"><code>error_holder&lt;E&gt;</code>    </td></tr>
 <tr class="markdownTableRowOdd">
-<td class="markdownTableBodyNone"><code>expected&lt;T&amp;, E&gt;</code>   </td><td class="markdownTableBodyNone"><code>union { T* val_; unexpected&lt;E&gt; unex_; }</code> + bool   </td><td class="markdownTableBodyNone"><code>unexpected&lt;E&gt;</code>    </td></tr>
+<td class="markdownTableBodyNone"><code>expected&lt;T&amp;, E&gt;</code>   </td><td class="markdownTableBodyNone"><code>union { T* val_; detail::error_holder&lt;E&gt; unex_; }</code> + bool   </td><td class="markdownTableBodyNone"><code>error_holder&lt;E&gt;</code>    </td></tr>
 <tr class="markdownTableRowEven">
 <td class="markdownTableBodyNone"><code>unexpected&lt;E&gt;</code>   </td><td class="markdownTableBodyNone">—   </td><td class="markdownTableBodyNone"><code>E</code> by value    </td></tr>
 <tr class="markdownTableRowOdd">
@@ -135,7 +135,7 @@ The argument for the current approach</h2>
 <ul>
 <li>Standard library implementations (libstdc++, libc++, MSVC STL) use flat specializations for <code>optional</code> and <code>expected</code>. Inheritance-based factoring produces incomprehensible error messages.</li>
 <li>Each specialization can be read and audited independently against whatever future standard wording emerges.</li>
-<li>When constraints differ subtly between templates (and they do — <code>T&amp;</code> doesn't need <code>is_nothrow_move_constructible</code> checks, and a reference <code>E</code> accepts <code>unexpected&lt;G&gt;</code> construction only when <code>G</code> is itself a reference), a shared base must either disable features via SFINAE or push complexity into the base, which hides it rather than removing it.</li>
+<li>When constraints differ subtly between templates (and they do — <code>T&amp;</code> doesn't need <code>is_nothrow_move_constructible</code> checks, and a reference <code>E</code> accepts <code>unexpected&lt;G&gt;</code> construction only when <code>E</code> can bind to its error without dangling), a shared base must either disable features via SFINAE or push complexity into the base, which hides it rather than removing it.</li>
 </ul>
 <h2><a class="anchor" id="autotoc_md161"></a>
 The argument against</h2>
@@ -183,23 +183,27 @@ What to discuss</h2>
 </ul>
 <hr  />
 <h1><a class="anchor" id="autotoc_md174"></a>
-Decision 4: &lt;tt&gt;unexpected&lt;G&gt;&lt;/tt&gt; Construction for &lt;tt&gt;E&amp;&lt;/tt&gt; Specializations — Allowed Only When &lt;tt&gt;G&lt;/tt&gt; Is a Reference</h1>
+Decision 4: &lt;tt&gt;unexpected&lt;G&gt;&lt;/tt&gt; Construction for &lt;tt&gt;E&amp;&lt;/tt&gt; Specializations — Bind to What the &lt;tt&gt;unexpected&lt;/tt&gt; Yields, Unless It Would Dangle</h1>
 <h2><a class="anchor" id="autotoc_md175"></a>
 What was done</h2>
-<p>For <code>expected&lt;T, E&amp;&gt;</code>, <code>expected&lt;T&amp;, E&amp;&gt;</code>, and <code>expected&lt;void, E&amp;&gt;</code>, construction from <code>unexpected&lt;G&gt;</code> is allowed <b>only when <code>G</code> is itself a reference</b> (i.e. from <code>unexpected&lt;E&amp;&gt;</code>), and <code>= delete</code>d when <code>G</code> is a value type. Rebinding assignment from <code>unexpected&lt;E&amp;&gt;</code> is now supported alongside construction, following the same reference-<code>G</code>-only rule.</p>
+<p>For <code>expected&lt;T, E&amp;&gt;</code>, <code>expected&lt;T&amp;, E&amp;&gt;</code>, and <code>expected&lt;void, E&amp;&gt;</code>, construction and rebinding assignment from <code>unexpected&lt;G&gt;</code> bind <code>E&amp;</code> to what <code>std::forward&lt;Src&gt;(u).error()</code> yields. There is one overload for each value category of the <code>unexpected</code>, and each is <code>= delete</code>d when <code>E&amp;</code> cannot bind to what that category yields without dangling. The test is <code>reference_constructs_from_temporary_v&lt;E, GF&gt;</code> (Decision 5), with <code>GF</code> being <code>G&amp;</code>, <code>const G&amp;</code>, <code>G</code> or <code>const G</code>.</p>
 <div class="fragment"><div class="line"><span class="keywordtype">int</span> err = 42;</div>
-<div class="line">expected&lt;int, int&amp;&gt; a(unexpect, err);           <span class="comment">// OK: unexpect_t ctor takes an lvalue</span></div>
-<div class="line">expected&lt;int, int&amp;&gt; b(unexpected&lt;int&amp;&gt;(err));    <span class="comment">// OK: source holds a reference to external err</span></div>
-<div class="line">expected&lt;int, int&amp;&gt; c(unexpected(42));           <span class="comment">// ERROR: deleted — value G would dangle</span></div>
+<div class="line">expected&lt;int, int&amp;&gt; a(unexpect, err);                 <span class="comment">// OK: unexpect_t ctor takes an lvalue</span></div>
+<div class="line">expected&lt;int, int&amp;&gt; b(unexpected&lt;int&amp;&gt;(err));          <span class="comment">// OK: source holds a reference to external err</span></div>
+<div class="line">expected&lt;int, int&amp;&gt; c(unexpected(42));                 <span class="comment">// ERROR: deleted — an rvalue that owns its error</span></div>
+<div class="line">unexpected&lt;int&gt; u(7);</div>
+<div class="line">expected&lt;int, int&amp;&gt; d(u);                              <span class="comment">// OK: binds to the error inside u, an lvalue</span></div>
+<div class="line">expected&lt;int, int&amp;&gt; e(unexpected(std::ref(err)));      <span class="comment">// OK: reference_wrapper is itself a handle</span></div>
 </div><!-- fragment --><h2><a class="anchor" id="autotoc_md176"></a>
 Why</h2>
-<p><code>unexpected&lt;E&amp;&gt;</code> stores a <em>pointer</em> to an external object, so binding <code>E&amp;</code> to its <code>error()</code> cannot dangle regardless of the source's value category (even a temporary <code>unexpected&lt;int&amp;&gt;</code> refers to something external). <code>unexpected&lt;G&gt;</code> for a <em>value</em> <code>G</code> owns its <code>G</code>, so binding <code>E&amp;</code> to it dangles the moment the (typically temporary) <code>unexpected</code> is destroyed — that overload stays deleted.</p>
-<p>This supersedes the original blanket deletion ("Option A"): the earlier design deleted <em>all</em> <code>unexpected&lt;G&gt;</code> construction for reference <code>E</code>, which also rejected the safe <code>unexpected&lt;E&amp;&gt;</code> case. The current rule ("Option B") accommodates that safe case, consistent with the WG21 view that reasonably-safe uses should work. The dangling guard is <code>reference_constructs_from_temporary_v</code> (Decision 5), reliable now that GCC 13 — which provides the builtin — is the baseline.</p>
+<p><code>unexpected&lt;G&gt;</code> is not an alternative of <code>expected</code>. It is the argument that says "this is the error", and it is held to the rule every other source is held to (rules R3, R4 and R10 of <code>docs/reference-semantics.md</code>). An <code>unexpected&lt;E&amp;&gt;</code> stores a <em>pointer</em> to an external object, so it lends in any value category. An <code>unexpected&lt;G&gt;</code> for a <em>value</em> <code>G</code> owns its <code>G</code>: as an lvalue it can lend it, and as an rvalue it is on its way out and cannot.</p>
+<p>This supersedes two earlier rules. The original blanket deletion ("Option A") deleted <em>all</em> <code>unexpected&lt;G&gt;</code> construction for reference <code>E</code>. The rule after it ("Option B") allowed a reference <code>G</code> only, which was stricter than the value side and stricter than the <code>unexpect</code> constructor: <code>(unexpect, std::ref(i))</code> was accepted and <code>unexpected(std::ref(i))</code> was deleted. The current rule is the plan's decision <a href="plan/reference-parity.md#injection-payload">injection-payload</a>, of 3 December 2026.</p>
 <h2><a class="anchor" id="autotoc_md177"></a>
 What to discuss</h2>
 <ul>
-<li><b>Assignment symmetry.</b> Rebinding <em>assignment</em> from <code>unexpected&lt;E&amp;&gt;</code> (<code>e = unexpected&lt;int&amp;&gt;(g)</code>) is now supported alongside construction, with the same reference-<code>G</code>-only rule (value <code>G</code> and const-drop are rejected). Its body repoints <code>unex_</code> via <code>construct_at</code> rather than <code>unex_.error() = …</code> (which would mutate the old pointee), and copies the pointer with no move — see the move-steal hazard in Decision 11.</li>
-<li><b>The value-<code>G</code> cliff.</b> <code>expected&lt;T,E&amp;&gt;(unexpected&lt;int&amp;&gt;(g))</code> works; <code>expected&lt;T,E&amp;&gt;(unexpected(42))</code> does not. The distinction (reference vs. value <code>G</code>) is principled but still a likely FAQ; the <code>= delete</code> diagnostic should name it.</li>
+<li><b>The lvalue case has little use.</b> Nobody keeps an <code>unexpected</code>. The case is there so that the rule has no exception, not because it is wanted.</li>
+<li><b>The rvalue cliff.</b> <code>expected&lt;T,E&amp;&gt;(unexpected&lt;int&amp;&gt;(g))</code> works; <code>expected&lt;T,E&amp;&gt;(unexpected(42))</code> does not. The second is still the likely FAQ, because <code>unexpected(x)</code> decays and owns a copy; the <code>= delete</code> diagnostic names it.</li>
+<li><b>Assignment.</b> Rebinding assignment follows the same rule. Its body repoints <code>unex_</code> via <code>construct_at</code> rather than <code>unex_.error() = …</code> (which would mutate the old pointee), and copies the pointer with no move — see the move-steal hazard in Decision 11.</li>
 </ul>
 <hr  />
 <h1><a class="anchor" id="autotoc_md179"></a>
