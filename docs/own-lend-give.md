@@ -221,8 +221,10 @@ constructor do, or it is a deleted overload, as for `ref`, `cref` and
 
 ## What a lender warrants
 
-Lend has no type, so a lent alternative is a promise made by whoever wrote
-the wrapper. This is what is promised, for every value of the type.
+Lend has no type, so that an alternative is lent is something the author
+of the wrapper certifies. "Warrant" is meant in that sense: an assurance
+that a fact about the type is true, not a promise of an outcome. These are
+the facts, for every value of the type.
 
 - **The referent's lifetime is not the wrapper's.** Destroying the
   wrapper, moving from it or assigning to it invalidates no reference
@@ -265,7 +267,7 @@ What that gives, read against the rest of this document.
   [Instances already in the library](#instances-already-in-the-library):
   what makes an alternative lent is who owns the object, and not how the
   wrapper stores it.
-- **It is the first line of the warrant, turned round.** A lender promises
+- **It is the first line of the warrant, turned round.** A lender warrants
   that its destructor does not reach the referent. An owner is what does.
 - **It is why lending has to be declared.** What a destructor destroys is
   in its body and not in the type. `unique_ptr<T>` and `T*` hold the same
