@@ -234,7 +234,8 @@ every value of the type.
   wrapper, moving from it or assigning to it invalidates no reference
   already read from it.
 - **A copy is as good as the original.** A reference read from a copy of
-  the wrapper is the one the original would have yielded.
+  the wrapper is the one the original would have yielded. That holds for
+  a mutable referent too: a mutable loan is shared.
 - **An rvalue reads as an lvalue.** A wrapper that does not own an object
   cannot give leave to move from it.
 
@@ -984,25 +985,31 @@ deliberate.
   is the right word for the copy, when "owned" is also a kind of
   alternative, and whether Give should also name the exit by exception,
   is not settled.
-- **What owning is.** [What owns](#what-owns) offers "what its destructor
-  destroys". Shared owners, and whether the definition should be on
-  objects or on alternatives, are not worked out. A Lean model needs it
-  first, since every other term is stated against it.
+- **What owning is.** Settled, 4 December 2026: what an object owns is
+  what its destructor destroys, said of objects. A wrapper owns an
+  alternative when the wrapper object owns the object the alternative
+  holds. Shared owners are left out, and the definition still needs a
+  word for owning jointly. Lean plan:
+  [owning-definition](https://github.com/steve-downey/overload/blob/ccr-2a666569-5tbcud/docs/decisions.md#owning-definition).
 - **The special cases of literal references.** To be called out and
   modelled, one at a time, as what they are: rules the language has for
   references that follow from no account of what a reference is. Lifetime
   extension is the first, an owning reference with the type of a lending
-  one. A model can take the rebinding reference as its primitive, a
-  pointer object with an authored read, and state each of these as an
+  one. The model takes the rebinding reference as its primitive, a
+  pointer object with an authored read, and states each of these as an
   exception to it, so that what is principled and what is special are
-  kept apart. The list has not been made.
+  kept apart. A literal reference is a binding there and not an object. A
+  first list is made and is not known to be complete:
+  [reference-special-cases](https://github.com/steve-downey/overload/blob/ccr-2a666569-5tbcud/docs/decisions.md#reference-special-cases).
 - **A mutable lender that can be copied.** `optional<T&>` is one. "A copy
   is as good as the original" is in the warrant, and for a mutable
   referent it is the part with no [accounting](#the-accounting) behind it:
-  two handles can each write, and neither knows of the other. Whether the
-  warrant should be weaker for a mutable loan, or the model says outright
-  that a mutable loan is shared and not exclusive, is open. It is the
-  first case to put to a Lean model.
+  two handles can each write, and neither knows of the other. Settled, 4
+  December 2026: a mutable loan is shared and not exclusive, and the model
+  says so outright. The warrant stands as written, since it never
+  warranted exclusivity. That the ledger does not balance for it is a
+  finding about the ledger. Lean plan:
+  [loan-ledger](https://github.com/steve-downey/overload/blob/ccr-2a666569-5tbcud/docs/decisions.md#loan-ledger).
 - **A wrapper over `X&&`.** It would give and not lend. The standard's
   precedents for the read disagree: `move_iterator` yields `X&&` whatever
   its own value category, and `tuple<X&&>` yields `X&` from an lvalue
@@ -1069,6 +1076,10 @@ deliberate.
   needs a law stated on addresses to see an accidental Own. Whether a
   handle with deep `==` and shallow assignment is regular in the sense the
   typeclass laws assume has not been worked out.
+- **The Lean plan.** Written, 4 December 2026, as
+  [phase 17, owning and lending](https://github.com/steve-downey/overload/blob/ccr-2a666569-5tbcud/docs/plan.md#phase-17-owning-and-lending),
+  in steve-downey/overload. It is on a working branch, and the links here
+  move when it lands. Nothing is built.
 - **The term of a loan.** Stated, and checked by nothing. The Lean object
   model is where it could be said precisely, and the ledger of
   [The accounting](#the-accounting) is a candidate for how: a loan is an
@@ -1265,3 +1276,5 @@ Rust signatures, which are from its documentation.
   own by lifetime extension.
 - 2026-12-04. What "warrant" means: certifying a fact, with the fault on
   the one who certified it when it is false.
+- 2026-12-04. Open points settled with the Lean plan: owning is on
+  objects, and a mutable loan is shared. The plan is linked.
