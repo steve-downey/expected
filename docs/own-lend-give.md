@@ -302,9 +302,11 @@ Where it needs care.
   keep to one side of the definition: a `const X&` bound to a temporary,
   as a local or as a member of an aggregate, extends its lifetime, and the
   temporary is destroyed when the reference goes. That reference owns. One
-  bound to an lvalue does not, and the type is the same. A rebinding
-  reference is the part of this that can be stated, because what it holds
-  is an object.
+  bound to an lvalue does not, and the type is the same. Steve on
+  lifetime extension: it is a pragmatic choice, and everything was worse
+  without it, but it is not well founded. It is one more special case
+  because references are magic. A rebinding reference is the part of this
+  that can be stated, because what it holds is an object.
 - **Nothing owns a temporary by name.** The full-expression destroys it.
   That is the owner on its way out, and the reason it can give and cannot
   lend.
@@ -979,6 +981,14 @@ deliberate.
   destroys". Shared owners, and whether the definition should be on
   objects or on alternatives, are not worked out. A Lean model needs it
   first, since every other term is stated against it.
+- **The special cases of literal references.** To be called out and
+  modelled, one at a time, as what they are: rules the language has for
+  references that follow from no account of what a reference is. Lifetime
+  extension is the first, an owning reference with the type of a lending
+  one. A model can take the rebinding reference as its primitive, a
+  pointer object with an authored read, and state each of these as an
+  exception to it, so that what is principled and what is special are
+  kept apart. The list has not been made.
 - **A mutable lender that can be copied.** `optional<T&>` is one. "A copy
   is as good as the original" is in the warrant, and for a mutable
   referent it is the part with no [accounting](#the-accounting) behind it:
