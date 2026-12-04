@@ -631,6 +631,53 @@ Whether any of these is an important part for own, lend and give is not
 known. The first is the likely one, where a handle is compared or hashed
 by address, and it touches [which equality the laws use](#open-points).
 
+Steve, on the order of pointers, the same day and not settled. For
+pointers both orders are wanted: a partial order and a total one. A way
+out might be that `void*` is special and totally ordered, and any other
+pointer is only partially ordered, so that some pointers with the same
+number are not comparable. There are architectures where that is true of
+the machine, CHERI among them. This is open research within the abstract
+model of C++, and it is where `std::launder` and
+`std::start_lifetime_as` are growing from.
+
+What follows was drawn from that in the session and has not been
+confirmed.
+
+- **The Standard has both orders already, as two relations.** The
+  built-in `<` on pointers is partial: it is specified within one array
+  or among the members of one object, and otherwise unspecified
+  ([expr.rel]/4). `std::less<T*>` is an implementation-defined strict
+  total order that agrees with `<` where `<` says anything
+  ([comparisons.general]/2). Equality has the same seam: a pointer one
+  past the end of one object against a pointer to another complete
+  object is unspecified ([expr.eq]/4), which is two places and perhaps
+  one number.
+- **What is missing is a type for each.** A `T*` denotes a place, and
+  places are partially ordered, by position within one object. A `void*`
+  denotes memory, which is a number and totally ordered. From `T*` to
+  `void*` is the map from places to memory, and it forgets. Back from
+  `void*` to `T*` is where that map has no inverse, and that is where
+  `std::launder` and `std::start_lifetime_as` sit: one recovers a place
+  that is there, the other makes one.
+- **C++ is not there today.** A `void*` still carries which object it
+  came from, since converting it back gives the original. What is only a
+  number is `uintptr_t`, and provenance through integers is the hard
+  part of the research.
+- **CHERI suggests three levels and not two.** A capability has an
+  address, bounds and a tag. Two with one address can differ in the
+  rest, and exact comparison tells them apart where comparison of
+  addresses does not. So: place, capability, address, and `void*` may
+  belong in the middle.
+- **The Lean model has neither order.** A pointer holds the identity of
+  an object and two are compared for identity alone. The partial order
+  would come easily, since the model knows subobjects and positions. The
+  total one would be over region and offset, which is where an
+  implementation-defined choice comes in.
+- **Own, lend and give need identity and not order.** Each asks only
+  whether this is the same place. Order comes in through a consumer, a
+  handle used as a key or hashed, so it stays at the edge, with
+  [which equality the laws use](#open-points).
+
 ### State and time
 
 Steve, thinking aloud, 4 December 2026. Not a settled position.
@@ -1555,6 +1602,9 @@ Rust signatures, which are from its documentation.
 - 2026-12-04. [Values and places](#values-and-places), at its end:
   places and physical memory are probably not isomorphic, where the Lean
   model already says so, and what that leaves out.
+- 2026-12-04. The same section, after that: the order of pointers,
+  partial for a place and total for memory, with `void*` as the special
+  case.
 - 2026-12-04. [State and time](#state-and-time): a run as the function
   over time, and ask the accessor as a definition by observation. A place
   reused is noted under Open points, for later.
