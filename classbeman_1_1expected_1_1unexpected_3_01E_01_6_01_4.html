@@ -119,11 +119,11 @@ constexpr&#160;</td><td class="memItemRight" valign="bottom"><b>unexpected</b> (
 requires (!std::is_same_v&lt;std::remove_cvref_t&lt;G&gt;, <a class="el" href="classbeman_1_1expected_1_1unexpected.html">unexpected</a>&gt; &amp;&amp; !std::is_same_v&lt;std::remove_cvref_t&lt;G&gt;, std::in_place_t&gt; &amp;&amp; std::is_constructible_v&lt;E&amp;, G&amp;&amp;&gt; &amp;&amp; !detail::reference_constructs_from_temporary_v&lt;E&amp;, G&gt;)</td></tr>
 <tr class="memitem:a44dafd23b36dc3f5bbf21c2af0deb245"><td class="memTemplItemLeft" align="right" valign="top">constexpr&#160;</td><td class="memTemplItemRight" valign="bottom"><a class="el" href="classbeman_1_1expected_1_1unexpected_3_01E_01_6_01_4.html#a44dafd23b36dc3f5bbf21c2af0deb245">unexpected</a> (G &amp;&amp;e) noexcept</td></tr>
 <tr class="separator:a44dafd23b36dc3f5bbf21c2af0deb245"><td class="memSeparator" colspan="2">&#160;</td></tr>
-<tr class="memitem:af6148211a337706a8e5ea0b60a2c9a53"><td class="memTemplParams" colspan="2"><a id="af6148211a337706a8e5ea0b60a2c9a53" name="af6148211a337706a8e5ea0b60a2c9a53"></a>
+<tr class="memitem:a2445c6b023e6b0c5ebbd9aca0fed0a23"><td class="memTemplParams" colspan="2"><a id="a2445c6b023e6b0c5ebbd9aca0fed0a23" name="a2445c6b023e6b0c5ebbd9aca0fed0a23"></a>
 template&lt;class G &gt; <br />
-requires (detail::reference_constructs_from_temporary_v&lt;E&amp;, G&gt;)</td></tr>
-<tr class="memitem:af6148211a337706a8e5ea0b60a2c9a53"><td class="memTemplItemLeft" align="right" valign="top">constexpr&#160;</td><td class="memTemplItemRight" valign="bottom"><b>unexpected</b> (G &amp;&amp;)</td></tr>
-<tr class="separator:af6148211a337706a8e5ea0b60a2c9a53"><td class="memSeparator" colspan="2">&#160;</td></tr>
+requires (!std::is_same_v&lt;std::remove_cvref_t&lt;G&gt;, <a class="el" href="classbeman_1_1expected_1_1unexpected.html">unexpected</a>&gt; &amp;&amp; !std::is_same_v&lt;std::remove_cvref_t&lt;G&gt;, std::in_place_t&gt; &amp;&amp; detail::reference_constructs_from_temporary_v&lt;E&amp;, G&gt;)</td></tr>
+<tr class="memitem:a2445c6b023e6b0c5ebbd9aca0fed0a23"><td class="memTemplItemLeft" align="right" valign="top">constexpr&#160;</td><td class="memTemplItemRight" valign="bottom"><b>unexpected</b> (G &amp;&amp;)</td></tr>
+<tr class="separator:a2445c6b023e6b0c5ebbd9aca0fed0a23"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:af153eb86c878e2782a582fbb5455d7c7"><td class="memTemplParams" colspan="2"><a id="af153eb86c878e2782a582fbb5455d7c7" name="af153eb86c878e2782a582fbb5455d7c7"></a>
 template&lt;class G &gt; <br />
 requires (!std::is_same_v&lt;std::remove_cvref_t&lt;G&gt;, <a class="el" href="classbeman_1_1expected_1_1unexpected.html">unexpected</a>&gt; &amp;&amp; !std::is_same_v&lt;std::remove_cvref_t&lt;G&gt;, std::in_place_t&gt; &amp;&amp; !std::is_constructible_v&lt;E&amp;, G&amp;&amp;&gt; &amp;&amp; !detail::reference_constructs_from_temporary_v&lt;E&amp;, G&gt;)</td></tr>
@@ -192,13 +192,12 @@ requires (!std::is_same_v&lt;std::remove_cvref_t&lt;G&gt;, <a class="el" href="c
 </div><div class="memdoc">
 <dl class="section user"><dt>Constraints:</dt><dd><ul>
 <li><code>is_same_v&lt;remove_cvref_t&lt;G&gt;, unexpected&gt;</code> is <code>false</code>, </li>
-<li><code>is_same_v&lt;remove_cvref_t&lt;G&gt;, in_place_t&gt;</code> is <code>false</code>, </li>
-<li><code>is_constructible_v&lt;E&amp;, G&gt;</code> is <code>true</code>, and </li>
-<li><code>reference_constructs_from_temporary_v&lt;E&amp;, G&gt;</code> is <code>false</code>. </li>
+<li><code>is_same_v&lt;remove_cvref_t&lt;G&gt;, in_place_t&gt;</code> is <code>false</code>, and </li>
+<li><code>is_constructible_v&lt;E&amp;, G&gt;</code> is <code>true</code>. </li>
 </ul>
 </dd></dl>
 <dl class="section user"><dt>Effects:</dt><dd>Initializes <code>unex</code> with <code>addressof(static_cast&lt;E&amp;&gt;(std::forward&lt;G&gt;(e)))</code>. </dd></dl>
-<dl class="section remark"><dt>Remarks</dt><dd>A constructor for which <code>reference_constructs_from_temporary_v&lt;E&amp;, G&gt;</code> is <code>true</code> — one that would bind <code>E&amp;</code> to a temporary — is defined as deleted. </dd></dl>
+<dl class="section remark"><dt>Remarks</dt><dd>This constructor is defined as deleted if <code>reference_constructs_from_temporary_v&lt;E&amp;, G&gt;</code> is <code>true</code>. </dd></dl>
 
 </div>
 </div>
@@ -240,8 +239,9 @@ requires (std::is_constructible_v&lt;E&amp;, G&amp;&amp;&gt; &amp;&amp; !detail:
   </tr>
 </table>
 </div><div class="memdoc">
-<dl class="section user"><dt>Constraints:</dt><dd><code>is_constructible_v&lt;E&amp;, G&gt;</code> is <code>true</code> and <code>reference_constructs_from_temporary_v&lt;E&amp;, G&gt;</code> is <code>false</code>. </dd></dl>
+<dl class="section user"><dt>Constraints:</dt><dd><code>is_constructible_v&lt;E&amp;, G&gt;</code> is <code>true</code>. </dd></dl>
 <dl class="section user"><dt>Effects:</dt><dd>Initializes <code>unex</code> with <code>addressof(static_cast&lt;E&amp;&gt;(std::forward&lt;G&gt;(e)))</code>. </dd></dl>
+<dl class="section remark"><dt>Remarks</dt><dd>This constructor is defined as deleted if <code>reference_constructs_from_temporary_v&lt;E&amp;, G&gt;</code> is <code>true</code>. </dd></dl>
 
 </div>
 </div>
