@@ -159,7 +159,7 @@ Under `#if defined(BEMAN_EXPECTED_HARDENED)`:
 
 Every converting constructor/assignment from `expected<U, G>` or `unexpected<G>` must build the target value/error by **moving the wrapper, then accessing** — `*std::move(rhs)`, `std::move(rhs).error()`, `std::move(e).error()` — never by **accessing, then moving** — `std::move(*rhs)`, `std::move(rhs.error())`, `std::move(e.error())`.
 
-The deref-then-move form is a defect for reference specializations: the accessor is shallow and returns a reference to an **external** object, and the `std::move` then steals from it — the `boost::optional<T&>` move-steal bug. Both forms compile and are **indistinguishable by eye**, so verify by behavior, not inspection:
+The deref-then-move form is a defect for reference specializations: the accessor is shallow and returns a reference to an **external** object, and the `std::move` then steals from it — the `boost::optional<T&>` move-steal bug, which was in its converting constructor through Boost 1.90 ([appendix](own-lend-give.md#appendix-the-stolen-referent)). Both forms compile and are **indistinguishable by eye**, so verify by behavior, not inspection:
 - `std::string s="bar"; expected<std::string&,int> r{s}; expected<std::string,int> o{std::move(r)};` must leave `s == "bar"` (copied, not stolen). Same for the error axis (`expected<int,std::string&>` → `expected<int,std::string>`) and for `unexpected<E&>` sources, on both construction and assignment.
 - A genuine value source (`expected<std::string,int>`/`unexpected<std::string>` rvalue) must **still move** (source left empty).
 
