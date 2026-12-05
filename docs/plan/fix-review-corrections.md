@@ -19,31 +19,22 @@ Fix four issues identified in the PR #57 code review:
 
 ### expected.hpp
 
-**Issue 1:** Replace `unexpected<G>` constructors (lines 3908-3922) with
-unconditionally deleted overloads matching `expected<T, E&>` and
-`expected<T&, E&>`. Add deleted `operator=(unexpected<G>&)` overloads
-after `operator=(expected&&)`.
+**Issue 1:** Replace `unexpected<G>` constructors (lines 3908-3922) with unconditionally deleted overloads matching `expected<T, E&>` and `expected<T&, E&>`.
+Add deleted `operator=(unexpected<G>&)` overloads after `operator=(expected&&)`.
 
-**Issue 2 (investigated, no change):** The fallback
-`reference_constructs_from_temporary_v` concept is correct for how it is
-used. All constructor templates use forwarding references (U&&); lvalues
-deduce U=T& (reference type), skipping the problematic disjunct 1.
+**Issue 2 (investigated, no change):** The fallback `reference_constructs_from_temporary_v` concept is correct for how it is used.
+All constructor templates use forwarding references (U&&); lvalues deduce U=T& (reference type), skipping the problematic disjunct 1.
 Rvalues deduce U=T (non-reference), correctly triggering deletion.
 GCC 11/12 hit the fallback and all CI checks pass.
 
-**Issue 3:** `expected<T&, E>::value() &&` static_assert changed from
-`is_copy_constructible_v<E> && is_move_constructible_v<E>` to just
-`is_move_constructible_v<E>` (throw uses std::move). `expected<void,
-E&>::value() &&` changed to just `is_copy_constructible_v<E>` (throw
-copies, no std::move).
+**Issue 3:** `expected<T&, E>::value() &&` static_assert changed from `is_copy_constructible_v<E> && is_move_constructible_v<E>` to just `is_move_constructible_v<E>` (throw uses std::move).
+`expected<void, E&>::value() &&` changed to just `is_copy_constructible_v<E>` (throw copies, no std::move).
 
-**Issue 4:** Removed `requires std::is_lvalue_reference_v<T&>` from the
-`expected<T&, E>` partial specialization declaration. Always true by
-construction.
+**Issue 4:** Removed `requires std::is_lvalue_reference_v<T&>` from the `expected<T&, E>` partial specialization declaration.
+Always true by construction.
 
-**Issue 5:** Swapped `expected<void, E&>` member declaration order to
-`bool has_val_; E* unex_ptr_;` matching all other specializations. Fixed
-initializer-list order in default and in_place_t constructors.
+**Issue 5:** Swapped `expected<void, E&>` member declaration order to `bool has_val_; E* unex_ptr_;` matching all other specializations.
+Fixed initializer-list order in default and in_place_t constructors.
 
 ### New test files
 
@@ -52,8 +43,7 @@ initializer-list order in default and in_place_t constructors.
 
 ### CMakeLists.txt
 
-Two new `add_fail_test()` entries with regex patterns matching the
-existing `expected_ref_e_construct_from_unexpected_fail` pattern.
+Two new `add_fail_test()` entries with regex patterns matching the existing `expected_ref_e_construct_from_unexpected_fail` pattern.
 
 ## Verification
 

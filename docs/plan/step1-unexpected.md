@@ -8,16 +8,14 @@
 
 ## Goal
 
-Implement the `unexpected<E>` class template per [expected.unexpected] in the
-C++ standard. This is the wrapper type that holds error values for storage in
-`expected` objects.
+Implement the `unexpected<E>` class template per [expected.unexpected] in the C++ standard.
+This is the wrapper type that holds error values for storage in `expected` objects.
 
 ## Context for Executing Agent
 
-The file `include/beman/expected/unexpected.hpp` already exists with the full
-specification as a comment block (lines 6-49). The namespace `beman::expected`
-exists but is empty. Your job is to write the actual class template inside
-that namespace.
+The file `include/beman/expected/unexpected.hpp` already exists with the full specification as a comment block (lines 6-49).
+The namespace `beman::expected` exists but is empty.
+Your job is to write the actual class template inside that namespace.
 
 ### Key files
 
@@ -70,16 +68,14 @@ namespace std {
 
 Per [expected.un.cons]:
 - `template<class Err = E> constexpr explicit unexpected(Err&&)`:
-  - Constraint: `!is_same_v<remove_cvref_t<Err>, unexpected>` and
-    `!is_same_v<remove_cvref_t<Err>, in_place_t>`
+  - Constraint: `!is_same_v<remove_cvref_t<Err>, unexpected>` and `!is_same_v<remove_cvref_t<Err>, in_place_t>`
   - Mandates: `is_constructible_v<E, Err>`
 
 ### Constraints on E
 
 Per [expected.un.general] para 2:
 - `E` shall be a valid value type for `unexpected`
-- `E` shall not be a non-object type, an array type, a specialization of
-  `unexpected`, or a cv-qualified type
+- `E` shall not be a non-object type, an array type, a specialization of `unexpected`, or a cv-qualified type
 
 ## Deliverables
 
@@ -97,8 +93,7 @@ Per [expected.un.general] para 2:
    - `swap()` member and friend
    - `operator==` with same and different E types
    - CTAD: `unexpected u(42);` deduces `unexpected<int>`
-   - Verify constraint: `unexpected` should not be constructible from
-     another `unexpected` via the converting constructor (it should use copy/move)
+   - Verify constraint: `unexpected` should not be constructible from another `unexpected` via the converting constructor (it should use copy/move)
 
 ## Procedure
 

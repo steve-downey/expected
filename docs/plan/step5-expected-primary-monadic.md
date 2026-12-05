@@ -8,15 +8,13 @@
 
 ## Goal
 
-Add the four monadic operations (`and_then`, `or_else`, `transform`,
-`transform_error`) to the primary `expected<T, E>` template. Each has 4
-ref-qualified overloads (& , &&, const&, const&&) = 16 function templates total.
+Add the four monadic operations (`and_then`, `or_else`, `transform`, `transform_error`) to the primary `expected<T, E>` template.
+Each has 4 ref-qualified overloads (& , &&, const&, const&&) = 16 function templates total.
 
 ## Context for Executing Agent
 
-The primary template from Step 3 already has all constructors, observers,
-assignment, swap, and equality. This step adds the monadic operations defined
-in [expected.object.monadic].
+The primary template from Step 3 already has all constructors, observers, assignment, swap, and equality.
+This step adds the monadic operations defined in [expected.object.monadic].
 
 ### Monadic operations overview
 
@@ -47,8 +45,7 @@ For `transform`:
 - Let `U = remove_cv_t<invoke_result_t<F, decltype(value())>>`
 - Returns `expected<U, E>`
 - If `U` is `void`, calls `invoke(f, value())` then returns `expected<void, E>()`
-- `U` must not be a specialization of `unexpected`, must not be a reference,
-  and must not be `in_place_t` or `unexpect_t`
+- `U` must not be a specialization of `unexpected`, must not be a reference, and must not be `in_place_t` or `unexpect_t`
 
 For `transform_error`:
 - Let `G = remove_cv_t<invoke_result_t<F, decltype(error())>>`
@@ -73,8 +70,7 @@ The value/error passed to F matches the ref-qualification:
 
 ## Deliverables
 
-1. **`include/beman/expected/expected.hpp`** — add 16 monadic member functions
-   to the primary template
+1. **`include/beman/expected/expected.hpp`** — add 16 monadic member functions to the primary template
 
 2. **New test file: `tests/beman/expected/expected_monadic.test.cpp`** — tests:
    - `and_then`: value case chains, error case short-circuits
@@ -108,5 +104,5 @@ make lint
 ## Handoff to Step 6
 
 Step 5 done, next read `docs/plan/step6-expected-void-monadic.md`.
-The primary template now has full monadic support. Step 7 will specialize
-it for references.
+The primary template now has full monadic support.
+Step 7 will specialize it for references.
