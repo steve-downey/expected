@@ -41,3 +41,20 @@ what the code does. Green CI alone is not it.
 How work lands on `main`, by merge commit through short-lived feature
 branches, is in the author's user-level instructions and is not repeated
 here.
+
+## Markdown is written one sentence per line
+
+Markdown has no column limit.
+Write each sentence on its own line and separate paragraphs with a single blank line.
+Do not wrap a sentence, however long it is.
+
+Markdown is almost always read rendered, where a line break inside a paragraph is a space, so the wrapping is invisible to a reader.
+It is not invisible in a diff.
+Rewrapping a paragraph marks every line after the edit as changed, and one sentence per line keeps a change to one sentence on one line.
+
+A bold label that opens a field, such as `**Status.**`, starts a line and stays with the sentence it introduces.
+So does the date that opens a log entry.
+Inside a list item, continuation lines are indented to the item's text.
+
+Code is different.
+It is read as written and not rendered, so it keeps a column limit, and the limit is whatever `.clang-format` says.

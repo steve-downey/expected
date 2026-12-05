@@ -85,7 +85,7 @@ BreakBeforeTernaryOperators: true
 BreakConstructorInitializers: BeforeColon
 BreakInheritanceList: BeforeColon
 BreakStringLiterals: true
-# Please update .markdownlint.yaml if this line is to be updated
+# For code only. Markdown has no column limit (.markdownlint.yaml).
 ColumnLimit:     119
 CommentPragmas:  '^ IWYU pragma:'
 CompactNamespaces: false
