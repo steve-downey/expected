@@ -1939,6 +1939,14 @@ overload it now selects, or in the caller whose object is emptied.
   this defect ruled out. A wrapper whose author makes the warrant has an
   rvalue accessor that yields `X&`, and `*std::move(rhs)` then copies.
 
+## References
+
+- Alexander Stepanov and Paul McJones. *Elements of Programming*.
+  Addison-Wesley Professional, 2009. ISBN 978-0-321-63537-2. The authors'
+  edition, Semigroup Press, 2019, is at <https://elementsofprogramming.com>.
+  BibTeX key `Stepanov_Elements_of_Programming` in
+  [`papers/mybiblio.bib`](../papers/mybiblio.bib).
+
 ## Revisions
 
 - 2026-12-02. First draft.
@@ -2015,3 +2023,4 @@ overload it now selects, or in the caller whose object is emptied.
 - 2026-12-05. [Move, copy and regular types](#move-copy-and-regular-types):
   a copy is a valid move, the moved-from state as a warrant, and
   Stepanov's regular types.
+- 2026-12-05. [References](#references), with *Elements of Programming*.
