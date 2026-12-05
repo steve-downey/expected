@@ -878,7 +878,9 @@ confirmed by the author.
   copy is the draft from then on, and the service decides when it ends,
   by sending or deleting. What the session kept is in the state a
   moved-from object is in: still there, still readable, and no longer
-  the thing.
+  the thing. It kept its text exactly, and that is a give all the same.
+  C++ move is not destructive, so a copy is a valid move, and a common
+  one.
 - **Lend.** To work on the draft again the session asks the owner for
   it. Each read is a new loan, of the draft as it is now.
 - **The identifier is the handle.** The service returned one when it
@@ -904,12 +906,10 @@ confirmed by the author.
   had made of the text. The change asked for was made, and so was one
   that was not.
 
-Where it does not fit. A give in C++ leaves the source valid and
-unspecified, and here the source kept its text exactly, which is what
-makes it tempting to go on using. Nothing is checked by a type or
-declared by an author, and the service would let the session send or
-delete. The loan is kept by instruction alone, which is the position a
-C++ lender is in without the warrant.
+Where it does not fit. Nothing is checked by a type or declared by an
+author, and the service would let the session send or delete. The loan
+is kept by instruction alone, which is the position a C++ lender is in
+without the warrant.
 
 ### Which types need the model
 
