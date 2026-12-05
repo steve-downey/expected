@@ -94,7 +94,7 @@ What the table says, a row or a column at a time.
 
 - **Only an owner gives.** An rvalue handle gives nothing, because the `X`
   is not its to give. Converting a handle to an owner copies. This is the
-  `boost::optional<T&>` pitfall stated as a rule, and D4280's "An rvalue
+  [`boost::optional<T&>` pitfall](#appendix-the-stolen-referent) stated as a rule, and D4280's "An rvalue
   `expected` must not let its referent be stolen".
 - **An owner on its way out cannot lend.** It can only give. A loan from an
   rvalue owner would outlive the owner, so it is refused, and refused as a
@@ -424,7 +424,7 @@ The two refusals in the table are the two ends of this.
 - **Giving from a handle is an escalation.** An owner may move from its
   object, and may give that leave away once, with `std::move`. A handle
   bound to an lvalue was never given it. `boost::optional<T&>` used it
-  anyway.
+  anyway, as the [appendix](#appendix-the-stolen-referent) shows.
 - **A deleted twin refuses a grant from a temporary.** A temporary has
   nothing to back the grant with.
 
@@ -455,8 +455,8 @@ ledger does not balance is an error path.
 | the declaration, per type | `transfer_reference result = a`, per function |
 
 Give leaves the lifetime and storage tokens with the owner, who still
-destroys the object. The `boost::optional<T&>` defect is a debit with no
-credit: a value token spent by something that held only an immunity.
+destroys the object. The [`boost::optional<T&>` defect](#appendix-the-stolen-referent) is a
+debit with no credit: a value token spent by something that held only an immunity.
 
 Where it does not fit. An immunity is the read-only loan,
 `optional<const T&>`. A mutable loan is the right itself, transferred and
@@ -877,8 +877,9 @@ lending, and none for giving.
 Rebinding rules out a reference inside. A pointer inside puts the read in
 a function the author wrote. An authored read has to restate by hand, in
 its ref-qualified overloads, what a reference member has for nothing, and
-so it has to say whether it owns or lends. The `boost::optional<T&>`
-defect was that restatement done wrongly.
+so it has to say whether it owns or lends. The
+[`boost::optional<T&>` defect](#appendix-the-stolen-referent) was that restatement done
+wrongly.
 
 The class is wider than the types spelled with `X&`: pointers, the smart
 pointers, `span`, `reference_wrapper`. A proxy that assigns through and
@@ -1682,6 +1683,163 @@ Not run here: `function_ref`, `indirect` and `polymorphic`, which
 libstdc++ 13.3 does not have; anything about `std::execution`; and the
 Rust signatures, which are from its documentation.
 
+## Appendix: the stolen referent
+
+The document calls on the `boost::optional<T&>` defect in four places and
+describes it in none. This is the description. The places are
+[Three operations](#three-operations),
+[A lender passes on only what it was granted](#a-lender-passes-on-only-what-it-was-granted),
+[The accounting](#the-accounting) and
+[Which types need the model](#which-types-need-the-model).
+
+### What happens
+
+An `optional<T&>` refers to an object it does not own. Converting one to
+an `optional<T>` makes a new `T` from the referent. If the `optional<T&>`
+is an rvalue, `boost::optional` through 1.90 makes the new `T` by moving
+from the referent. The caller's object is left moved-from, and the caller
+only ever handed out a reference to it.
+
+```cpp
+std::string s = "a string long enough to live on the heap";
+
+boost::optional<std::string&> ref{s};               // refers to s, owns nothing
+boost::optional<std::string>  owner{std::move(ref)}; // an owner, from the handle
+
+// Boost 1.90:  *owner is the text, and s == ""
+// Boost 1.91:  *owner is the text, and s is unchanged
+```
+
+`std::move(ref)` says the handle is finished with. It says nothing about
+`s`, which the handle was never given leave to move from. Nothing in the
+code that owns `s` mentions a move.
+
+### Run it
+
+<https://godbolt.org/z/9T1bacreK> runs the program below twice, with
+GCC 16.2 at `-std=c++26`, against Boost 1.90 and Boost 1.91.
+
+```cpp
+#include <boost/optional.hpp>
+#include <boost/version.hpp>
+#include <iostream>
+#include <optional>
+#include <string>
+#include <utility>
+
+int main() {
+    std::cout << "Boost " << BOOST_LIB_VERSION << '\n';
+
+    // The caller's string. Nobody is given leave to move from it.
+    std::string s = "a string long enough to live on the heap";
+
+    {
+        boost::optional<std::string&> ref{s}; // refers to s, owns nothing
+        // Converting an rvalue optional<T&> to an optional<T>.
+        boost::optional<std::string> owner{std::move(ref)};
+        std::cout << "boost, construct: owner = \"" << *owner << "\"\n"
+                  << "                  s     = \"" << s << "\"\n";
+    }
+
+    s = "a string long enough to live on the heap";
+    {
+        boost::optional<std::string&> ref{s};
+        boost::optional<std::string>  owner;
+        owner = std::move(ref);
+        std::cout << "boost, assign:    owner = \"" << *owner << "\"\n"
+                  << "                  s     = \"" << s << "\"\n";
+    }
+
+#if defined(__cpp_lib_optional) && __cpp_lib_optional >= 202506L
+    s = "a string long enough to live on the heap";
+    {
+        std::optional<std::string&> ref{s};
+        std::optional<std::string>  owner{std::move(ref)};
+        std::cout << "std, construct:   owner = \"" << *owner << "\"\n"
+                  << "                  s     = \"" << s << "\"\n";
+    }
+#endif
+}
+```
+
+What it printed on 5 December 2026.
+
+- **Boost 1.64 to 1.90, construction.** `s` is empty. Eleven releases
+  in that range were run, the oldest that Compiler Explorer carries
+  among them.
+- **Boost 1.91 and 1.92, construction.** `s` is unchanged. The change in
+  Boost that did it was not looked up.
+- **Assignment, every release run.** `s` is unchanged. The repository's
+  review guides give the assignment as the Boost example, and that is not
+  what these releases do.
+- **`std::optional`, C++26, libstdc++ 16.** `s` is unchanged.
+
+### How it is written
+
+It is one line. Boost's was not read for this. This is beman.optional's,
+which had the same defect, from
+[the issue that reported it](https://github.com/bemanproject/optional/issues/92)
+in December 2024:
+
+```cpp
+template <class T>
+template <class U>
+inline constexpr optional<T>::optional(optional<U>&& rhs)
+    requires detail::enable_from_other<T, U, U&&> && std::is_convertible_v<U&&, T>
+{
+    if (rhs.has_value()) {
+        construct(std::move(*rhs));
+    }
+}
+```
+
+`std::move(*rhs)` reads first and moves second. The read yields an lvalue
+whatever `rhs` is, and `std::move` then makes an rvalue of whatever the
+read yielded. While every `optional<U>` owned its `U`, that was the
+owner's own object and the move was the owner giving. With `U` a
+reference the read yields the referent, and the same line moves from an
+object the wrapper was lent.
+
+The constraint did not catch it. With `U` a reference, `U&&` collapses to
+`U`, so the `requires` clause asks whether a `T` can be made from an
+lvalue, which is a copy. The body then moves. The issue's reporter saw
+that the two disagreed.
+
+The repair moves the wrapper and then reads: `*std::move(rhs)`. The
+value category is decided by the ref-qualified accessor, which is the one
+function that knows whether it owns. An owning `optional` yields `U&&`
+and the move still happens. A lending one yields `U&` and the conversion
+copies. That is [ask the accessor](#one-mechanism-ask-the-accessor).
+
+### What `std::move` warrants
+
+Writing `std::move(e)` is a warrant in the sense of
+[What a lender warrants](#what-a-lender-warrants): the author certifies
+that what `e` denotes is theirs to give. The certificate is about `e`,
+and `e` can change what it denotes with no edit at the place that says
+`std::move`. Here it did. `*rhs` denoted an owned object for as long as
+`optional` had no reference specialization, and the line was right. The
+specialization was added somewhere else, and the line became wrong
+without changing.
+
+A change of value category is not local. It changes which overloads are
+viable, so a different function is called, and the code still compiles
+and is now incorrect. Nothing is reported at the line that moved, at the
+overload it now selects, or in the caller whose object is emptied.
+
+### In the model's words
+
+- **Own, lend, give.** Converting a handle to an owner is Own, a copy.
+  The defect is Give from a lent alternative, which the
+  [table](#three-operations) refuses.
+- **The grant.** A handle bound to an lvalue was never given leave to
+  move from it, so it has none to pass on.
+- **The books.** The value token was spent by something that held only
+  an immunity.
+- **The warrant.** Its third fact, that an rvalue reads as an lvalue, is
+  this defect ruled out. A wrapper whose author makes the warrant has an
+  rvalue accessor that yields `X&`, and `*std::move(rhs)` then copies.
+
 ## Revisions
 
 - 2026-12-02. First draft.
@@ -1749,3 +1907,6 @@ Rust signatures, which are from its documentation.
   any number of names, no order among them. The Lean ledger follows it.
 - 2026-12-04. [The accounting](#the-accounting): Steve was at the talk;
   the slides are the source because he trusts them over memory.
+- 2026-12-05. [Appendix: the stolen referent](#appendix-the-stolen-referent):
+  the `boost::optional<T&>` defect in words and code, with a program to
+  run, and what `std::move` of an expression warrants.
