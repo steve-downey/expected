@@ -35,3 +35,7 @@
 # clause that uses them, so they are not part of this paper's wording and are
 # not committed -- see papers/wording/README.md.
 papers/wording/fragments/*.root.tex
+
+# AUCTeX caches parsed style hooks for each .tex file it opens in an auto/
+# directory beside it.
+auto/
