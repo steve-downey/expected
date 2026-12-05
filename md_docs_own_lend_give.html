@@ -100,7 +100,7 @@ $(document).ready(function(){initNavTree('md_docs_own_lend_give.html',''); initR
   <div class="headertitle"><div class="title">Own, lend, give: a model for reference wrappers </div></div>
 </div><!--header-->
 <div class="contents">
-<div class="textblock"><p><b>Status:</b> draft, 2 December 2026, corrected and extended 3 December. Partly worked out. The sections from Unit to For a typeclass carry the model past <code>expected</code>, and are less settled than what comes before them. What is not settled is listed under Open points. <b>Used by:</b> <a class="el" href="md_docs_plan_reference_parity.html">`docs/plan/reference-parity.md`</a>. Its rules R1 to R10 are read off this model. <b>Checked at:</b> beman.expected <code>860e981</code>, beman.optional <code>a3cfc75</code>, GCC 13.3 at C++23, and libstdc++ 13.3 for the standard library's own types. The observations are under Evidence.</p>
+<div class="textblock"><p><b>Status:</b> draft, 2 December 2026, corrected and extended 3 and 4 December. Partly worked out. The sections from Unit to For a typeclass carry the model past <code>expected</code>, and are less settled than what comes before them. What is not settled is listed under Open points. <b>Used by:</b> <a class="el" href="md_docs_plan_reference_parity.html">`docs/plan/reference-parity.md`</a>. Its rules R1 to R10 are read off this model. <b>Checked at:</b> beman.expected <code>860e981</code>, beman.optional <code>a3cfc75</code>, GCC 13.3 at C++23, and libstdc++ 13.3 for the standard library's own types. The observations are under Evidence.</p>
 <h1><a class="anchor" id="autotoc_md240"></a>
 Why a model</h1>
 <p><code>optional&lt;T&amp;&gt;</code> and <code>expected&lt;T&amp;, E&gt;</code> were each specified as overload sets. Comparing the overload sets (<a href="https://github.com/bemanproject/expected/issues/128">#128</a>) finds where they differ. It does not say which of the two is right. It has nothing to say about the error side of <code>expected</code>, which <code>optional</code> does not have. A model says what each overload is for, so a missing one is visibly missing, and it gives the error side something to be checked against.</p>
@@ -219,6 +219,206 @@ What the language can say</h1>
 <p>**<code>const X&amp;&amp;</code> announces a departure and offers nothing.** <code>std::move</code> of a <code>const X</code> is a <code>const X&amp;&amp;</code>. That does not bind to <code>X&amp;&amp;</code>, so it selects the copy constructor, and no <code>static_cast</code> removes the <code>const</code>. An expiring object that cannot be modified can only be copied, which is why a <code>const</code> rvalue owner cannot give.</p>
 <p>What the form is good for is refusing. It says "on its way out" without "may be taken from", and that is the one thing a lend has to know. Leave the <code>const W&amp;&amp;</code> overload out of a lend set and a <code>const</code> rvalue owner binds to the <code>const W&amp;</code> constructor, so the loan is made from an object that is about to go. For an owned source, the <code>const&amp;&amp;</code> constructor of <code>optional&lt;T&amp;&gt;</code> has no job except to be the deleted one. Elsewhere in the library the form mostly has the same two roles. It passes the qualification along, as the fourth accessor and the fourth converting constructor do, or it is a deleted overload, as for <code>ref</code>, <code>cref</code> and <code>as_const</code>.</p>
 <h1><a class="anchor" id="autotoc_md245"></a>
+What a lender warrants</h1>
+<p>Lend has no type, so that an alternative is lent is something the author of the wrapper certifies. "Warrant" is meant in that sense: an assurance that a fact about the type is true, not a promise of an outcome. The point of it is where the fault lies. If the author warrants a fact and it is false, what breaks is the author's fault, and not the fault of the code that relied on it. A consumer that checks the declaration and then keeps a reference has done all that can be asked of it. These are the facts, for every value of the type.</p>
+<ul>
+<li><b>The referent's lifetime is not the wrapper's.</b> Destroying the wrapper, moving from it or assigning to it invalidates no reference already read from it.</li>
+<li><b>A copy is as good as the original.</b> A reference read from a copy of the wrapper is the one the original would have yielded. That holds for a mutable referent too: a mutable loan is shared.</li>
+<li><b>An rvalue reads as an lvalue.</b> A wrapper that does not own an object cannot give leave to move from it.</li>
+</ul>
+<p>It does not warrant that the referent is alive, only that the wrapper does not shorten what it was given. A referent that dies under a sound handle is the fault of whoever made the loan, not of the type. It does not warrant exclusivity. It does not warrant constness.</p>
+<p>A consumer gains one permission and loses one. A reference read from an rvalue wrapper may outlive the call. It may not be moved from.</p>
+<p>The warrant is made per alternative, like everything else here. <code>expected&lt;T&amp;, E&gt;</code> makes it for the value side and not for the error side, and <code>expected&lt;T, E&amp;&gt;</code> the reverse.</p>
+<h2><a class="anchor" id="autotoc_md246"></a>
+What owns</h2>
+<p>The model says "owner" throughout and has not said what owning is. Steve's account, 4 December 2026, offered as a start and not a ruling.</p>
+<ul>
+<li>A <code>T</code> owns itself.</li>
+<li>A <code>T</code> owns its members, whatever they are. A member that is a wrapper, a pointer or a reference is tied to the <code>T</code> like any other.</li>
+<li>Perhaps: what a <code>T</code> owns is what its destructor destroys.</li>
+<li>Refined the same day: a type owns the things its destructor always destroys. That is an as-if rule. Real code destroys conditionally, and for the cases that are not broken an object can be invented that does own.</li>
+</ul>
+<p>What that gives, read against the rest of this document.</p>
+<ul>
+<li><b>A handle owns its pointer and not the referent.</b> The destructor of <code>optional&lt;T&amp;&gt;</code> ends the pointer and leaves the <code>T</code> alone. Copying, moving and assigning a handle act on what it owns, which is R1.</li>
+<li><b>Owning through an indirection is still owning.</b> The destructors of <code>unique_ptr&lt;T&gt;</code>, <code>indirect&lt;T&gt;</code> and <code>vector&lt;T&gt;</code> destroy objects that are not members. So "its members" is too narrow and "what the destructor
+  destroys" is not. It is the remark under Instances already in the library: what makes an alternative lent is who owns the object, and not how the wrapper stores it.</li>
+<li><b>It is the first line of the warrant, turned round.</b> A lender warrants that its destructor does not reach the referent. An owner is what does.</li>
+<li><b>It is why lending has to be declared.</b> What a destructor destroys is in its body and not in the type. <code>unique_ptr&lt;T&gt;</code> and <code>T*</code> hold the same member and read the same way, and differ in the destructor alone. That is the fact that cannot be observed in Two facts, kept apart.</li>
+<li><b>In the ledger it is the lifetime token.</b> An owner holds it. Give moves the value and leaves the object to be destroyed by the same owner, which is the definition applied: the giver still owns.</li>
+</ul>
+<p>Where it needs care.</p>
+<ul>
+<li><b>Ownership is transitive, and a loan cuts it.</b> A <code>T</code> owns what its members own. The chain stops at a lent alternative.</li>
+<li><b>An owner inside a handle.</b> <code>optional&lt;unique_ptr&lt;X&gt;&amp;&gt;</code> lends a <code>unique_ptr</code> that owns an <code>X</code>. Owning is said of an object, and the model asks it one alternative at a time.</li>
+<li><b>What the Lean model has shown so far.</b> Two classes with one <code>int*</code> member each, one with a destructor that deletes it and one without. The first owns what the pointer points to and the second does not, and their members are the same. Owning passes through an owned owner and stops at a handle. A give that nulls its source leaves one owner. A copy leaves two, and the second destruction is a double delete. Each is proved on one run, in <a href="https://github.com/steve-downey/overload/blob/ccr-2a666569-5tbcud/Overload/Lending/Owning.lean"><code>Overload/Lending/Owning.lean</code></a>. "Always destroys" is a statement over every run, and no theorem makes it yet.</li>
+<li><b>And about the literal reference.</b> In the model a reference is a binding and no object, so it has no address, no size and nothing to own with. A class with an <code>int&amp;</code> member does not own the referent, the same as the handle. The two differ in assignment alone: the handle's rebinds it, and the reference's is deleted. A member of type <code>X&amp;&amp;</code> reads as an lvalue through every holder, proved for every type and not on one run, so the language supplies no read that gives. The rules about references that follow from no account of what one is are listed, fourteen so far, in <a href="https://github.com/steve-downey/overload/blob/ccr-2a666569-5tbcud/Overload/Object/Reference.lean"><code>Overload/Object/Reference.lean</code></a>, and a run records the ones it used.</li>
+<li><b>And about temporaries.</b> A reference that extends a temporary owns it: the end of the reference's scope is what destroys the object. The same declared type, <code>const X&amp;</code>, does three different things by where the binding is written. At a variable or a braced aggregate it extends. At a parameter, a parenthesized aggregate or a new-initializer the temporary dies with the full-expression. In a mem-initializer, a default member initializer or a return statement the binding is ill-formed. So whether a reference owns is not in its type, in <a href="https://github.com/steve-downey/overload/blob/ccr-2a666569-5tbcud/Overload/Object/Temporaries.lean"><code>Overload/Object/Temporaries.lean</code></a>.</li>
+<li><b>Shared owners.</b> The destructor of <code>shared_ptr&lt;T&gt;</code> destroys the referent sometimes. Each one keeps the first line of the warrant, since destroying one invalidates nothing read from a copy, and none of them is the owner. The as-if rule gives the account: the count is the invented owner, which always destroys the referent when it goes, and each <code>shared_ptr</code> is a handle onto it. A conditional destruction for which no such object can be invented is the broken case.</li>
+<li><b>The alternative that is not held.</b> A sum's destructor destroys the alternative it holds. It owns the storage of the others and no object there.</li>
+<li><b>A reference member is the hard case, and the difficulty is the language's.</b> Steve, 4 December 2026: that a reference can be a member and its referent is not destroyed, and that it is hard to speak of the reference apart from the referent, come from references in general. The language did not decide what they are, so they are several things, not entirely coherently. A reference is not an object. It has no address and no size of its own, and every expression that names it means the referent. So "a `T` owns its reference member" has nothing to point at, where "a handle owns its pointer" does. And a reference does not even keep to one side of the definition: a <code>const X&amp;</code> bound to a temporary, as a local or as a member of an aggregate, extends its lifetime, and the temporary is destroyed when the reference goes. That reference owns. One bound to an lvalue does not, and the type is the same. Steve on lifetime extension: it is a pragmatic choice, and everything was worse without it, but it is not well founded. It is one more special case because references are magic. A rebinding reference is the part of this that can be stated, because what it holds is an object.</li>
+<li><b>Nothing owns a temporary by name.</b> The full-expression destroys it. That is the owner on its way out, and the reason it can give and cannot lend.</li>
+</ul>
+<h2><a class="anchor" id="autotoc_md247"></a>
+Two facts, kept apart</h2>
+<p>There are two things to know about what an accessor yields, and they are found out in different ways.</p>
+<ul>
+<li><b>Whether the <code>X</code> may be moved from.</b> This is read off the wrapper: forward it and ask the accessor (One mechanism). It can be observed.</li>
+<li><b>Whether a reference to the <code>X</code> may outlive the wrapper.</b> This cannot be observed. <code>unique_ptr&lt;T&gt;</code> reads as <code>T&amp;</code> from an rvalue, and destroys the referent on its way out. So it has to be declared, and the default is that it may not.</li>
+</ul>
+<p>A wrapper that declares it lends must read as an lvalue from an rvalue. A wrapper that reads so has declared nothing.</p>
+<p>"Not lent" means only that a reference from this read may not outlive an rvalue wrapper. It never means "owned, so an rvalue may be moved from". The default is safe because the two stay apart: an alternative nobody declared lets no reference out, and <code>std::move(w).error()</code> on a reference error still yields <code>E&amp;</code>, so nothing is stolen either. The cost of the default is a copy where a reference would have been sound.</p>
+<p>This is the blind spot of One mechanism seen from both sides. <code>reference_constructs_from_temporary_v</code> cannot see a class that refers elsewhere. The accessor cannot see a class that owns through an indirection. Both need the type to say.</p>
+<p>Where the declaration is written.</p>
+<ul>
+<li><b>In the template argument.</b> A wrapper that spells an alternative as <code>X&amp;</code> has said that it lends it. That is what R3's test reads, and it is available per alternative.</li>
+<li><b>In a trait.</b> <code>enable_borrowed_range</code>, and P4270's <code>enable_borrowed_nullable</code>, for a type whose spelling does not say. A trait is one fact per type, about one read. For <code>expected&lt;T&amp;, E&gt;</code> it speaks for <code>*e</code> and is silent on <code>error()</code>.</li>
+</ul>
+<p>A generic consumer that knows a wrapper only through <code>*</code> and <code>bool</code> sees one read and needs one fact. A wrapper that can name its own arguments has one per alternative. The typeclass work leaned to one lending property per type, with the error side not lent by default, because C++ has nothing to hang a per-read property on. <code>expected</code> could do better because the argument is there to look at, and the plan's <a href="plan/reference-parity.md#borrow-error">borrow-error</a> ruled that both sides lend.</p>
+<h2><a class="anchor" id="autotoc_md248"></a>
+A lender passes on only what it was granted</h2>
+<p>A handle lends what it does not own. It can because it was granted that: binding is the grant. Constructing an <code>optional&lt;T&amp;&gt;</code> from an lvalue hands the handle leave to refer to it, from whoever had that leave. So the warrant is not "I own". It is "I pass on what I was given, and no more", and each part of it is that sentence again.</p>
+<ul>
+<li><b>Lifetime is inherited and not extended.</b> The referent lives as long as it would have without the handle.</li>
+<li><b>Constness narrows only.</b> A handle over <code>const X&amp;</code> passes on reading and not writing. It converts from one over <code>X&amp;</code> and never to it.</li>
+<li><b>A copy passes on the same leave.</b> That is why copying a handle is sound, by induction on how it was made, and why the right to lend passes on in the table.</li>
+</ul>
+<p>The two refusals in the table are the two ends of this.</p>
+<ul>
+<li><b>Giving from a handle is an escalation.</b> An owner may move from its object, and may give that leave away once, with <code>std::move</code>. A handle bound to an lvalue was never given it. <code>boost::optional&lt;T&amp;&gt;</code> used it anyway.</li>
+<li><b>A deleted twin refuses a grant from a temporary.</b> A temporary has nothing to back the grant with.</li>
+</ul>
+<h2><a class="anchor" id="autotoc_md249"></a>
+The accounting</h2>
+<p>Lisa Lippincott's <em>Balancing the Books</em> (C++Now 2025 keynote) keeps a ledger for the same things. Steve was at the talk. The account here is taken from the slides, which he trusts over his recollection and his notes, and there is no recording. The correspondence below is a reading that has not been checked with her or confirmed by Steve.</p>
+<p>An object has three tokens, for its value, its lifetime and its storage. A token is held in one of two ways. A <em>right</em> prevents change by others, cannot be duplicated, can be transferred, and is what is handed in to ask for a change. An <em>immunity</em> prevents change, is not valid for asking for one, goes back only to its issuer, and may issue further immunities. A function interface says which tokens cross the call, and a path whose ledger does not balance is an error path.</p>
+<table class="markdownTable">
+<tr class="markdownTableHead">
+<th class="markdownTableHeadNone">The model   </th><th class="markdownTableHeadNone">The books    </th></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone">an owned alternative   </td><td class="markdownTableBodyNone">the wrapper holds the right    </td></tr>
+<tr class="markdownTableRowEven">
+<td class="markdownTableBodyNone">Lend, read-only   </td><td class="markdownTableBodyNone">an immunity is issued    </td></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone">a loan passed on   </td><td class="markdownTableBodyNone">the holder of an immunity issues a further one    </td></tr>
+<tr class="markdownTableRowEven">
+<td class="markdownTableBodyNone">Give   </td><td class="markdownTableBodyNone">the value token is transferred; lifetime and storage stay    </td></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone">may it be moved from   </td><td class="markdownTableBodyNone">who holds the value token    </td></tr>
+<tr class="markdownTableRowEven">
+<td class="markdownTableBodyNone">may a reference outlive the wrapper   </td><td class="markdownTableBodyNone">the lifetime token    </td></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone">the declaration, per type   </td><td class="markdownTableBodyNone"><code>transfer_reference result = a</code>, per function   </td></tr>
+</table>
+<p>Give leaves the lifetime and storage tokens with the owner, who still destroys the object. The <code>boost::optional&lt;T&amp;&gt;</code> defect is a debit with no credit: a value token spent by something that held only an immunity.</p>
+<p>Where it does not fit. An immunity is the read-only loan, <code>optional&lt;const T&amp;&gt;</code>. A mutable loan is the right itself, transferred and handed back, and a right cannot be duplicated. <code>optional&lt;T&amp;&gt;</code> is copyable, and "a copy is as good as the original" is the second line of the warrant. For a mutable referent that is what the books would not balance. So the warrant describes what C++ lenders do, and only its read-only half has an accounting behind it. See Open points.</p>
+<p>Destructive move would have made this more coherent. The move C++ has transfers the value and leaves lifetime and storage with the source, which is why one object needs three tokens. A destructive move would carry value and lifetime together. Give would be the whole right changing hands, a wrapper over <code>X&amp;&amp;</code> would mean a right to be used exactly once, and moving out through a handle would not compile. It is unsound through a reference or a pointer, where the owner's scope still expects to destroy the referent, and every handle is on that side.</p>
+<h2><a class="anchor" id="autotoc_md250"></a>
+What the Lean model says of it</h2>
+<p>The warrant, the refusal test and the ledger are each built in steve-downey/overload, on runs of its object model. Every result below is a theorem about particular traces, in <a href="https://github.com/steve-downey/overload/blob/ccr-2a666569-5tbcud/Overload/Lending"><code>Overload/Lending/</code></a>.</p>
+<ul>
+<li><b>The fault is with the claim.</b> A consumer that reads from a wrapper, lets the wrapper go, and uses what it read is one trace. With a handle and a true claim it is defined. With the <code>unique_ptr</code> shape and the same claim it reads released storage, and the consumer's trace is the same, operation for operation. With no claim the rule refuses both. The two classes have the same members and the same read, so the first line of the warrant has to be declared: nothing that can be seen of the type decides it.</li>
+<li><b>The refusal test is not sound.</b> It accepts four lends that dangle: the owner's block ends before the handle's; the owner's alternative changes while lent; a <code>const&amp;</code> parameter binds a temporary and a handle made from the parameter is returned; a handle returned by value into storage that is gone.</li>
+<li><b>And not complete.</b> It refuses the loan to a parameter from a temporary, read within the call, and the lent unit.</li>
+<li><b>The term is in no type.</b> The rvalue owner whose handle outlives it and the loan to a parameter have the same target, source wrapper, template argument and value category. One run is undefined and the other is defined. No rule on those four can be right about both.</li>
+<li><b>The argument and not the accessor.</b> The caution of One mechanism is a theorem: asked of the type the accessor yields, the trait refuses nothing, and the rvalue owner it lets through dangles.</li>
+<li><b>The blind spot.</b> A class that converts to a reference into itself and a handle that converts to a reference to its referent both declare <code>operator X&amp;()</code>. The trait answers the same for both. One lend dangles and the other does not.</li>
+<li><b>The declaration is a different rule.</b> Asked before a reference leaves an rvalue, it refuses the class that converts into itself, which the trait cannot see, and accepts an lvalue whose binding converts, which the trait refuses. Asking both refuses what either refuses and no more. The handle returned by value passes both, and the declaration is true of it: it says the referent's lifetime is not the wrapper's, and not that the referent is alive.</li>
+<li><b>The ledger is told the term.</b> Entries are written beside the operations by hand, and they say when a loan goes back. Booked that way, read-only loans balance, the four lends above do not, and the loan to a parameter does. A copied mutable loan does not balance and its run is defined, as expected. A copied read-only loan is one loan under two names. The names go back in any order and the loan is out until the last one does. That is the reading of Values and places, which Steve took on 4 December 2026. An earlier one had the copy issued by the handle copied, so that the original could not go back first, though dropping it first is defined. It is dropped, and whether it or this one is what the talk means is a question for its author.</li>
+</ul>
+<h2><a class="anchor" id="autotoc_md251"></a>
+Values and places</h2>
+<p>Steve, thinking aloud, 4 December 2026, on why a copied handle sits badly in the ledger. Not a settled position.</p>
+<p>Copy is the strange operation. The value 5 is never created or destroyed. An <code>int</code> that has the value 5 is in a sense a reference to a member of the class of ints, in the sense the word had before C++ took it, and the machine spells that reference <code>0x5</code>. Destruction matters when a resource is involved, memory most often, because the world is finite. An object with no resource has a name already: trivial. How many 5s are there? The reasonable answers are one or uncountably many, and one may be the more tractable.</p>
+<p>The model lives, perhaps uncomfortably, between objects of classes that always exist and the abstract machine of C++, which models a physical one. It is lowered to code, and the lowering is not an isomorphism. Code may hold less than the model said, and code may be wrong, which is one of the main reasons to have a model: to rule that some code is incorrect. In correct code a destructor models what a type owns. Reading ownership back from a destructor assumes the code is correct.</p>
+<p>What follows was drawn from that in the same session and has not been confirmed.</p>
+<ul>
+<li><b>An object is a place.</b> With one 5, an <code>int</code> object is a place that denotes it. Values are not copied; a copy is a second place denoting the same value. Storage, lifetime and destruction are all about places. The machine's answer is the other one, a 5 in every object's bytes, and C++ carries both as value and object representation.</li>
+<li><b>A handle is a value type whose values are places.</b> There is one "the place `x`", as there is one 5, and a copy of a handle is a second place denoting it. That is the second line of the warrant with no special pleading. The one difference from <code>int</code>: values are immortal and places are not. A dangling handle is a value that outlived the place it denotes, and only a value that denotes a place can.</li>
+<li><b>Own, lend and give are about places.</b> Give cannot transfer a value when there is one of it, and for <code>int</code> a move is a copy. It transfers the responsibility for a place. The three words apply where a value denotes a place, which is what Which types need the model says from the other side.</li>
+<li><b>An immunity is a fact and a right is a capability.</b> That a place keeps denoting its value is a fact, and a fact has any number of holders, in no order. The leave to change what a place denotes is a resource, and resources are what cannot be duplicated. So a copied read-only handle would be no entry in the books, and a copied mutable handle stays a real disagreement, since C++ duplicates a capability there. Steve took this reading for the Lean ledger on 4 December 2026: one immunity for the loan, any number of handles that name it, and the loan out until the last is given back.</li>
+<li><b>What the lowering loses.</b> Who owns, which code shows only in a destructor and only if it is right. That a pointer is a loan, which is why the warrant is declared. The term of a loan, since a fact about a mortal place holds for an interval and nothing in the value says which. The Lean results above are these three, each as a theorem.</li>
+</ul>
+<p>C++ makes places first-class, with addresses, sizes and lifetimes, because the machine has nothing else, and recovers values by convention, as regular types. The model goes the other way: values first, and a place only where a resource forces one.</p>
+<p>Steve, later the same day, and again not settled. Whether places and physical memory are isomorphic is not known. The tractable answer for a model is probably that they are not. That may leave important parts out, and every model does, which is why it is called one.</p>
+<p>What follows was drawn from that in the session and has not been confirmed. The Lean object model already takes the answer that they are not, and where it had to choose is the evidence.</p>
+<ul>
+<li><b>Several places, one piece of memory.</b> An object and its first member have one address and are two places. The members of a union overlap. An array of bytes provides storage for another object. And over time, storage that held one object holds another, which is the place reused of Open points: the map from places to memory is not one-to-one once time is counted.</li>
+<li><b>A place with no memory.</b> A reference, which in the model is a binding with no object, no address and no size. A temporary that is never materialized, and whatever the as-if rule removes.</li>
+<li><b>Memory with no place.</b> Allocated storage before an object is created in it, and padding.</li>
+<li><b>The Standard says they differ.</b> Two pointers with one address can be two pointer values: one past the end of an object and the start of the next, or a pointer to an object that has been replaced, which is what <code>std::launder</code> is for. In the Lean model a pointer holds the identity of an object and not an address, so a pointer to released storage and a pointer to an object outside its lifetime are different faults at the same address.</li>
+</ul>
+<p>So a place maps to memory and is not the memory. It has a region, an offset, an extent, a type and an interval of time, and places are told apart only by all of them together.</p>
+<p>What that leaves out is what depends on an address being a number.</p>
+<ul>
+<li>Ordering and hashing pointers, and the round trip through an integer.</li>
+<li>The bytes of a pointer. The Lean model makes a pointer held by an object an opaque byte that copies whole and cannot be read as a number. That is the one point where it was forced to choose.</li>
+<li>The physical machine itself: exhaustion, <code>volatile</code> and memory-mapped I/O, atomics, the cache.</li>
+</ul>
+<p>Whether any of these is an important part for own, lend and give is not known. The first is the likely one, where a handle is compared or hashed by address, and it touches which equality the laws use.</p>
+<p>Steve, on the order of pointers, the same day and not settled. For pointers both orders are wanted: a partial order and a total one. A way out might be that <code>void*</code> is special and totally ordered, and any other pointer is only partially ordered, so that some pointers with the same number are not comparable. There are architectures where that is true of the machine, CHERI among them. This is open research within the abstract model of C++, and it is where <code>std::launder</code> and <code>std::start_lifetime_as</code> are growing from.</p>
+<p>What follows was drawn from that in the session and has not been confirmed.</p>
+<ul>
+<li><b>The Standard has both orders already, as two relations.</b> The built-in <code>&lt;</code> on pointers is partial: it is specified within one array or among the members of one object, and otherwise unspecified ([expr.rel]/4). <code>std::less&lt;T*&gt;</code> is an implementation-defined strict total order that agrees with <code>&lt;</code> where <code>&lt;</code> says anything ([comparisons.general]/2). Equality has the same seam: a pointer one past the end of one object against a pointer to another complete object is unspecified ([expr.eq]/4), which is two places and perhaps one number.</li>
+<li><b>What is missing is a type for each.</b> A <code>T*</code> denotes a place, and places are partially ordered, by position within one object. A <code>void*</code> denotes memory, which is a number and totally ordered. From <code>T*</code> to <code>void*</code> is the map from places to memory, and it forgets. Back from <code>void*</code> to <code>T*</code> is where that map has no inverse, and that is where <code>std::launder</code> and <code>std::start_lifetime_as</code> sit: one recovers a place that is there, the other makes one.</li>
+<li><b>C++ is not there today.</b> A <code>void*</code> still carries which object it came from, since converting it back gives the original. What is only a number is <code>uintptr_t</code>, and provenance through integers is the hard part of the research.</li>
+<li><b>CHERI suggests three levels and not two.</b> A capability has an address, bounds and a tag. Two with one address can differ in the rest, and exact comparison tells them apart where comparison of addresses does not. So: place, capability, address, and <code>void*</code> may belong in the middle.</li>
+<li><b>The Lean model has neither order.</b> A pointer holds the identity of an object and two are compared for identity alone. The partial order would come easily, since the model knows subobjects and positions. The total one would be over region and offset, which is where an implementation-defined choice comes in.</li>
+<li><b>Own, lend and give need identity and not order.</b> Each asks only whether this is the same place. Order comes in through a consumer, a handle used as a key or hashed, so it stays at the edge, with which equality the laws use.</li>
+</ul>
+<p>Steve, on raw memory, the same day and not settled. If raw memory has to be talked about, C++ has a partial answer in the <code>char</code> types and <code>std::byte</code>. <code>std::byte</code> is a primitive exposed as a library type, one a user cannot write. It removes capabilities from <code>char</code>. That is like <code>optional&lt;T&amp;&gt;</code>, which removes capabilities and responsibilities from <code>T*</code>, except that a user can write <code>optional&lt;T&amp;&gt;</code>.</p>
+<p>An aside he is obliged to make whenever <code>byte</code> comes up, since there is always someone who has not hit the problem or not understood it. That <code>std::byte</code> is a primitive, with the aliasing capabilities that pessimize code generation, is why there will probably have to be a <code>std::octet</code> to do I/O with. That stands apart from this discussion.</p>
+<p>What follows was drawn from that in the session and has not been confirmed.</p>
+<ul>
+<li><b>Two primitives, each narrowed.</b> <code>unsigned char</code> is a number and a character, has arithmetic, can access any object and can provide storage. <code>std::byte</code> keeps the bitwise operations, the access and the storage, and drops being a number or a character. <code>T*</code> has null, rebinding, dereference, arithmetic, indexing, an order, and perhaps owns. <code>optional&lt;T&amp;&gt;</code> keeps null, rebinding and dereference, and drops arithmetic, indexing and any responsibility to delete.</li>
+<li><b>Why one can be written by a user and the other cannot.</b> <code>optional&lt;T&amp;&gt;</code> only removes, and it keeps what it keeps by holding a <code>T*</code>. <code>std::byte</code> has to keep a capability that the language alone grants. An object is accessible through a glvalue of <code>char</code>, <code>unsigned char</code> or <code>std::byte</code> type and through no other unrelated type ([basic.lval]/11), and an array provides storage for another object when its elements are <code>unsigned char</code> or <code>std::byte</code> ([intro.object]/3). A user's <code>enum class : unsigned char</code> has the same representation and neither rule. So a library type can drop the capabilities of a primitive freely, and can carry one the language grants only where the rules name it.</li>
+<li><b>A matched pair at the level of memory.</b> If <code>void*</code> is the address of memory, <code>std::byte</code> is its content, beside <code>T*</code> and <code>T</code> at the level of places.</li>
+<li><b>An octet is on the value side.</b> A byte denotes a piece of memory, which is why it must be able to reach every object and why a write through one may change any of them. An octet would be a value from 0 to 255 with no claim on memory: the one 5 kind of thing. The problem with code generation and the distinction in the model are one fact. I/O wants values and is handed memory. <code>char8_t</code> is a small precedent: a distinct type over <code>unsigned char</code> that the access rule does not name.</li>
+<li><b>The Lean model has this level.</b> Storage there is bytes, the rule of [basic.lval]/11 decides which types may read an object, and it treats <code>unsigned char</code> and <code>std::byte</code> alike where the Standard does. It has no octet, and no type that is a number with no memory behind it other than a value read out of a run.</li>
+</ul>
+<p>Steve, on the same thing done again, the same day. In Búzios, November 2026, a handful of library types were made structural, so that they can be constant template parameters, what used to be called non-type ones. There is to be a way for users to mark a type, probably with an attribute, which is what implementations of the standard library are doing. (The standard library, and not the STL, which is a small part of it.) The bug needed fixing now, and LEWG acquiesced. He voted in favor of adoption, having been strongly against while there was no way for him to spell it.</p>
+<p>What that rests on, as he put it afterwards. The assurances were personal, not a commitment of EWG's. Library implementers had exactly the concern he had as a proposal writer in Beman: actual compiler magic couples the development cycles of compiler and library too closely, and makes it far too easy to break customers who use a slightly different release of a standard library's headers, which is common in the wild. So today the marker is a private, custom attribute. That is likely the final mechanism. Once it is public it cannot be changed or pulled, so everyone is being cautious. Memories of how hard <code>std::byte</code> was to implement correctly linger.</p>
+<p>The paper is P3861R1, "Pragmatic approach to standard structural
+types", by Corentin Jabot, dated 19 November 2026. What it says, read from the paper:</p>
+<ul>
+<li><b>The mechanism is <code>std::byte</code>'s.</b> The definition of a structural type gains "a class type designated as being a structural type in the
+  library Clauses", and <code>basic_string_view</code>, <code>span</code>, <code>tuple</code>, <code>optional</code>, <code>optional&lt;T&amp;&gt;</code> and <code>variant</code> are each designated. The paper says this gives standard types capabilities that other types cannot have, and calls itself a stop-gap until there is a design in the language.</li>
+<li><b>Each designation states its equivalence.</b> Two <code>string_view</code> or <code>span</code> values are template-argument-equivalent when <code>data()</code> and <code>size()</code> are: the pointer and not the characters. The paper's example is two arrays that both hold <code>"Hello"</code> and give different specializations, and it remarks that the <code>==</code> of <code>string_view</code>, which compares the bytes, may or may not be sensible.</li>
+<li>**<code>optional</code> is given by alternative, as the sum reading has it.** Two <code>optional&lt;T&gt;</code> are equivalent when both are empty, or both hold a value and the values are equivalent. Two <code>optional&lt;T&amp;&gt;</code> are equivalent when both are empty, or both hold a value and <code>*x</code> and <code>*y</code> refer to the same object or function. <code>tuple</code> is the same, element by element: the same object for an element of reference type, equivalent values otherwise. <code>variant</code> is the same index and then equivalent values.</li>
+<li><b>So the language now has an answer to which equality.</b> For an owned alternative it is the value. For a lent one it is the place. That is not the <code>==</code> of <code>optional&lt;T&amp;&gt;</code>, which compares referents, and it is the observational one of State and time: two handles are the same when they are the same place.</li>
+</ul>
+<p>Drawn from that in the session, and not confirmed.</p>
+<ul>
+<li><b>This is the case that can end either way.</b> A capability the language grants stays a list in the rules, as for <code>std::byte</code>, or it is given a spelling, and then a user's type can have it. The vote tracks that: against while it could not be spelled, in favor on the promise that it will be. The warrant is held to the same test, which is why lending is a declaration any author can make.</li>
+<li><b>Not established here.</b> That there will be a marker for users is Steve's account, of personal assurances, and is in no paper or poll. The paper speaks only of a more comprehensive design to come, and three general mechanisms were polled beside it and not forwarded.</li>
+<li><b>The attribute is the lowering done with care.</b> A designation in the rules needs the compiler to know the type by name, which is the coupling the implementers feared. An attribute in the header moves the knowledge into the library's own source, so a compiler and a header of different releases still agree. It is the same step as from <code>std::byte</code> to a type a user can write, taken privately first because a public spelling is permanent. The motivation in R1 still says <code>optional</code> and <code>variant</code> are left out, and its wording has them.</li>
+</ul>
+<h2><a class="anchor" id="autotoc_md252"></a>
+State and time</h2>
+<p>Steve, thinking aloud, 4 December 2026. Not a settled position.</p>
+<p>State, and time, is still the hard problem of theory. In most of mathematics and physics, even when the talk is of state, what is worked with is a function over time. That is why models of object orientation have been unsatisfying to its theorists. OO was a pragmatic model and not one from theory, and it has been unreasonably successful. The recent work on codata is the exception.</p>
+<p>And a place being reused is the uninitialized object problem. It is not part of this work yet, and is noted so that it is remembered. See Open points.</p>
+<p>What follows was drawn from that in the same session and has not been confirmed.</p>
+<ul>
+<li><b>The Lean model is on the mathematician's side.</b> Its machine has state, and no theorem is about a state. Every theorem is about a run, a trace, which is the function over time. Owning is defined by running the destructor and comparing before and after, and the hazard is a property of a run.</li>
+<li><b>A place is a partial function of time, and its lifetime is the domain.</b> A handle's value names that function, and dangling is applying it outside its domain. 5 is the constant function, total, so it never dangles and there is one of it.</li>
+<li><b>Types are timeless, so the term of a loan cannot be in one.</b> The rvalue owner that dangles and the loan to a parameter that does not are two runs that differ only in when something happens.</li>
+<li><b>The ledger does time without a clock.</b> Tokens turn "during this
+  interval" into "while this is held". That fits the right, which is a resource. It strains for the immunity, which is a fact over an interval and not a thing held.</li>
+<li><b>Ask the accessor is a definition by observation.</b> A wrapper is defined there by what is read from it in each of the four ways of holding it, and by nothing about how it was made. That is codata. An owner is data: made, held and destroyed, with its meaning in its destructor. A lender is codata: it is what its read yields.</li>
+<li><b>A copy is as good as the original is observational equivalence.</b> No read tells the two apart. That is the equality codata comes with, and it may be why which equality the laws use has been awkward: for a handle the natural equality is on observations, and a deep <code>==</code> is a different relation.</li>
+<li><b>The first line of the warrant over every run.</b> The Lean work left it owed, as an induction over the operations that touch a wrapper. If a lender is codata it is an invariant kept by every observation, which is a coinductive statement and a different proof.</li>
+</ul>
+<h2><a class="anchor" id="autotoc_md253"></a>
+Which types need the model</h2>
+<p>Own, lend and give are questions about types with rebinding reference semantics. A type with value semantics needs none of the three words. The language already answers for a data member: a member of object type takes the value category and the constness of the object it is read from, and a member of reference type is an lvalue whatever it is read from. That holds for an <code>X&amp;&amp;</code> member too, so the language has an answer for owning and for lending, and none for giving.</p>
+<ul>
+<li>A <b>literal reference</b> is a real <code>X&amp;</code>: a reference member, an element of <code>tuple&lt;X&amp;&gt;</code>. The language supplies the read, and assignment assigns through.</li>
+<li>A <b>rebinding reference</b> binds like a reference, assigns like a pointer, and refuses what would dangle. An <code>X&amp;</code> template argument to such a type asks for that, and not for an <code>X&amp;</code> inside. It is no drop-in for a pointer: some uses a pointer allows are errors.</li>
+</ul>
+<p>Rebinding rules out a reference inside. A pointer inside puts the read in a function the author wrote. An authored read has to restate by hand, in its ref-qualified overloads, what a reference member has for nothing, and so it has to say whether it owns or lends. The <code>boost::optional&lt;T&amp;&gt;</code> defect was that restatement done wrongly.</p>
+<p>The class is wider than the types spelled with <code>X&amp;</code>: pointers, the smart pointers, <code>span</code>, <code>reference_wrapper</code>. A proxy that assigns through and stores a pointer has an authored read too, so rebinding is the usual cause and not the definition. This is the line Sums and products draws between <code>tuple&lt;T&amp;&gt;</code> and <code>optional&lt;T&amp;&gt;</code>, from the side of the read where that section has it from the side of assignment.</p>
+<h1><a class="anchor" id="autotoc_md254"></a>
 The lend, as a law</h1>
 <p>A reference to a sum gives a sum of references:</p>
 <div class="fragment"><div class="line">(A + B)&amp;  -&gt;  A&amp; + B&amp;</div>
@@ -230,9 +430,9 @@ The lend, as a law</h1>
 <li><b>The term of the loan is on the alternative, not on the sum.</b> It ends when the lender changes alternative as well as when the lender dies. The types do not check either. <code>optional</code> has the same hazard with <code>reset</code>.</li>
 <li><b>There is no way back.</b> <code>A&amp; + B&amp;</code> does not give an <code>(A + B)&amp;</code>.</li>
 </ul>
-<h1><a class="anchor" id="autotoc_md246"></a>
+<h1><a class="anchor" id="autotoc_md255"></a>
 Where &lt;tt&gt;expected&lt;/tt&gt; is not a sum</h1>
-<h2><a class="anchor" id="autotoc_md247"></a>
+<h2><a class="anchor" id="autotoc_md256"></a>
 The bias and the injection</h2>
 <p>Left injection is implicit. An <code>expected&lt;T, E&gt;</code> is constructed from a <code>U</code> with no tag, and <code>U</code> may be the same type as <code>E</code>, or convert to both. So the right injection needs a tag. There are two: <code>unexpect</code>, for construction in place, and <code>unexpected&lt;G&gt;</code>, a value that carries the tag until it meets an <code>expected</code>.</p>
 <p><code>unexpected&lt;G&gt;</code> is the injection reified. It is not an alternative. In the working draft it appears only as an argument, of constructors, of assignment, and of <code>operator==</code>, and the stored member of <code>expected&lt;T, E&gt;</code> is <code>E unex</code>. Nothing in the interface yields an <code>unexpected</code>.</p>
@@ -249,7 +449,7 @@ The bias and the injection</h2>
 <li><b>An injection forwards its payload.</b> It is subject to the same rule as a wrapper: bind <code>E&amp;</code> to what <code>std::forward&lt;Src&gt;(u).error()</code> yields, refused by the same test on <code>G</code> qualified as the <code>unexpected</code> is. Until 3 December 2026 the rule for <code>unexpected&lt;G&gt;</code> was stricter than that. It required <code>G</code> to be a reference, while the value side and the <code>unexpect</code> constructor both used the trait: <code>expected&lt;int, int&amp;&gt;</code> accepted <code>(unexpect, std::ref(i))</code> and refused <code>unexpected(std::ref(i))</code>. It now accepts both.</li>
 </ul>
 <p>The two jobs <code>unexpected&lt;E&amp;&gt;</code> does can be separated. Storage is the template-expansion convenience, and can be a private holder that is an <code>E</code> for an object type and a pointer for a reference. Injection is the public job, and the one D4280 has to justify.</p>
-<h2><a class="anchor" id="autotoc_md248"></a>
+<h2><a class="anchor" id="autotoc_md257"></a>
 The exit by exception</h2>
 <p><code>value()</code> on an <code>expected</code> that holds an error throws. An exception carries owned objects only, and its handler can run after the lender's frame is gone. So this exit is an Own: the error is copied into a <code>bad_expected_access&lt;remove_cvref_t&lt;E&gt;&gt;</code>. That is what the code does.</p>
 <p><code>optional</code> gives no precedent. <code>bad_optional_access</code> carries nothing.</p>
@@ -262,10 +462,10 @@ The exit by exception</h2>
 </ul>
 <p>This exit is the residue of an older design. The first <code>expected</code> papers let the error type decide how it became an exception: <code>exception_ptr</code> was rethrown, and a traits class was an open point for the rest (N4015, N4109). The standard kept one wrapper that carries a copy. A lent error is where the cost of that is most visible.</p>
 <p><code>value_or</code> and <code>error_or</code> are Owns too. They return by value.</p>
-<h2><a class="anchor" id="autotoc_md249"></a>
+<h2><a class="anchor" id="autotoc_md258"></a>
 Direction</h2>
 <p>A lend goes down the stack. Its use is passing an owner's contents to a callee without copying. An error goes up: it is returned, carried through the monadic operations, or thrown. An <code>expected&lt;T, E&amp;&gt;</code> in a return type is safe only when the error already lives somewhere longer-lived than the function, which is the diagnostics-engine case in D4280. The monadic operations carry the untouched alternative across by the same table: a lent error stays lent, an rvalue owner gives, an lvalue owner is copied.</p>
-<h1><a class="anchor" id="autotoc_md250"></a>
+<h1><a class="anchor" id="autotoc_md259"></a>
 Unit</h1>
 <p>The third kind of alternative has one value and nothing to hold. For it the three operations are the same operation, and it does nothing: there is nothing to copy, nothing to move, and nothing to refer to. So a reference to unit is unit, <code>1&amp; = 1</code>. That is why the lend of <code>expected&lt;void, E&gt;</code> is <code>expected&lt;void, E&amp;&gt;</code>, with <code>void</code> on the value side and not a <code>void&amp;</code>:</p>
 <div class="fragment"><div class="line">(1 + E)&amp;  -&gt;  1 + E&amp;</div>
@@ -297,7 +497,7 @@ Unit</h1>
 <li><b>The fix is in the lend, not in the trait.</b> The lend of <code>1 + A</code> is <code>1 + A&amp;</code>, and a wrapper that wants it should say so: the lent form of a unit alternative is the unit alternative. <code>expected&lt;void, E&amp;&gt;</code> already has this, by accident of <code>void</code>.</li>
 </ul>
 <p><code>optional</code> hides its unit as a state, so none of this arises there. <code>expected&lt;void, E&gt;</code> and <code>variant&lt;monostate, ...&gt;</code> are where it shows.</p>
-<h1><a class="anchor" id="autotoc_md251"></a>
+<h1><a class="anchor" id="autotoc_md260"></a>
 Sums and products</h1>
 <p>The lend law has a twin for products, and the library already has it:</p>
 <div class="fragment"><div class="line">(A + B)&amp;  -&gt;  A&amp; + B&amp;</div>
@@ -315,7 +515,7 @@ Sums and products</h1>
 <li><b>R1 is a rule of sums.</b> "Assignment rebinds" is not the rule for a reference inside a library type in general. <code>tuple&lt;T&amp;&gt;</code> is right as it is. A product of references is a reference to a product, and it behaves like one.</li>
 <li><b>A sum of products of references is where they meet.</b> <code>variant&lt;tuple&lt; int&amp;, long&amp;&gt;&gt;</code> assigned from another holding the same alternative: the sum's rule says rebind, and <code>tuple</code>'s own assignment writes through. See `variant` for which wins and why it matters to <code>std::execution</code>.</li>
 </ul>
-<h1><a class="anchor" id="autotoc_md252"></a>
+<h1><a class="anchor" id="autotoc_md261"></a>
 &lt;tt&gt;variant&lt;/tt&gt;</h1>
 <p><code>variant&lt;Ts...&gt;</code> with reference alternatives is the model with <em>n</em> alternatives. Every rule is already per alternative, so most of it carries over unchanged. Read against <code>[variant]</code> as it stands, it comes out in three parts.</p>
 <p>What comes out by reference collapsing, with nothing to specify.</p>
@@ -339,7 +539,7 @@ Sums and products</h1>
 <li><b>Duplicate alternatives.</b> <code>variant&lt;T&amp;, T&amp;&gt;</code> is two alternatives distinguished by index. Nothing new.</li>
 </ul>
 <p>The nested case from Sums and products: a <code>variant</code> whose alternative is <code>tuple&lt;int&amp;, long&amp;&gt;</code> holds an owned <code>tuple</code>, as far as the <code>variant</code> knows. Its assignment assigns the contained <code>tuple</code>, and the <code>tuple</code> writes through. The <code>variant</code> is not a handle on that alternative. The <code>tuple</code> is. That is consistent, and it is the case to state plainly, because <code>std::execution</code> builds exactly this type: the completion signatures of a sender are a sum of products, and <code>into_variant</code> and <code>sync_wait</code> decay every element, which is an Own of everything. A sender that completes with <code>set_value_t(T&amp;)</code> is lending, and the place the loan is turned into a copy is where its term stops being a question.</p>
-<h1><a class="anchor" id="autotoc_md253"></a>
+<h1><a class="anchor" id="autotoc_md262"></a>
 Instances already in the library</h1>
 <p>The model was read off two types. It describes several more that predate both, and comparing them shows which rules are the pattern.</p>
 <p>**<code>views::all</code> is the table with the Own cell left out.** An lvalue range gives <code>ref_view</code>, a pointer to it: Lend. An rvalue range gives <code>owning_view</code>, which moves it in: Give. A view, which is already a handle or cheap, passes through as itself. Nothing is copied on any path. <code>owning_view</code> is not copyable, so a given range cannot be owned twice. <code>ref_view</code> is not constructible from an rvalue of its range, <code>const</code> or not, and that refusal is spelled the way R3 spells it: an overload set <code>FUN(R&amp;)</code> and a deleted <code>FUN(R&amp;&amp;)</code>. <code>reference_wrapper</code> uses the same device.</p>
@@ -373,9 +573,9 @@ Instances already in the library</h1>
 </ul>
 <p><code>indirect</code> and <code>polymorphic</code> are owners that store a pointer. They show that what makes an alternative lent is who owns the object, and not how the wrapper stores it.</p>
 <p>Outside C++, Rust has the lend law as library functions, and on both sides: <code>Option::as_ref</code> is <code>&amp;Option&lt;T&gt; -&gt; Option&lt;&amp;T&gt;</code> and <code>Result::as_ref</code> is <code>&amp;Result&lt;T, E&gt; -&gt; Result&lt;&amp;T, &amp;E&gt;</code>. <code>cloned</code> is the Own back from a handle. That is the full lend of The lend, as a law, and it bears on the plan's <code>borrow-error</code>.</p>
-<h1><a class="anchor" id="autotoc_md254"></a>
+<h1><a class="anchor" id="autotoc_md263"></a>
 For a typeclass</h1>
-<p>A typeclass over wrappers, a functor in the first place, has to decide what it means when the type argument is a reference. The model gives it the terms. This section is a proposal for the work on beman.typeclass and its Lean model, and nothing in it has been built.</p>
+<p>A typeclass over wrappers, a functor in the first place, has to decide what it means when the type argument is a reference. The model gives it the terms. This section is a proposal for the work on beman.typeclass and its Lean model, and nothing has been built against it. The typeclass work that came before it, and what that work decided differently, is under Where the model came from.</p>
 <ul>
 <li><b>The argument ranges over references.</b> <code>optional</code> applied to <code>T&amp;</code> is an instance of the same constructor as <code>optional</code> applied to <code>T</code>. A typeclass that treats <code>optional&lt;T&amp;&gt;</code> as a different type constructor cannot state the lend, which goes between the two.</li>
 <li>**<code>fmap</code> asks the accessor.** It hands the function what the ref-qualified accessor yields from the forwarded wrapper. Mapping over an rvalue owner passes <code>X&amp;&amp;</code>. Mapping over an rvalue handle passes <code>X&amp;</code>. An instance written as <code>f(std::move(*w))</code> has R5's bug.</li>
@@ -387,7 +587,24 @@ For a typeclass</h1>
 <li><b>Products are the other instance.</b> <code>tuple&lt;T&amp;...&gt;</code> has the same <code>lend</code> and the opposite assignment (Sums and products). A typeclass that includes assignment in its laws needs to know which it has.</li>
 </ul>
 <p>The Lean model has the first piece: a class holding a pointer keeps value nature and one holding a reference does not (<code>pointer_member_keeps_value_nature</code>), which is R1 against the proxy reading. What it lacks for the rest is in the plan's <a href="plan/reference-parity.md#lean-check">Lean check</a>.</p>
-<h1><a class="anchor" id="autotoc_md255"></a>
+<h1><a class="anchor" id="autotoc_md264"></a>
+Where the model came from</h1>
+<p>The model was first worked out in beman.transpose, the typeclass library, on 1 December 2026, when its functor and monad instances met <code>optional&lt;T&amp;&gt;</code> and <code>expected&lt;T&amp;, E&gt;</code>. It is on that repository's <code>reference-semantics</code> branch, read here at <code>9b27736</code>: the plan <a href="https://github.com/steve-downey/typeclass/blob/9b27736/docs/coordination/reference-semantics-plan.md"><code>reference-semantics-plan.md</code></a> and, in <a href="https://github.com/steve-downey/typeclass/blob/9b27736/docs/transpose/decisions.md"><code>decisions.md</code></a>, the logs of <code>context-family-keying</code> and the index entry <code>rebinding-reference-rules</code>. What a lender warrants is carried forward from there. This document is the later statement, and where the two differ this one is meant.</p>
+<p>What changed on the way.</p>
+<ul>
+<li><b>The three words name operations now.</b> There, own, lend and give were three relations of a wrapper to what its read produces: a wrapper owns, lends or gives. A wrapper that gives was one over <code>T&amp;&amp;</code>. Here the relation is the kind of the alternative, owned or lent, and the words name what happens between a source and a target: copy, bind, move. Give is what an owner on its way out does, and no kind of alternative. That reading is why the table needs no third row, and it leaves a wrapper over <code>X&amp;&amp;</code> as an open point and not a third kind.</li>
+<li><b>The lending fact is per alternative.</b> The leaning there was one property per type. See Two facts, kept apart.</li>
+<li><b>The defects it worked around are fixed.</b> That branch vendors beman.expected at <code>eb4a636</code> and lists three places it broke the model: no binding to an lvalue owner, no <code>noexcept</code> on rebinding, and an unconstrained <code>operator==</code>. All three are fixed here, by the plan's stages <a href="plan/reference-parity.md#borrow">borrow</a>, <a href="plan/reference-parity.md#noexcept">noexcept</a> and <a href="plan/reference-parity.md#eq">eq</a>.</li>
+<li><b>The statement exists.</b> That plan says the model is not written down upstream. This document is that.</li>
+</ul>
+<p>What is still decided there and not here.</p>
+<ul>
+<li><b>A reference result.</b> For <code>invoke</code> and <code>fmap</code> over a function that returns a reference, its entry <code>reference-result-wrapping</code> has three options: decay the result, keep the reference, or keep it and be ill-formed when an operand is an owning rvalue. Its recommendation, not a ruling, is to decay by default and offer the reference result as a second, named and mandated form, as <code>value_or</code> and <code>reference_or</code> are. For a typeclass says the result is lent when the function's result is a reference. The two disagree, and it is an open point.</li>
+<li><b>Reading the wrapper whole.</b> Its instances forward the operand and dereference, <code>*std::forward&lt;Operand&gt;(operand)</code>, which is "ask the
+  accessor" under another name, and its tests <code>reference_model</code>, <code>reference_current_state</code> and <code>reference_shallow_move</code> assert the properties of the beman types that the table here is read off.</li>
+</ul>
+<p>What it was for. The index entry asks for the rules of a rebinding reference type to be pulled out and stated apart from any one implementation, as a pattern: something the author of a new such type can follow and find that most of the decisions have been made. Its test is to hand the rules to someone writing one and count what is left to decide. Read off the two types written before the rules, what is settled is storage, what construction binds to and refuses, copying, assignment, constness, the value category of the read, conversion to an owner, what the value-returning observers return, what comparison compares, and the lending declaration. What is left is whether there is an empty state and what the other alternatives are. That count has not been checked against a type written from the rules. A difference between <code>optional&lt;T&amp;&gt;</code> and <code>expected&lt;T&amp;, E&gt;</code> is taken to be an accident until one is shown to be deliberate.</p>
+<h1><a class="anchor" id="autotoc_md265"></a>
 The rules, from the model</h1>
 <table class="markdownTable">
 <tr class="markdownTableHead">
@@ -413,10 +630,18 @@ The rules, from the model</h1>
 <tr class="markdownTableRowEven">
 <td class="markdownTableBodyNone">R10 An injection forwards its payload   </td><td class="markdownTableBodyNone"><code>unexpected&lt;G&gt;</code> is an argument, read through its accessor   </td></tr>
 </table>
-<h1><a class="anchor" id="autotoc_md256"></a>
+<h1><a class="anchor" id="autotoc_md266"></a>
 Open points</h1>
 <ul>
-<li><b>The three words.</b> Own, lend and give are used here as: Own makes a copy, Give moves from an owner that is an rvalue, Lend binds. Whether "Own" is the right word for the copy, and whether Give should also name the exit by exception, is not settled.</li>
+<li><b>The three words.</b> Own, lend and give are used here as operations: Own makes a copy, Give moves from an owner that is an rvalue, Lend binds. The earlier reading, three relations of a wrapper to what it reads, is retired in favour of this one (Where the model came from). Whether "Own" is the right word for the copy, when "owned" is also a kind of alternative, and whether Give should also name the exit by exception, is not settled.</li>
+<li><b>What owning is.</b> Settled, 4 December 2026: what an object owns is what its destructor destroys, said of objects. A wrapper owns an alternative when the wrapper object owns the object the alternative holds. A type owns what its destructor always destroys, and a shared owner is a handle onto an invented one. The first Lean results are in: an object owns itself and its subobjects and nothing beside it. Lean plan: <a href="https://github.com/steve-downey/overload/blob/ccr-2a666569-5tbcud/docs/decisions.md#owning-definition">owning-definition</a>.</li>
+<li><b>The special cases of literal references.</b> To be called out and modelled, one at a time, as what they are: rules the language has for references that follow from no account of what a reference is. Lifetime extension is the first, an owning reference with the type of a lending one. The model takes the rebinding reference as its primitive, a pointer object with an authored read, and states each of these as an exception to it, so that what is principled and what is special are kept apart. A literal reference is a binding there and not an object. A first list is made and is not known to be complete: <a href="https://github.com/steve-downey/overload/blob/ccr-2a666569-5tbcud/docs/decisions.md#reference-special-cases">reference-special-cases</a>.</li>
+<li><b>A mutable lender that can be copied.</b> <code>optional&lt;T&amp;&gt;</code> is one. "A copy
+  is as good as the original" is in the warrant, and for a mutable referent it is the part with no accounting behind it: two handles can each write, and neither knows of the other. Settled, 4 December 2026: a mutable loan is shared and not exclusive, and the model says so outright. The warrant stands as written, since it never warranted exclusivity. That the ledger does not balance for it is a finding about the ledger. Lean plan: <a href="https://github.com/steve-downey/overload/blob/ccr-2a666569-5tbcud/docs/decisions.md#loan-ledger">loan-ledger</a>.</li>
+<li><b>A wrapper over <code>X&amp;&amp;</code>.</b> It would give and not lend. The standard's precedents for the read disagree: <code>move_iterator</code> yields <code>X&amp;&amp;</code> whatever its own value category, and <code>tuple&lt;X&amp;&amp;&gt;</code> yields <code>X&amp;</code> from an lvalue tuple and <code>X&amp;&amp;</code> from an rvalue one. It is not as good when copied, since leave to move is granted once. Without destructive move it has no reading as a right used once. Not a kind of alternative here until it has one.</li>
+<li><b>A value result that is itself a lender.</b> An Own is taken to end the loan. It does not when what is copied out is a handle. <code>value_or(optional&lt;string&gt;, string_view)</code> returns a <code>string_view</code> by value, into a <code>string</code> that is on its way out (<a href="https://github.com/steve-downey/free_value_or/issues/14">free_value_or#14</a>). <code>reference_constructs_from_temporary_v</code> does not see it, for the reason it does not see a conversion that returns a reference into its source. Whether the declaration of Two facts is enough to refuse it is open.</li>
+<li><b>A reference result from <code>fmap</code>.</b> Lent, as For a typeclass has it, or decayed by default with the lent result as a second named form, as the typeclass work recommends. The second is what <code>value_or</code> and <code>reference_or</code> do.</li>
+<li><b>What the rules leave to an author.</b> The count under Where the model came from is read off two types that predate the rules. Nobody has written a type from them.</li>
 <li><b>Lending from an lvalue <code>unexpected&lt;G&gt;</code>.</b> Settled, 3 December 2026: R10 allows it, and it is built. Nobody keeps an <code>unexpected</code> as an lvalue, so it follows from the uniform rule and has little use. Plan: <a href="plan/reference-parity.md#injection-payload">injection-payload</a>.</li>
 <li><b>Slicing on the exit by exception.</b> Settled, 3 December 2026: accepted and documented. Plan: <a href="plan/reference-parity.md#thrown-error">thrown-error</a>.</li>
 <li><b>The stored error.</b> Was <code>unexpected&lt;E&gt; unex</code>; is a private holder, <code>error-holder&lt;E&gt; unex</code>, since stage <code>holder</code>. Plan: <code>error-storage</code>.</li>
@@ -426,10 +651,12 @@ Open points</h1>
 <li><p class="startli"><b>A loan to a parameter.</b> R3 refuses a lend from an owner on its way out. For a parameter that lend is sound, and <code>string_view</code> and <code>function_ref</code> allow it. Whether the rules document states R3 as a choice with a cost, or the wrappers get a second, parameter-only form, is open.</p>
 <p class="startli">Steve's account of the choice, 3 December 2026. The conversion from a temporary is safe for one particular call stack and unsafe in general, so <code>optional&lt;const T&amp;&gt;</code> and <code>expected&lt;const T&amp;, E&gt;</code> do not automate it: the caller has to spell it out. The handle made from a temporary cannot lend on, cannot safely be copied or stashed, and does not carry over to an asynchronous call, at least not without async scopes. The choice was guided in part by the failures <code>string_view</code> has produced. Lend may be the more principled way to say it: what <code>string_view</code> takes from a temporary is a loan whose term is the full-expression, and nothing in its type says so. To be explored, and formalized if it holds up, once the concepts for <code>expected</code> are settled. It is the same question as "The term of a loan" below.</p>
 </li>
-<li><b>Which equality the laws use.</b> For a typeclass needs a law stated on addresses to see an accidental Own. Whether a handle with deep <code>==</code> and shallow assignment is regular in the sense the typeclass laws assume has not been worked out.</li>
-<li><b>The term of a loan.</b> Stated, and checked by nothing. The Lean object model is where it could be said precisely. See the plan's <a href="plan/reference-parity.md#lean-check">Lean check</a>.</li>
+<li><b>Which equality the laws use.</b> For a typeclass needs a law stated on addresses to see an accidental Own. Whether a handle with deep <code>==</code> and shallow assignment is regular in the sense the typeclass laws assume has not been worked out. P3861R1 gives a second equality for <code>optional&lt;T&amp;&gt;</code> in the language itself, template-argument equivalence on the place and not the referent, so the handle now has a shallow equality with a name. See the end of Values and places.</li>
+<li><b>The Lean plan.</b> Written, 4 December 2026, as <a href="https://github.com/steve-downey/overload/blob/ccr-2a666569-5tbcud/docs/plan.md#phase-17-owning-and-lending">phase 17, owning and lending</a>, in steve-downey/overload. It is on a working branch, and the links here move when it lands. All nine stages are built: destructor bodies with owning as the destructor's reach, pointers held by objects with the handle and the <code>unique_ptr</code> shape, references as bindings with their special cases, temporaries and lifetime extension, the warrant, the refusal test and the ledger. The results are under What owns and What the Lean model says of it. What it leaves owed is in its <a href="https://github.com/steve-downey/overload/blob/ccr-2a666569-5tbcud/docs/handoff.md">handoff</a>.</li>
+<li><b>A place reused.</b> Storage that held one object and then holds another is the uninitialized object problem: a value that denotes a place says nothing of which object is there now. Steve, 4 December 2026: not to be worked on yet as part of this, and not to be forgotten. The Lean object model has the machinery, in storage reuse and transparent replacement, and State and time is where it came up.</li>
+<li><b>The term of a loan.</b> Stated, and checked only where it is written down by hand. The Lean model shows that no rule on the types of a lend can check it, and its ledger checks it from entries that say when each loan goes back. Nothing in C++ carries those entries. The Lean object model is where it could be said precisely, and the ledger of The accounting is a candidate for how: a loan is an immunity, its term is until the immunity goes back, and an operation on the owner that needs the right, which a change of alternative does, is refused while one is out. See the plan's <a href="plan/reference-parity.md#lean-check">Lean check</a>.</li>
 </ul>
-<h1><a class="anchor" id="autotoc_md257"></a>
+<h1><a class="anchor" id="autotoc_md267"></a>
 Evidence</h1>
 <p>Each line was compiled or run at the commits in the header.</p>
 <p>Precedent, <code>optional&lt;T&amp;&gt;</code>:</p>
@@ -501,14 +728,30 @@ Evidence</h1>
 <li><code>reference_constructs_from_temporary_v&lt;const monostate&amp;, monostate&gt;</code> is <code>true</code>.</li>
 </ul>
 <p>Not run here: <code>function_ref</code>, <code>indirect</code> and <code>polymorphic</code>, which libstdc++ 13.3 does not have; anything about <code>std::execution</code>; and the Rust signatures, which are from its documentation.</p>
-<h1><a class="anchor" id="autotoc_md258"></a>
+<h1><a class="anchor" id="autotoc_md268"></a>
 Revisions</h1>
 <ul>
 <li>2026-12-02. First draft.</li>
 <li>2026-12-03. Corrected the refusal test in "One mechanism". The first draft applied <code>reference_constructs_from_temporary_v</code> to the type the accessor yields, which is <code>false</code> for an owner that is an rvalue and would have let the refused cell of the table compile and dangle. Found in review; see the plan's <a href="plan/reference-parity.md#review-findings">Review findings</a>.</li>
 <li>2026-12-03. Carried the model past <code>expected</code>. New sections: Unit, Sums and products, `variant`, Instances already in the library, For a typeclass. The three operations are stated as copy, move and bind done to the held alternative. Open points gain the lent unit, the loan to a parameter, and which equality the laws use.</li>
 <li>2026-12-03. The lend is built on both sides, and the injection follows R3's test. "The bias and the injection" and the header of the <code>expected</code> evidence say so.</li>
-<li>2026-12-03. Added What the language can say: <code>X&amp;&amp;</code> is an offer to give, an <code>X&amp;</code> is not an offer to lend, and <code>const X&amp;&amp;</code> announces a departure with nothing on offer, which is what a deleted <code>const&amp;&amp;</code> overload is for. </li>
+<li>2026-12-03. Added What the language can say: <code>X&amp;&amp;</code> is an offer to give, an <code>X&amp;</code> is not an offer to lend, and <code>const X&amp;&amp;</code> announces a departure with nothing on offer, which is what a deleted <code>const&amp;&amp;</code> overload is for.</li>
+<li>2026-12-04. Carried the typeclass work forward. New sections: What a lender warrants, with what owns, the two facts, the grant, the accounting and the scope, and Where the model came from. Open points: the three words are narrowed to the operation reading, and the copyable mutable lender, a wrapper over <code>X&amp;&amp;</code>, a value result that is itself a lender, the reference result of <code>fmap</code>, and what the rules leave to an author are added. The ledger is named as a way to state the term of a loan.</li>
+<li>2026-12-04. What owns: a reference member is the hard case for the definition, because a reference is not an object and can own by lifetime extension.</li>
+<li>2026-12-04. What "warrant" means: certifying a fact, with the fault on the one who certified it when it is false.</li>
+<li>2026-12-04. Open points settled with the Lean plan: owning is on objects, and a mutable loan is shared. The plan is linked.</li>
+<li>2026-12-04. Owning as an as-if rule: what the destructor always destroys, with an invented owner for a shared one.</li>
+<li>2026-12-04. What the Lean model has shown about owning, after its first two stages.</li>
+<li>2026-12-04. And about the literal reference, after the third.</li>
+<li>2026-12-04. And about temporaries. What the Lean model says of the warrant, the refusal test and the ledger, with all nine stages built.</li>
+<li>2026-12-04. Values and places: one 5, an object as a place, and what that says of a copied handle. Thinking aloud, and marked as such.</li>
+<li>2026-12-04. Values and places, at its end: places and physical memory are probably not isomorphic, where the Lean model already says so, and what that leaves out.</li>
+<li>2026-12-04. The same section, after that: the order of pointers, partial for a place and total for memory, with <code>void*</code> as the special case.</li>
+<li>2026-12-04. The same section, after that: raw memory, <code>std::byte</code> as <code>char</code> with capabilities removed, and the aside on <code>std::octet</code>.</li>
+<li>2026-12-04. The same section, after that: the structural types of P3861R1, adopted in Búzios, and what its equivalence for <code>optional&lt;T&amp;&gt;</code> says about which equality.</li>
+<li>2026-12-04. State and time: a run as the function over time, and ask the accessor as a definition by observation. A place reused is noted under Open points, for later.</li>
+<li>2026-12-04. The reading of a copied immunity is settled: one loan, any number of names, no order among them. The Lean ledger follows it.</li>
+<li>2026-12-04. The accounting: Steve was at the talk; the slides are the source because he trusts them over memory. </li>
 </ul>
 </div></div><!-- contents -->
 </div><!-- PageDoc -->

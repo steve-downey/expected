@@ -101,12 +101,12 @@ $(document).ready(function(){initNavTree('md_docs_reference_semantics.html','');
 </div><!--header-->
 <div class="contents">
 <div class="textblock"><p><b>Status:</b> first written 3 December 2026, as stage <code>rules</code> of <a class="el" href="md_docs_plan_reference_parity.html">`docs/plan/reference-parity.md`</a>. Revised the same day for stage <code>borrow</code>, once the plan's <a href="plan/reference-parity.md#borrow-error">borrow-error</a>, <a href="plan/reference-parity.md#injection-payload">injection-payload</a> and <a href="plan/reference-parity.md#thrown-error">thrown-error</a> were decided. No rule waits on a decision now. <b>What this is:</b> the text a type is checked against. The reasons are in <a class="el" href="md_docs_own_lend_give.html">`docs/own-lend-give.md`</a>, the model the rules are read off. This document gives each rule's statement, its place in the model, where <code>optional&lt;T&amp;&gt;</code> has it, where <code>expected</code> has it, whether it holds today, and the tests that pin it. <b>Checked at:</b> the head of <code>reference-parity-borrow</code>, GCC 13.3 at C++23. Each "holds" and "missing" below is a check in <code>tests/beman/expected/expected_reference_rules.test.cpp</code>, one test case per rule, with what is missing in the cases tagged <code>[pending]</code>. R4 and the part of R10 that rests on it are checked at length in <code>tests/beman/expected/expected_borrow.test.cpp</code>. <b>Not checked:</b> the <code>optional</code> section names are those of P2988's wording, <code>[optional.optional.ref]</code> and its subclauses. They were not read against the working draft's source.</p>
-<h1><a class="anchor" id="autotoc_md737"></a>
+<h1><a class="anchor" id="autotoc_md747"></a>
 Vocabulary</h1>
 <p>A wrapper is a sum of <em>alternatives</em>. An alternative is <em>owned</em>, an object type <code>X</code> that the wrapper holds; or <em>lent</em>, a reference type <code>X&amp;</code>, held as a pointer to an <code>X</code> that something else owns; or <em>unit</em>. A wrapper is a <em>handle</em> on a side whose alternative is lent and an <em>owner</em> on a side whose alternative is owned. <code>expected&lt;T&amp;, E&gt;</code> is both. Every rule is stated per alternative.</p>
 <p>The alternatives of <code>expected&lt;T, E&amp;&gt;</code> are <code>T</code> and <code>E&amp;</code>. <code>unexpected&lt;G&gt;</code> is not an alternative. It is the argument of the injection on the error side (R10). That reading is the plan's decision <code>alternatives</code>, proposed and not yet confirmed.</p>
 <p>Between a source alternative and a target alternative there are three operations: <em>Own</em> copies, <em>Give</em> moves from an owner that is an rvalue, <em>Lend</em> binds.</p>
-<h1><a class="anchor" id="autotoc_md738"></a>
+<h1><a class="anchor" id="autotoc_md748"></a>
 Summary</h1>
 <table class="markdownTable">
 <tr class="markdownTableHead">
@@ -132,7 +132,7 @@ Summary</h1>
 <tr class="markdownTableRowEven">
 <td class="markdownTableBodyNone">R10 An injection forwards its payload   </td><td class="markdownTableBodyNone">yes   </td></tr>
 </table>
-<h1><a class="anchor" id="autotoc_md739"></a>
+<h1><a class="anchor" id="autotoc_md749"></a>
 R1. It is a handle</h1>
 <p><b>Statement.</b> The state of a lent alternative is a pointer, possibly absent. Copy, move, assignment and <code>swap</code> act on the pointer. Assignment rebinds and never assigns through.</p>
 <p><b>In the model.</b> A lent alternative is a pointer. This is a rule of sums. A product of references, <code>tuple&lt;T&amp;...&gt;</code>, assigns through, and is right to: see the model's "Sums and products".</p>
@@ -144,7 +144,7 @@ reference", "copy assignment value-value rebinds", "swap value-value rebinds
 pointers". <code>expected_ref_e.test.cpp</code>: "rebind does NOT assign through error
 reference", "swap error-error rebinds pointers". <code>expected_void_ref_e.test.cpp</code>: "rebind does NOT assign through error
 reference".</p>
-<h1><a class="anchor" id="autotoc_md740"></a>
+<h1><a class="anchor" id="autotoc_md750"></a>
 R2. Access is shallow in &lt;tt&gt;const&lt;/tt&gt; and in value category</h1>
 <p><b>Statement.</b> What a handle yields is <code>X&amp;</code>, whatever the cv-qualification and value category of the handle. <code>const</code> on the handle is <code>X* const</code>. An rvalue handle does not make the referent an rvalue.</p>
 <p><b>In the model.</b> The accessor of a lent alternative yields <code>X&amp;</code> in every column of the accessor table.</p>
@@ -154,7 +154,7 @@ R2. Access is shallow in &lt;tt&gt;const&lt;/tt&gt; and in value category</h1>
 <p><b>Tests.</b> <code>expected_ref.test.cpp</code>: "const expected&lt;T&amp;, E&gt; still returns
 T* / T&amp; (shallow const)", "rvalue value() returns T&amp;". <code>expected_ref_e.test.cpp</code>: "shallow const allows mutation of error
 referent".</p>
-<h1><a class="anchor" id="autotoc_md741"></a>
+<h1><a class="anchor" id="autotoc_md751"></a>
 R3. No referent is a temporary</h1>
 <p><b>Statement.</b> An owner that is an rvalue can give and cannot lend. A binding whose source would be a temporary is refused, decided on types with <code>reference_constructs_from_temporary_v</code>. For a source wrapper the type tested is the source alternative's template argument, qualified as the wrapper is, with an rvalue written as a prvalue: <code>U&amp;</code>, <code>const U&amp;</code>, <code>U</code>, <code>const U</code>. It is not the type the accessor yields, which for an owner that is an rvalue is <code>U&amp;&amp;</code>, an xvalue the trait does not count as a temporary. The refusal is a deleted overload, not a missing one, so that a worse candidate cannot win.</p>
 <p><b>In the model.</b> The "refused" cell: source owned, wrapper an rvalue, target lent.</p>
@@ -166,7 +166,7 @@ constructors are deleted".</p>
 parameter".</p>
 <p><b>Tests.</b> <code>expected_ref_temporary_fail.test.cpp</code>, <code>expected_ref_e_temporary_error_fail.test.cpp</code>, <code>expected_ref_both_temporary_val_fail.test.cpp</code>, <code>expected_ref_both_temporary_err_fail.test.cpp</code>, <code>expected_void_ref_e_temporary_fail.test.cpp</code>. <code>expected_review_corrections.test.cpp</code>: "dangling detection is type-based:
 prvalue and xvalue are both rejected". For a source wrapper, the six <code>..._rvalue_owner_fail.test.cpp</code>, two of them for a <code>const</code> rvalue, and <code>expected_ref_return_local_owner_fail.test.cpp</code>: returning a local owner as a handle selects the deleted constructor.</p>
-<h1><a class="anchor" id="autotoc_md742"></a>
+<h1><a class="anchor" id="autotoc_md752"></a>
 R4. A lent alternative may borrow</h1>
 <p><b>Statement.</b> A lent alternative binds to the matching alternative of a source wrapper when that alternative is owned and the wrapper is an lvalue, and when that alternative is itself lent, in any category. One rule states both: bind to what the ref-qualified accessor yields from <code>std::forward&lt;Src&gt;(rhs)</code>, unless R3 refuses it. One overload per value category of the source, each with a deleted twin.</p>
 <p><b>In the model.</b> The Lend column. As a law, a reference to a sum gives a sum of references: <code>(A + B)&amp; -&gt; A&amp; + B&amp;</code>.</p>
@@ -204,7 +204,7 @@ R4. A lent alternative may borrow</h1>
 <p><b>Tests.</b> <code>expected_borrow.test.cpp</code>, which also holds the conversion matrix: every target against every source in each value category, compared with the rule asked of each side on its own. <code>expected_ref.test.cpp</code>: "construct from derived expected&lt;U&amp;,
 G&gt;", "move-construct from expected&lt;U&amp;, G&gt;&amp;&amp;". <code>expected_review_corrections.test.cpp</code>: "copying a reference expected from
 a const rvalue of its own type rebinds".</p>
-<h1><a class="anchor" id="autotoc_md743"></a>
+<h1><a class="anchor" id="autotoc_md753"></a>
 R5. Only an owner gives</h1>
 <p><b>Statement.</b> Converting a handle to an owner copies the referent, even from an rvalue handle. The idiom that guarantees it is move the wrapper, then access: <code>*std::move(r)</code>, <code>std::move(r).error()</code>. Never access, then move.</p>
 <p><b>In the model.</b> The row "lent, wrapper in any category": Own, never Give.</p>
@@ -217,7 +217,7 @@ rvalue reference expected does not steal the referent", "rvalue error_or
 does not steal a referenced error", "rvalue value() does not steal a
 referenced error into the exception", "rvalue or_else and transform_error
 pass a referenced error as an lvalue", and, for the other direction, "converting from an rvalue value expected still moves".</p>
-<h1><a class="anchor" id="autotoc_md744"></a>
+<h1><a class="anchor" id="autotoc_md754"></a>
 R6. What only stores a pointer cannot throw</h1>
 <p><b>Statement.</b> Every operation whose effect on a lent alternative is storing or copying a pointer is <code>noexcept</code>, conditioned only on the bind, <code>is_nothrow_constructible_v&lt;T&amp;, U&gt;</code>. Where the same operation also constructs or assigns an owned alternative it is conditionally <code>noexcept</code> on exactly those operations.</p>
 <p><b>In the model.</b> Lend stores a pointer. Own and Give cost what <code>X</code> costs.</p>
@@ -251,21 +251,21 @@ R6. What only stores a pointer cannot throw</h1>
 <p>One row is left, and it is not in the plan's list. The constructor from <code>unexpect</code> is the error side's counterpart of construction from a value, which is <code>noexcept</code>. Its declaration is the one the working draft has for an owned error, so the specification would show in <code>[expected.object.cons]</code>.</p>
 <p>Copy and move assignment used to ask whether <code>E</code> is nothrow assignable. A reference to const is not assignable at all, so <code>expected&lt;T, const E&amp;&gt;</code> was not <code>noexcept</code> where <code>expected&lt;T, E&amp;&gt;</code> was. The review of 2026-09-02 kept that. It is reversed: the specification is <code>is_reference_v&lt;E&gt; || (...)</code>, as the constraint beside it already was.</p>
 <p><b>Tests.</b> <code>expected_reference_rules.test.cpp</code>, tags <code>[R6]</code> for what holds and <code>[R6][pending]</code> for the row that does not. <code>expected_review_corrections.test.cpp</code> holds the reversal.</p>
-<h1><a class="anchor" id="autotoc_md745"></a>
+<h1><a class="anchor" id="autotoc_md755"></a>
 R7. Everything not about reference-ness is the owning template's</h1>
 <p><b>Statement.</b> Equality, the monadic signatures, <code>swap</code>'s constraints and the observers' <em>Mandates</em> are the primary template's, with the reference rules applied and nothing added or dropped. The one observer this does not cover is <code>value()</code>, whose <em>Mandates</em> fall on the referent type (R9).</p>
 <p><b>In the model.</b> Whatever is not in the table of operations is the sum's.</p>
 <p>**<code>expected</code>.** <code>[expected.ref.eq]</code>, <code>[expected.ref.monadic]</code>, <code>[expected.ref.swap]</code>.</p>
 <p><b>Today.</b> Holds. The equality operators are constrained as <code>[expected.object.eq]</code> and <code>[expected.void.eq]</code> constrain them.</p>
 <p><b>Tests.</b> <code>expected_eq_constraints.test.cpp</code>. <code>expected_ref_constraints.test.cpp</code>.</p>
-<h1><a class="anchor" id="autotoc_md746"></a>
+<h1><a class="anchor" id="autotoc_md756"></a>
 R8. The referent is a non-array object type</h1>
 <p><b>Statement.</b> <code>T</code> in <code>expected&lt;T&amp;, E&gt;</code> and <code>E</code> in <code>expected&lt;T, E&amp;&gt;</code> are non-array object types. <code>expected</code> only.</p>
 <p><b>A stated departure.</b> <code>optional&lt;T&amp;&gt;</code> admits arrays and functions (LWG4304). <code>expected</code> does not. A comparison of the two types will find this difference, and it is meant. D4280 "A referent is a non-array object
 type".</p>
 <p><b>Today.</b> Holds.</p>
 <p><b>Tests.</b> <code>expected_ref_both_t_array_fail.test.cpp</code>, <code>expected_ref_both_e_array_fail.test.cpp</code>, <code>expected_ref_e_array_fail.test.cpp</code>, <code>expected_ref_e_e_array_fail.test.cpp</code>, <code>expected_ref_e_t_array_fail.test.cpp</code>.</p>
-<h1><a class="anchor" id="autotoc_md747"></a>
+<h1><a class="anchor" id="autotoc_md757"></a>
 R9. What leaves by exception is owned</h1>
 <p><b>Statement.</b> <code>value()</code> on a lent error throws a copy of the referent, in a <code>bad_expected_access&lt;remove_cvref_t&lt;E&gt;&gt;</code>, never a handle. <code>expected</code> only.</p>
 <p><b>In the model.</b> The exit by exception is an Own. An exception's handler can run after the lender is gone.</p>
@@ -280,7 +280,7 @@ R9. What leaves by exception is owned</h1>
 <p><b>Decided.</b> The plan's <a href="plan/reference-parity.md#thrown-error">thrown-error</a>: the slice is accepted. The exit is an Own, and an Own of a base is a slice everywhere else in the language. It keeps one catch clause for an owned and a lent <code>E</code>.</p>
 <p><b>Tests.</b> <code>expected_ref_e.test.cpp</code>: "value() throws on error". <code>expected_review_corrections.test.cpp</code>: "rvalue value() does not steal a
 referenced error into the exception". The slice and the <em>Mandates</em> have none.</p>
-<h1><a class="anchor" id="autotoc_md748"></a>
+<h1><a class="anchor" id="autotoc_md758"></a>
 R10. An injection forwards its payload</h1>
 <p><b>Statement.</b> <code>unexpected&lt;G&gt;</code> is the argument of the error side's injection. A lent error binds to what <code>std::forward&lt;Src&gt;(u).error()</code> yields, by R3 and R4 as for any other source. <code>expected</code> only.</p>
 <p><b>In the model.</b> "The bias and the injection".</p>
@@ -306,14 +306,14 @@ R10. An injection forwards its payload</h1>
 <p><b>Tests.</b> <code>expected_borrow.test.cpp</code>: "an lvalue unexpected that owns its
 error lends it", "assignment from an lvalue unexpected rebinds to its
 error". The refusals: <code>expected_ref_e_construct_from_rvalue_unexpected_fail.test.cpp</code>, <code>expected_ref_both_construct_from_rvalue_unexpected_fail.test.cpp</code>, <code>expected_void_ref_e_construct_from_rvalue_unexpected_fail.test.cpp</code>, and the three <code>..._assign_rvalue_unexpected_fail.test.cpp</code>.</p>
-<h1><a class="anchor" id="autotoc_md749"></a>
+<h1><a class="anchor" id="autotoc_md759"></a>
 What is derived, and not a rule</h1>
 <ul>
 <li><b>Assignment from another wrapper is conversion, then copy or move assignment.</b> <code>optional&lt;T&amp;&gt;</code> declares no converting assignment, and <code>expected</code> adds none for R4. A separate converting assignment is a second place to get R3 and R6 wrong.</li>
 <li><b>The error side has a precedent.</b> <code>expected&lt;void, E&amp;&gt;</code> is <code>1 + E&amp;</code>, which is <code>optional&lt;E&amp;&gt;</code> with the bias the other way round.</li>
 <li><b>A handle's <code>==</code> compares referents and its assignment rebinds.</b> Two handles that compare equal need not refer to the same object.</li>
 </ul>
-<h1><a class="anchor" id="autotoc_md750"></a>
+<h1><a class="anchor" id="autotoc_md760"></a>
 Checking another type against this</h1>
 <p>For a type with a lent alternative, in order:</p>
 <ol type="1">

@@ -102,7 +102,7 @@ $(document).ready(function(){initNavTree('md_docs_plan_specgen_catchup.html','')
 <div class="contents">
 <div class="textblock"><p><b>Branch:</b> <code>specgen-catchup</code> (from <code>upstream/main</code> at <code>669166b</code>), merged, then <code>synopsis-shape</code> (from <code>upstream/main</code> at <code>daba145</code>) <b>Read first:</b> the specgen user guide (<code>~/src/specgen/main/docs/user-guide.md</code>, specgen 0.47.0) and <code>papers/wording/README.md</code>. <b>Builds on:</b> <a href="https://github.com/bemanproject/expected/pull/117">#117</a>, which added <code>make clean-wording</code> and regenerated the checked-in wording, with specgen 0.23.0 and then with 0.41.1 (<code>b796f6c</code>). It merged on 2026-11-19 as <code>669166b</code>. This plan's stages start from that wording. <b>Measured with:</b> specgen 0.47.0 (<code>6c50a01</code>) on the headers at <code>396d94d</code>, which are the headers on <code>main</code>, and the working draft at <code>65890fab</code> (2026-11-17), whose <code>[expected]</code> is the same as at <code>3e3793aa</code> and <code>2594eff0</code>. <b>Earlier rounds:</b> 0.23.0, then 0.41.1 (<code>9d1689d</code>) on 2026-11-16, then 0.42.3 and 0.43.0 on 2026-11-17 and 18. Where a number moved, the earlier one is given beside it. <b>Progress:</b> stages 1 to 6 and 8 are done and merged on 2026-11-19 as <a href="https://github.com/bemanproject/expected/pull/121">#121</a> (<code>daba145</code>), from the branch <code>specgen-catchup</code>. On the branch <code>synopsis-shape</code>, rebased onto that merge and open as <a href="https://github.com/bemanproject/expected/pull/122">#122</a>: <a class="el" href="md_docs_plan_specgen_catchup.html#class-prose">class-prose</a>, <a class="el" href="md_docs_plan_specgen_catchup.html#front-matter">front-matter</a> and <a class="el" href="md_docs_plan_specgen_catchup.html#api-site">api-site</a> are done, and <a class="el" href="md_docs_plan_specgen_catchup.html#synopsis-shape">synopsis-shape</a> is done as far as it can go. What is left of it waits on reference-error-overloads and on specgen, and <a class="el" href="md_docs_plan_specgen_catchup.html#validation-findings">validation-findings</a> and <a class="el" href="md_docs_plan_specgen_catchup.html#exposition-helpers">exposition-helpers</a> wait with it. On the branch <code>specgen-0.58</code> (from <code>upstream/main</code> at <code>54bd02e</code>, 2026-11-30): the wording regenerated with specgen 0.58.0, and <a class="el" href="md_docs_plan_specgen_catchup.html#macro-specifiers">macro-specifiers</a> and implementation-extras done, now that every specgen request this plan waited on is closed, and derived-let carried out. What else that unblocks is in the specgen-pin Log entry for the day.</p>
 <hr  />
-<h1><a class="anchor" id="autotoc_md367"></a>
+<h1><a class="anchor" id="autotoc_md377"></a>
 Goal</h1>
 <p>Make the generated wording the paper's wording, and make the docblocks say only what the wording needs said.</p>
 <p>Today there are two texts. <code>papers/expected-new.tex</code> is what D4280 proposes, written and change-marked by hand. <code>papers/wording/</code> is what specgen renders from the header docblocks, and it is the declared source of truth, but it is not what the paper shows and it is not yet draft form. Nothing checks one against the other.</p>
@@ -115,13 +115,13 @@ Goal</h1>
 <li>the API site built from the same docblocks reads them without warnings (<a class="el" href="md_docs_plan_specgen_catchup.html#api-site">api-site</a>).</li>
 </ul>
 <p>A further output is now possible and is the last stage: the draft's own <code>utilities.tex</code> with the paper applied, ready to open as a pull request on the draft (<a class="el" href="md_docs_plan_specgen_catchup.html#draft-edit">draft-edit</a>).</p>
-<h1><a class="anchor" id="autotoc_md368"></a>
+<h1><a class="anchor" id="autotoc_md378"></a>
 Where this stands with specgen 0.47.0</h1>
 <p>Three things changed since the plan was last measured, and they reorder it.</p>
 <p>**<code>make wording</code> fails.** Since 0.44.0 a docblock error fails the run after the output is written. The seven dead docblocks in <code>expected&lt;T&amp;, E&gt;</code> are docblock errors, so <code>specgen generate</code> exits 1 on the headers as they are, with or without <code>--validate</code>. <code>make wording</code>, <code>make wording-check</code> and <code>make papers</code> all stop there for anyone with a current specgen. <a class="el" href="md_docs_plan_specgen_catchup.html#dead-docblocks">dead-docblocks</a> was the third stage and is now the first.</p>
 <p><b>The eight requests filed on 2026-11-18 are closed.</b> Each was rerun here. Seven do what was asked on these headers. The eighth, a macro standing for <code>constexpr</code>, works on a reduced header and not on <code><a class="el" href="bad__expected__access_8hpp_source.html">bad_expected_access.hpp</a></code>, for a reason found here: the header ends with <code>#undef BEMAN_EXPECTED_CONSTEXPR_EXCEPTION</code>, and specgen reads the macro as it stands at the end of the translation unit. See <a class="el" href="md_docs_plan_specgen_catchup.html#macro-specifiers">macro-specifiers</a>.</p>
 <p><b>The plain render moved, in spelling only.</b> Against the 0.41.1 wording of #117 it differs in 42 lines over five fragments, and all 42 are one or two of three changes: <code>// exposition only</code> is written <code>// \expos</code>, <code>\exposidnc{name}</code> in a listing is written <code>\exposid{name}</code>, and the <code>&amp;</code> in the title of <code>[expected.un.ref]</code> is escaped. With those three normalized the two renders are the same, line for line.</p>
-<h2><a class="anchor" id="autotoc_md369"></a>
+<h2><a class="anchor" id="autotoc_md379"></a>
 What specgen gained, and what it does here</h2>
 <table class="markdownTable">
 <tr class="markdownTableHead">
@@ -155,7 +155,7 @@ What specgen gained, and what it does here</h2>
 <tr class="markdownTableRowEven">
 <td class="markdownTableBodyNone">0.47.1   </td><td class="markdownTableBodyNone">under <code>--warnings-as-errors</code>, a warning from reading the draft fails the run   </td><td class="markdownTableBodyNone">not installed here yet; the 4 importer warnings would fail a draft-diff run that passes the flag (warning-gate)   </td></tr>
 </table>
-<h2><a class="anchor" id="autotoc_md370"></a>
+<h2><a class="anchor" id="autotoc_md380"></a>
 Tried on a scratch copy of the headers</h2>
 <p>Five edits, all markup, none to a declaration:</p>
 <ul>
@@ -166,11 +166,11 @@ Tried on a scratch copy of the headers</h2>
 <li>the trailing <code>#undef</code> removed, and <code>-D__cpp_lib_constexpr_exceptions=202502L</code> after the <code>--</code>.</li>
 </ul>
 <p>With them <code>generate --validate --warnings-as-errors</code> exits 0, with no error, no warning, and the same 124 notes. The seven titles render with <code>\tcode</code>. <code>\exposid{has_val}</code> goes from 0 to 27 and nothing else spells the name. The macro is gone from the wording (9 lines to 0) and <code>constexpr</code> stands in its place. The draft-diff marks for the two clauses the paper does not touch fall, as the table below shows.</p>
-<h1><a class="anchor" id="autotoc_md371"></a>
+<h1><a class="anchor" id="autotoc_md381"></a>
 What exists today</h1>
 <p>One specgen run over <code><a class="el" href="unexpected_8hpp_source.html">unexpected.hpp</a></code>, <code><a class="el" href="bad__expected__access_8hpp_source.html">bad_expected_access.hpp</a></code> and <code><a class="el" href="expected_8hpp_source.html">expected.hpp</a></code> writes six fragments, and the makefile assembles them into <code>papers/wording/expected.tex</code> in the draft's clause order. <code>papers/Makefile</code> builds <code>expected-clean.tex</code> by splicing the hand-written head of <code>expected-new.tex</code> (<code>[expected.general]</code>, <code>[expected.syn]</code>, markup stripped by <code>strip-wording.py</code>) onto that file. The paper itself <code>\include</code>s <code>expected-new.tex</code> and uses no generated text.</p>
 <p>The checked-in wording on <code>main</code> is specgen 0.41.1's, from #117.</p>
-<h2><a class="anchor" id="autotoc_md372"></a>
+<h2><a class="anchor" id="autotoc_md382"></a>
 The gap to the paper, measured</h2>
 <p><code>expected-new.tex</code> with its markup stripped, against the generated wording, both from <code>\rSec2[expected.unexpected]</code> to the end. The section outline is identical. Counted by whitespace-separated token, because the paper wraps its prose by hand and specgen writes a paragraph on one line:</p>
 <table class="markdownTable">
@@ -227,7 +227,7 @@ The gap to the paper, measured</h2>
 <li><b>Macros.</b> A deleted tail renders <code>= delete;</code>, and the item declaration of a deleted member shows it too (16). The macro standing for <code>constexpr</code> is still printed under its own name, 9 times (<a class="el" href="md_docs_plan_specgen_catchup.html#macro-specifiers">macro-specifiers</a>).</li>
 <li>Still as before: the implementation's overload set where the paper states one overload, full <code>explicit(...)</code> and <code>noexcept(...)</code> conditions where the draft writes <em>see below</em>, and 53 more item declarations than the paper.</li>
 </ul>
-<h2><a class="anchor" id="autotoc_md373"></a>
+<h2><a class="anchor" id="autotoc_md383"></a>
 The gap to the working draft, measured</h2>
 <p><code>--baseline-draft &lt;draft&gt;/source</code> diffs the generated wording against the draft's own LaTeX. This is the better yardstick: it compares with the standard, where the token count above compares with a hand-made copy of it. Marks in the generated diff, inline added / removed and blocks added / removed, against the marks the paper makes by hand:</p>
 <table class="markdownTable">
@@ -258,7 +258,7 @@ The gap to the working draft, measured</h2>
 </ul>
 <p>Elsewhere, as before: <code>unexpected</code>'s constructors show the implementation's <code>noexcept(...)</code>, which the draft does not have, and the deduction guide is missing from <code>unexpected</code>'s synopsis.</p>
 <p>One mark is none of these. The draft has <code>has_error()</code> on <code>expected&lt;T, E&gt;</code> and <code>expected&lt;void, E&gt;</code> (P3798R1, in the draft since 2026-07-15). The library does not, and the paper's <code>expected-base.tex</code> predates it, so the diff shows it as removed. That is recorded under diff-baseline and is not this plan's to fix.</p>
-<h2><a class="anchor" id="autotoc_md374"></a>
+<h2><a class="anchor" id="autotoc_md384"></a>
 What validation reports</h2>
 <p><code>generate --validate</code> prints 132 lines and exits 1:</p>
 <ul>
@@ -267,16 +267,16 @@ What validation reports</h2>
 <li><b>0 warnings.</b></li>
 </ul>
 <p>With <code>--baseline-draft</code>, the importer adds 4 warnings of its own (15 in 0.41.1, 11 in 0.42.3): a list item holding a code block in the two assignment subclauses, and the <code>floattable</code> in the two swap subclauses. Both are <a href="https://github.com/steve-downey/specgen/issues/367">specgen#367</a>, open.</p>
-<h2><a class="anchor" id="autotoc_md375"></a>
+<h2><a class="anchor" id="autotoc_md385"></a>
 Whether it compiles</h2>
 <p><code>make papers</code> builds <code>D4280R0.pdf</code>, 39 pages, with no undefined reference and no overfull box. That is the hand-written <code>expected-new.tex</code>.</p>
 <p>Nothing compiles the generated wording. Measured with 0.41.1, with <code>expected-clean.tex</code> put in the paper's place on a scratch copy, the build had one error and 75 overfull boxes, the widest 127pt. The error was the unescaped <code>&amp;</code> in the title of <code>[expected.un.ref]</code>, which 0.45.2 escapes. Not rebuilt with 0.47.0. Of the overfull boxes, 63 were in prose paragraphs, where a long <code>\tcode</code> span does not break, and 12 in item declarations that wrap later than the paper's. specgen now keeps the draft's line-break hints (<code>\brk</code>, <code>\-</code>) where the text is inherited from the draft, and writes none of its own.</p>
-<h2><a class="anchor" id="autotoc_md376"></a>
+<h2><a class="anchor" id="autotoc_md386"></a>
 What the API site makes of the docblocks</h2>
 <p><code>make docs</code> runs Doxygen over the same headers, and the result is published to GitHub Pages. Doxygen reads <code>//!</code> as its own comment form and knows none of specgen's markers: <code>ALIASES</code> in <code>docs/Doxyfile</code> is empty. A run prints 615 warnings, 506 of them for an unknown command:</p>
 <p>| Marker | Times | |&mdash;|&mdash;| | <code>\par Effects:\ilinebr</code> | 107 | | <code>\at</code> | 79 | | <code>\group</code> | 73 | | <code>\also</code> | 69 | | <code>\par Constraints:\ilinebr</code> | 59 | | <code>\par Mandates:\ilinebr</code> | 41 | | <code>\par Postconditions:\ilinebr</code> | 39 | | <code>\merge</code>, <code>\par Hardened preconditions:\ilinebr</code> | 8 each | | <code>\li</code> | 7 | | <code>\expos</code>, <code>\par Preconditions:\ilinebr</code>, <code>\omit</code>, <code>\iref</code>, <code>\elsewhere</code> | 16 together |</p>
 <p>Each is dropped from the page with the text after it left as running prose, so a member's <em>Effects</em> reads as an untitled sentence and a routing marker's argument reads as a stray word. See <a class="el" href="md_docs_plan_specgen_catchup.html#api-site">api-site</a>.</p>
-<h2><a class="anchor" id="autotoc_md377"></a>
+<h2><a class="anchor" id="autotoc_md387"></a>
 Stand-ins for what specgen could not do</h2>
 <p>What the headers write today, and what they can write instead.</p>
 <table class="markdownTable">
