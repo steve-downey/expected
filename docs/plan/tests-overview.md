@@ -1,8 +1,7 @@
 # Test Plan Overview — beman::expected
 
-This document summarises the testing approach across all 10 implementation
-steps. Agents working a specific step should read this file and the
-corresponding `tests-stepN.md` file for that step.
+This document summarises the testing approach across all 10 implementation steps.
+Agents working a specific step should read this file and the corresponding `tests-stepN.md` file for that step.
 
 ---
 
@@ -31,9 +30,7 @@ Every test file includes the header under test **twice**:
 
 ### 3. Negative compile test pattern
 
-Each negative compile test is a `.cpp` file that **must not compile**, and
-its failure must be verified against a **specific diagnostic** to confirm
-the failure is the intended constraint/mandate, not an unrelated build error.
+Each negative compile test is a `.cpp` file that **must not compile**, and its failure must be verified against a **specific diagnostic** to confirm the failure is the intended constraint/mandate, not an unrelated build error.
 
 #### Source file format
 
@@ -45,28 +42,19 @@ Every `_fail.test.cpp` must have these comment lines near the top:
 // EXPECT: "<regex that matches the compiler diagnostic>"
 ```
 
-**The `EXPECT` line is the regex.** CMake reads it at configure time; there
-is no second copy to keep in step. It is a CMake regular expression and
-must not contain `;`. A file may carry several `EXPECT` lines; they are
-joined with `|`, so split a long alternation one compiler's wording per
-line rather than let clang-format reflow a line past column 119 (which
-would also merge it into the comment after it). The regex should match:
-- The `static_assert` message string for **mandates**
-  (e.g. `"E must not be void"`)
-- The `= delete("...")` message, or `"use of deleted function|call to
-  deleted|attempting to reference"` (gcc, clang, MSVC) for deleted
-  overloads without one
-- `"no matching function|no matching constructor|no overloaded function
-  could convert"` for **SFINAE / constraint** failures where no overload is
-  viable
-- An alternation of those when either form is possible depending on the
-  compiler. Every alternative must be a wording some supported compiler
-  actually produces; the test passes on the first match.
+**The `EXPECT` line is the regex.** CMake reads it at configure time; there is no second copy to keep in step.
+It is a CMake regular expression and must not contain `;`.
+A file may carry several `EXPECT` lines; they are joined with `|`, so split a long alternation one compiler's wording per line rather than let clang-format reflow a line past column 119 (which would also merge it into the comment after it).
+The regex should match:
+- The `static_assert` message string for **mandates** (e.g. `"E must not be void"`)
+- The `= delete("...")` message, or `"use of deleted function|call to deleted|attempting to reference"` (gcc, clang, MSVC) for deleted overloads without one
+- `"no matching function|no matching constructor|no overloaded function could convert"` for **SFINAE / constraint** failures where no overload is viable
+- An alternation of those when either form is possible depending on the compiler.
+  Every alternative must be a wording some supported compiler actually produces; the test passes on the first match.
 
 #### CMakeLists pattern
 
-Register the file with `beman_add_xfail_compile_test()` from
-`cmake/beman-xfail-compile.cmake`:
+Register the file with `beman_add_xfail_compile_test()` from `cmake/beman-xfail-compile.cmake`:
 
 ```cmake
 beman_add_xfail_compile_test(
@@ -76,28 +64,20 @@ beman_add_xfail_compile_test(
 )
 ```
 
-The function builds an OBJECT library `beman.expected.tests.<name>` that is
-excluded from the default build, and registers a ctest named `<name>` that
-runs `cmake/beman-xfail-compile-driver.cmake`. The driver does a nested
-build of just that target and passes only when the build fails **and** its
-output matches `EXPECT`. It reports the two ways of failing separately:
+The function builds an OBJECT library `beman.expected.tests.<name>` that is excluded from the default build, and registers a ctest named `<name>` that runs `cmake/beman-xfail-compile-driver.cmake`.
+The driver does a nested build of just that target and passes only when the build fails **and** its output matches `EXPECT`.
+It reports the two ways of failing separately:
 
-- *compiled, but was expected to fail* — the constraint or mandate is not
-  firing;
-- *failed to compile, but not for the expected reason* — a typo in the
-  test, or a compiler whose wording the regex does not yet cover. The
-  build output is echoed; add the new wording as an alternative.
+- *compiled, but was expected to fail* — the constraint or mandate is not firing;
+- *failed to compile, but not for the expected reason* — a typo in the test, or a compiler whose wording the regex does not yet cover.
+  The build output is echoed; add the new wording as an alternative.
 
-Every test carries the label `xfail-compile` (`ctest -L xfail-compile`
-runs just this suite, `-LE` skips it) and a resource lock so `ctest -j`
-never runs two nested builds at once. `EXPECT <regex>` may be passed
-explicitly to override the comment; the header of the module documents
-the full interface.
+Every test carries the label `xfail-compile` (`ctest -L xfail-compile` runs just this suite, `-LE` skips it) and a resource lock so `ctest -j` never runs two nested builds at once.
+`EXPECT <regex>` may be passed explicitly to override the comment; the header of the module documents the full interface.
 
 ### 4. Type-trait / static_assert tests
 
-Use `static_assert` outside any `TEST_CASE` for type-level requirements that
-are checkable without runtime execution:
+Use `static_assert` outside any `TEST_CASE` for type-level requirements that are checkable without runtime execution:
 
 ```cpp
 // Positive: type IS constructible
@@ -115,9 +95,7 @@ static_assert(std::is_trivially_copy_constructible_v<expected<int, int>>);
 
 ### 5. Hardened precondition tests
 
-The standard marks several observers with "Hardened preconditions:" — these
-are UB when the condition is violated unless the implementation enforces
-contracts:
+The standard marks several observers with "Hardened preconditions:" — these are UB when the condition is violated unless the implementation enforces contracts:
 
 | Function | Precondition |
 |----------|-------------|
@@ -156,17 +134,14 @@ TEST_CASE("hardened: operator* on empty terminates", "[hardened]") {
 
 ### 6. Constraint and mandate coverage requirement
 
-**Every `requires` clause, concept constraint, and `static_assert` mandate
-in the implementation must have a corresponding negative test.** This is a
-standing rule — not optional per step.
+**Every `requires` clause, concept constraint, and `static_assert` mandate in the implementation must have a corresponding negative test.** This is a standing rule — not optional per step.
 
 #### How to cover each kind:
 
 **Constraints (requires clauses / SFINAE-friendly):**
 
 Write `static_assert(!trait_v<...>)` in a `*_constraints.test.cpp` file.
-For operations that need a callable argument (monadic ops, etc.), use a
-concept detector:
+For operations that need a callable argument (monadic ops, etc.), use a concept detector:
 
 ```cpp
 template <class X, class F>
@@ -179,8 +154,7 @@ static_assert(!has_and_then<expected<int, MoveOnly>&, decltype(lambda)>);
 static_assert(has_and_then<expected<int, MoveOnly>&&, decltype(lambda)>);
 ```
 
-For rvalue-argument constraints (dangling prevention, emplace from rvalue),
-use `std::declval` to force the argument category:
+For rvalue-argument constraints (dangling prevention, emplace from rvalue), use `std::declval` to force the argument category:
 
 ```cpp
 template <class X, class U>
@@ -189,9 +163,8 @@ concept has_emplace_from = requires { std::declval<X&>().emplace(std::declval<U>
 
 **Mandates (static_assert — ill-formed on instantiation):**
 
-Write a `*_fail.cpp` negative compile test registered with `add_fail_test()`
-in CMakeLists. The file should be minimal — just `#include` the header and
-attempt the ill-formed instantiation:
+Write a `*_fail.cpp` negative compile test registered with `add_fail_test()` in CMakeLists.
+The file should be minimal — just `#include` the header and attempt the ill-formed instantiation:
 
 ```cpp
 #include <beman/expected/expected.hpp>
@@ -202,8 +175,7 @@ void test() {
 
 **Hardened preconditions:**
 
-Write runtime tests under `#if defined(BEMAN_EXPECTED_HARDENED)` in a
-`*_hardened.test.cpp` file compiled with `-DBEMAN_EXPECTED_HARDENED`.
+Write runtime tests under `#if defined(BEMAN_EXPECTED_HARDENED)` in a `*_hardened.test.cpp` file compiled with `-DBEMAN_EXPECTED_HARDENED`.
 
 #### What to cover for each step:
 
@@ -240,8 +212,7 @@ Key sections from the C++26 standard (docs/standard/expected.txt):
 | [expected.object.monadic] | Monadic ops — Constraints, Mandates on return type |
 | [expected.void.*] | Same sections for void specialization |
 
-Steps 7–10 (reference specializations) are not in the standard; they follow
-the P2988 design (rebind semantics, dangling prevention, shallow const).
+Steps 7–10 (reference specializations) are not in the standard; they follow the P2988 design (rebind semantics, dangling prevention, shallow const).
 
 ---
 

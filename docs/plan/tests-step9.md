@@ -8,10 +8,10 @@
 
 ## Testing Strategy
 
-Catch2. Include header twice. Both sides are references, stored as pointers.
-This specialization has the simplest storage (two pointers + bool) but the
-most constraints (both dangling-prevention checks, both rebind semantics,
-both shallow-const properties, no default constructor from either side).
+Catch2.
+Include header twice.
+Both sides are references, stored as pointers.
+This specialization has the simplest storage (two pointers + bool) but the most constraints (both dangling-prevention checks, both rebind semantics, both shallow-const properties, no default constructor from either side).
 
 ---
 

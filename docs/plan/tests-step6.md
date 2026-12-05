@@ -7,13 +7,14 @@
 
 ## Testing Strategy
 
-Catch2. Include header twice. Key differences from Step 5 (primary template):
+Catch2.
+Include header twice.
+Key differences from Step 5 (primary template):
 - `and_then(F)` invokes F with **no arguments** (void has no value to pass)
 - `or_else(F)` invokes F with `error()` — same as primary
 - `transform(F)` invokes F with **no arguments**
 - `transform_error(F)` invokes F with `error()` — same as primary
-- `or_else` has no Constraints (unlike primary): the void case does not need
-  `is_constructible_v<T, ...>` because T is void
+- `or_else` has no Constraints (unlike primary): the void case does not need `is_constructible_v<T, ...>` because T is void
 - Return type for `or_else` must have `value_type = void`
 
 ---
@@ -27,8 +28,7 @@ Catch2. Include header twice. Key differences from Step 5 (primary template):
 - **Mandates:** U is a specialization of expected; `U::error_type` is `E`
 - **Effects:** if has_value(), return `invoke(f)`; else return `U(unexpect, error())`
 
-**Note:** F is invoked with **no arguments** for void expected — this differs
-from the primary template where F receives the stored value.
+**Note:** F is invoked with **no arguments** for void expected — this differs from the primary template where F receives the stored value.
 
 ### Rvalue overloads (para 5–8)
 Same F invocation (no args); `is_constructible_v<E, decltype(std::move(error()))>`

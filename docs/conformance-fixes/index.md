@@ -2,17 +2,12 @@
 
 ## Motivation
 
-A conformance audit (`docs/conformance-audit.md`) found gaps between the
-beman::expected implementation (Steps 1-6) and the C++26 working draft
-[expected.syn] through [expected.void.eq]. These must be fixed before
-beginning the reference specializations (Steps 7-10) because the reference
-specializations will clone many of the same constraint patterns, and we
-don't want to propagate the gaps.
+A conformance audit (`docs/conformance-audit.md`) found gaps between the beman::expected implementation (Steps 1-6) and the C++26 working draft [expected.syn] through [expected.void.eq].
+These must be fixed before beginning the reference specializations (Steps 7-10) because the reference specializations will clone many of the same constraint patterns, and we don't want to propagate the gaps.
 
 ## Reference Materials
 
-- **`docs/conformance-audit.md`** — the audit; lists every gap with standard
-  section references
+- **`docs/conformance-audit.md`** — the audit; lists every gap with standard section references
 - **`docs/standard/expected.txt`** — C++26 standard wording (plain text)
 - **`docs/plan/index.md`** — original 10-step plan (this plan is a side quest)
 
@@ -39,16 +34,12 @@ Same as `docs/plan/index.md`:
 - `constexpr` everything
 - Test framework: Catch2
 - Namespace: `beman::expected`
-- Test files include `tests/beman/expected/test_config.hpp` (aliases
-  `namespace expt`); new tests use `expt::` so they run against both
-  beman and std modes — except for tests that verify beman-specific
-  diagnostics (static_assert messages, hardened preconditions)
+- Test files include `tests/beman/expected/test_config.hpp` (aliases `namespace expt`); new tests use `expt::` so they run against both beman and std modes — except for tests that verify beman-specific diagnostics (static_assert messages, hardened preconditions)
 
 ### std cross-check rule
 
-Constraint and Mandates fixes should not break the `beman.expected.tests.std`
-target (tests compiled against `std::expected`). If a new test exercises a
-constraint that libstdc++ doesn't enforce, put it in the beman-only target.
+Constraint and Mandates fixes should not break the `beman.expected.tests.std` target (tests compiled against `std::expected`).
+If a new test exercises a constraint that libstdc++ doesn't enforce, put it in the beman-only target.
 
 ## Step Details
 
