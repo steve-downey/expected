@@ -1942,8 +1942,9 @@ overload it now selects, or in the caller whose object is emptied.
 ## References
 
 - Alexander Stepanov and Paul McJones. *Elements of Programming*.
-  Addison-Wesley Professional, 2009. ISBN 978-0-321-63537-2. The authors'
-  edition, Semigroup Press, 2019, is at <https://elementsofprogramming.com>.
+  Authors' edition. Semigroup Press, June 2019. ISBN 978-0-578-22214-1.
+  First published by Addison-Wesley Professional, June 2009,
+  ISBN 978-0-321-63537-2. <https://elementsofprogramming.com>.
   BibTeX key `Stepanov_Elements_of_Programming` in
   [`papers/mybiblio.bib`](../papers/mybiblio.bib).
 
