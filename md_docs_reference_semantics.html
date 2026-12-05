@@ -139,11 +139,7 @@ R1. It is a handle</h1>
 <p>**<code>optional&lt;T&amp;&gt;</code>.** <code>[optional.ref.assign]</code>, <code>[optional.ref.swap]</code>. P2988.</p>
 <p>**<code>expected</code>.** <code>[expected.ref.assign]</code>, <code>[expected.ref.swap]</code>, and the reference-<code>E</code> paths of <code>[expected.object.assign]</code> and <code>[expected.void.assign]</code>. D4280 "Rebind on assignment".</p>
 <p><b>Today.</b> Holds on both sides and in all four specializations. <code>expected&lt;int&amp;, int&gt;</code> is trivially copyable.</p>
-<p><b>Tests.</b> <code>expected_ref.test.cpp</code>: "rebind does NOT assign through
-reference", "copy assignment value-value rebinds", "swap value-value rebinds
-pointers". <code>expected_ref_e.test.cpp</code>: "rebind does NOT assign through error
-reference", "swap error-error rebinds pointers". <code>expected_void_ref_e.test.cpp</code>: "rebind does NOT assign through error
-reference".</p>
+<p><b>Tests.</b> <code>expected_ref.test.cpp</code>: "rebind does NOT assign through reference", "copy assignment value-value rebinds", "swap value-value rebinds pointers". <code>expected_ref_e.test.cpp</code>: "rebind does NOT assign through error reference", "swap error-error rebinds pointers". <code>expected_void_ref_e.test.cpp</code>: "rebind does NOT assign through error reference".</p>
 <h1><a class="anchor" id="autotoc_md759"></a>
 R2. Access is shallow in &lt;tt&gt;const&lt;/tt&gt; and in value category</h1>
 <p><b>Statement.</b> What a handle yields is <code>X&amp;</code>, whatever the cv-qualification and value category of the handle. <code>const</code> on the handle is <code>X* const</code>. An rvalue handle does not make the referent an rvalue.</p>
@@ -151,21 +147,16 @@ R2. Access is shallow in &lt;tt&gt;const&lt;/tt&gt; and in value category</h1>
 <p>**<code>optional&lt;T&amp;&gt;</code>.** <code>[optional.ref.observe]</code>: <code>operator*() const</code> returns <code>T&amp;</code>, one overload.</p>
 <p>**<code>expected</code>.** <code>[expected.ref.obs]</code> for <code>operator*</code>, <code>operator-&gt;</code> and <code>value()</code>. The <code>error()</code> overloads of every specialization with a reference <code>E</code>. D4280 "Shallow `const`".</p>
 <p><b>Today.</b> Holds. <code>*e</code> on a <code>const expected&lt;int&amp;, int&gt;&amp;</code> and on an rvalue is <code>int&amp;</code>. <code>error()</code> on a <code>const expected&lt;int, int&amp;&gt;&amp;</code> and on an rvalue, and on an rvalue <code>expected&lt;void, int&amp;&gt;</code>, is <code>int&amp;</code>.</p>
-<p><b>Tests.</b> <code>expected_ref.test.cpp</code>: "const expected&lt;T&amp;, E&gt; still returns
-T* / T&amp; (shallow const)", "rvalue value() returns T&amp;". <code>expected_ref_e.test.cpp</code>: "shallow const allows mutation of error
-referent".</p>
+<p><b>Tests.</b> <code>expected_ref.test.cpp</code>: "const expected&lt;T&amp;, E&gt; still returns T* / T&amp; (shallow const)", "rvalue value() returns T&amp;". <code>expected_ref_e.test.cpp</code>: "shallow const allows mutation of error referent".</p>
 <h1><a class="anchor" id="autotoc_md760"></a>
 R3. No referent is a temporary</h1>
 <p><b>Statement.</b> An owner that is an rvalue can give and cannot lend. A binding whose source would be a temporary is refused, decided on types with <code>reference_constructs_from_temporary_v</code>. For a source wrapper the type tested is the source alternative's template argument, qualified as the wrapper is, with an rvalue written as a prvalue: <code>U&amp;</code>, <code>const U&amp;</code>, <code>U</code>, <code>const U</code>. It is not the type the accessor yields, which for an owner that is an rvalue is <code>U&amp;&amp;</code>, an xvalue the trait does not count as a temporary. The refusal is a deleted overload, not a missing one, so that a worse candidate cannot win.</p>
 <p><b>In the model.</b> The "refused" cell: source owned, wrapper an rvalue, target lent.</p>
 <p>**<code>optional&lt;T&amp;&gt;</code>.** <code>[optional.ref.ctor]</code>: every binding constructor has a deleted twin, and the <code>&amp;&amp;</code> and <code>const&amp;&amp;</code> forms test <code>&lt;T&amp;, U&gt;</code> and <code>&lt;T&amp;, const U&gt;</code>.</p>
-<p>**<code>expected</code>.** <code>[expected.ref.cons]</code>, and in the reference-<code>E</code> specializations the <code>unexpect</code> constructors, the converting constructors and the constructors and assignments from <code>unexpected&lt;G&gt;</code>. D4280 "Dangling
-constructors are deleted".</p>
+<p>**<code>expected</code>.** <code>[expected.ref.cons]</code>, and in the reference-<code>E</code> specializations the <code>unexpect</code> constructors, the converting constructors and the constructors and assignments from <code>unexpected&lt;G&gt;</code>. D4280 "Dangling constructors are deleted".</p>
 <p><b>Today.</b> Holds. <code>expected&lt;const int&amp;, int&gt;</code> is not constructible from an <code>int</code> rvalue and is from an lvalue. <code>expected&lt;int, const int&amp;&gt;</code> is not constructible from <code>(unexpect, int)</code>. The test is on types, so a handle-like owned type passes: <code>expected&lt;int&amp;, int&gt;</code> from <code>reference_wrapper&lt;int&gt;</code>.</p>
-<p><b>It is a choice.</b> <code>string_view</code> and <code>function_ref</code> lend from a temporary on purpose, because as a parameter type that loan is sound. R3 protects the variable and the return value at the parameter's expense. See the model's "Instances already in the library" and its open point "A loan to a
-parameter".</p>
-<p><b>Tests.</b> <code>expected_ref_temporary_fail.test.cpp</code>, <code>expected_ref_e_temporary_error_fail.test.cpp</code>, <code>expected_ref_both_temporary_val_fail.test.cpp</code>, <code>expected_ref_both_temporary_err_fail.test.cpp</code>, <code>expected_void_ref_e_temporary_fail.test.cpp</code>. <code>expected_review_corrections.test.cpp</code>: "dangling detection is type-based:
-prvalue and xvalue are both rejected". For a source wrapper, the six <code>..._rvalue_owner_fail.test.cpp</code>, two of them for a <code>const</code> rvalue, and <code>expected_ref_return_local_owner_fail.test.cpp</code>: returning a local owner as a handle selects the deleted constructor.</p>
+<p><b>It is a choice.</b> <code>string_view</code> and <code>function_ref</code> lend from a temporary on purpose, because as a parameter type that loan is sound. R3 protects the variable and the return value at the parameter's expense. See the model's "Instances already in the library" and its open point "A loan to a parameter".</p>
+<p><b>Tests.</b> <code>expected_ref_temporary_fail.test.cpp</code>, <code>expected_ref_e_temporary_error_fail.test.cpp</code>, <code>expected_ref_both_temporary_val_fail.test.cpp</code>, <code>expected_ref_both_temporary_err_fail.test.cpp</code>, <code>expected_void_ref_e_temporary_fail.test.cpp</code>. <code>expected_review_corrections.test.cpp</code>: "dangling detection is type-based: prvalue and xvalue are both rejected". For a source wrapper, the six <code>..._rvalue_owner_fail.test.cpp</code>, two of them for a <code>const</code> rvalue, and <code>expected_ref_return_local_owner_fail.test.cpp</code>: returning a local owner as a handle selects the deleted constructor.</p>
 <h1><a class="anchor" id="autotoc_md761"></a>
 R4. A lent alternative may borrow</h1>
 <p><b>Statement.</b> A lent alternative binds to the matching alternative of a source wrapper when that alternative is owned and the wrapper is an lvalue, and when that alternative is itself lent, in any category. One rule states both: bind to what the ref-qualified accessor yields from <code>std::forward&lt;Src&gt;(rhs)</code>, unless R3 refuses it. One overload per value category of the source, each with a deleted twin.</p>
@@ -201,22 +192,15 @@ R4. A lent alternative may borrow</h1>
 </table>
 <p><b>What it costs.</b> Where one side of the target is owned, the conversion copies that side when the source holds it. It is then not the pointer copy the <code>optional&lt;T&amp;&gt;</code> conversion always is, and it is not viable for a move-only type on that side. With both sides lent nothing is copied.</p>
 <p><b>Decided.</b> The plan's <a href="plan/reference-parity.md#borrow-error">borrow-error</a>: the error side lends from an owner, as the value side does.</p>
-<p><b>Tests.</b> <code>expected_borrow.test.cpp</code>, which also holds the conversion matrix: every target against every source in each value category, compared with the rule asked of each side on its own. <code>expected_ref.test.cpp</code>: "construct from derived expected&lt;U&amp;,
-G&gt;", "move-construct from expected&lt;U&amp;, G&gt;&amp;&amp;". <code>expected_review_corrections.test.cpp</code>: "copying a reference expected from
-a const rvalue of its own type rebinds".</p>
+<p><b>Tests.</b> <code>expected_borrow.test.cpp</code>, which also holds the conversion matrix: every target against every source in each value category, compared with the rule asked of each side on its own. <code>expected_ref.test.cpp</code>: "construct from derived expected&lt;U&amp;, G&gt;", "move-construct from expected&lt;U&amp;, G&gt;&amp;&amp;". <code>expected_review_corrections.test.cpp</code>: "copying a reference expected from a const rvalue of its own type rebinds".</p>
 <h1><a class="anchor" id="autotoc_md762"></a>
 R5. Only an owner gives</h1>
 <p><b>Statement.</b> Converting a handle to an owner copies the referent, even from an rvalue handle. The idiom that guarantees it is move the wrapper, then access: <code>*std::move(r)</code>, <code>std::move(r).error()</code>. Never access, then move.</p>
 <p><b>In the model.</b> The row "lent, wrapper in any category": Own, never Give.</p>
 <p>**<code>optional&lt;T&amp;&gt;</code>.** P2988 and its follow-up issues.</p>
-<p>**<code>expected</code>.** Every conversion from a reference specialization to an owning one, the rvalue observers, and the monadic operations. D4280 "An
-rvalue `expected` must not let its referent be stolen". Review guide, Decision 11.</p>
+<p>**<code>expected</code>.** Every conversion from a reference specialization to an owning one, the rvalue observers, and the monadic operations. D4280 "An rvalue `expected` must not let its referent be stolen". Review guide, Decision 11.</p>
 <p><b>Today.</b> Holds.</p>
-<p><b>Tests.</b> <code>expected_review_corrections.test.cpp</code>: "converting from an
-rvalue reference expected does not steal the referent", "rvalue error_or
-does not steal a referenced error", "rvalue value() does not steal a
-referenced error into the exception", "rvalue or_else and transform_error
-pass a referenced error as an lvalue", and, for the other direction, "converting from an rvalue value expected still moves".</p>
+<p><b>Tests.</b> <code>expected_review_corrections.test.cpp</code>: "converting from an rvalue reference expected does not steal the referent", "rvalue error_or does not steal a referenced error", "rvalue value() does not steal a referenced error into the exception", "rvalue or_else and transform_error pass a referenced error as an lvalue", and, for the other direction, "converting from an rvalue value expected still moves".</p>
 <h1><a class="anchor" id="autotoc_md763"></a>
 R6. What only stores a pointer cannot throw</h1>
 <p><b>Statement.</b> Every operation whose effect on a lent alternative is storing or copying a pointer is <code>noexcept</code>, conditioned only on the bind, <code>is_nothrow_constructible_v&lt;T&amp;, U&gt;</code>. Where the same operation also constructs or assigns an owned alternative it is conditionally <code>noexcept</code> on exactly those operations.</p>
@@ -261,8 +245,7 @@ R7. Everything not about reference-ness is the owning template's</h1>
 <h1><a class="anchor" id="autotoc_md765"></a>
 R8. The referent is a non-array object type</h1>
 <p><b>Statement.</b> <code>T</code> in <code>expected&lt;T&amp;, E&gt;</code> and <code>E</code> in <code>expected&lt;T, E&amp;&gt;</code> are non-array object types. <code>expected</code> only.</p>
-<p><b>A stated departure.</b> <code>optional&lt;T&amp;&gt;</code> admits arrays and functions (LWG4304). <code>expected</code> does not. A comparison of the two types will find this difference, and it is meant. D4280 "A referent is a non-array object
-type".</p>
+<p><b>A stated departure.</b> <code>optional&lt;T&amp;&gt;</code> admits arrays and functions (LWG4304). <code>expected</code> does not. A comparison of the two types will find this difference, and it is meant. D4280 "A referent is a non-array object type".</p>
 <p><b>Today.</b> Holds.</p>
 <p><b>Tests.</b> <code>expected_ref_both_t_array_fail.test.cpp</code>, <code>expected_ref_both_e_array_fail.test.cpp</code>, <code>expected_ref_e_array_fail.test.cpp</code>, <code>expected_ref_e_e_array_fail.test.cpp</code>, <code>expected_ref_e_t_array_fail.test.cpp</code>.</p>
 <h1><a class="anchor" id="autotoc_md766"></a>
@@ -278,8 +261,7 @@ R9. What leaves by exception is owned</h1>
 <li><code>bad_expected_access&lt;E&amp;&gt;</code> is never thrown, and is ill-formed.</li>
 </ul>
 <p><b>Decided.</b> The plan's <a href="plan/reference-parity.md#thrown-error">thrown-error</a>: the slice is accepted. The exit is an Own, and an Own of a base is a slice everywhere else in the language. It keeps one catch clause for an owned and a lent <code>E</code>.</p>
-<p><b>Tests.</b> <code>expected_ref_e.test.cpp</code>: "value() throws on error". <code>expected_review_corrections.test.cpp</code>: "rvalue value() does not steal a
-referenced error into the exception". The slice and the <em>Mandates</em> have none.</p>
+<p><b>Tests.</b> <code>expected_ref_e.test.cpp</code>: "value() throws on error". <code>expected_review_corrections.test.cpp</code>: "rvalue value() does not steal a referenced error into the exception". The slice and the <em>Mandates</em> have none.</p>
 <h1><a class="anchor" id="autotoc_md767"></a>
 R10. An injection forwards its payload</h1>
 <p><b>Statement.</b> <code>unexpected&lt;G&gt;</code> is the argument of the error side's injection. A lent error binds to what <code>std::forward&lt;Src&gt;(u).error()</code> yields, by R3 and R4 as for any other source. <code>expected</code> only.</p>
@@ -303,9 +285,7 @@ R10. An injection forwards its payload</h1>
 </table>
 <p>The lvalue case has little use, since nobody keeps an <code>unexpected</code>. It is there so that the injection follows the rule every other source follows.</p>
 <p><b>Decided.</b> The plan's <a href="plan/reference-parity.md#injection-payload">injection-payload</a>: R3's test, with no stricter rule for the injection.</p>
-<p><b>Tests.</b> <code>expected_borrow.test.cpp</code>: "an lvalue unexpected that owns its
-error lends it", "assignment from an lvalue unexpected rebinds to its
-error". The refusals: <code>expected_ref_e_construct_from_rvalue_unexpected_fail.test.cpp</code>, <code>expected_ref_both_construct_from_rvalue_unexpected_fail.test.cpp</code>, <code>expected_void_ref_e_construct_from_rvalue_unexpected_fail.test.cpp</code>, and the three <code>..._assign_rvalue_unexpected_fail.test.cpp</code>.</p>
+<p><b>Tests.</b> <code>expected_borrow.test.cpp</code>: "an lvalue unexpected that owns its error lends it", "assignment from an lvalue unexpected rebinds to its error". The refusals: <code>expected_ref_e_construct_from_rvalue_unexpected_fail.test.cpp</code>, <code>expected_ref_both_construct_from_rvalue_unexpected_fail.test.cpp</code>, <code>expected_void_ref_e_construct_from_rvalue_unexpected_fail.test.cpp</code>, and the three <code>..._assign_rvalue_unexpected_fail.test.cpp</code>.</p>
 <h1><a class="anchor" id="autotoc_md768"></a>
 What is derived, and not a rule</h1>
 <ul>

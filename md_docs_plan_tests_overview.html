@@ -135,10 +135,8 @@ Source file format</h3>
 <div class="line"><span class="comment">// EXPECT: &quot;&lt;regex that matches the compiler diagnostic&gt;&quot;</span></div>
 </div><!-- fragment --><p><b>The <code>EXPECT</code> line is the regex.</b> CMake reads it at configure time; there is no second copy to keep in step. It is a CMake regular expression and must not contain <code>;</code>. A file may carry several <code>EXPECT</code> lines; they are joined with <code>|</code>, so split a long alternation one compiler's wording per line rather than let clang-format reflow a line past column 119 (which would also merge it into the comment after it). The regex should match:</p><ul>
 <li>The <code>static_assert</code> message string for <b>mandates</b> (e.g. <code>"E must not be void"</code>)</li>
-<li>The <code>= delete("...")</code> message, or <code>"use of deleted function|call to
-  deleted|attempting to reference"</code> (gcc, clang, MSVC) for deleted overloads without one</li>
-<li><code>"no matching function|no matching constructor|no overloaded function
-  could convert"</code> for <b>SFINAE / constraint</b> failures where no overload is viable</li>
+<li>The <code>= delete("...")</code> message, or <code>"use of deleted function|call to deleted|attempting to reference"</code> (gcc, clang, MSVC) for deleted overloads without one</li>
+<li><code>"no matching function|no matching constructor|no overloaded function could convert"</code> for <b>SFINAE / constraint</b> failures where no overload is viable</li>
 <li>An alternation of those when either form is possible depending on the compiler. Every alternative must be a wording some supported compiler actually produces; the test passes on the first match.</li>
 </ul>
 <h3><a class="anchor" id="autotoc_md532"></a>

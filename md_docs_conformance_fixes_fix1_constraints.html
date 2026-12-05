@@ -123,8 +123,7 @@ Changes</h1>
 <p>In the <code>requires</code> clause of both <code>expected(const expected&lt;U, G&gt;&amp;)</code> and <code>expected(expected&lt;U, G&gt;&amp;&amp;)</code>, replace the 8-line <code>!is_constructible/!is_convertible</code> block with:</p>
 <div class="fragment"><div class="line">(std::is_same_v&lt;bool, std::remove_cv_t&lt;T&gt;&gt; ||</div>
 <div class="line"> !detail::converts_from_any_cvref&lt;T, expected&lt;U, G&gt;&gt;)</div>
-</div><!-- fragment --><p>This is constraint (18.3): "if T is not cv bool, converts-from-any-cvref
-is false". The English conditional "if T is not cv bool, X is false" translates to C++ as <code>(T IS cv bool) || (X is false)</code>, i.e. <code>(is_same_v&lt;bool, remove_cv_t&lt;T&gt;&gt; || !converts_from_any_cvref&lt;...&gt;)</code>. When T IS cv bool the first operand is <code>true</code>, short-circuiting the whole expression to <code>true</code> (constraint satisfied, converting ctor enabled). When T is not cv bool the first operand is <code>false</code>, so the second operand must be <code>true</code> (i.e. converts-from-any-cvref must be false).</p>
+</div><!-- fragment --><p>This is constraint (18.3): "if T is not cv bool, converts-from-any-cvref is false". The English conditional "if T is not cv bool, X is false" translates to C++ as <code>(T IS cv bool) || (X is false)</code>, i.e. <code>(is_same_v&lt;bool, remove_cv_t&lt;T&gt;&gt; || !converts_from_any_cvref&lt;...&gt;)</code>. When T IS cv bool the first operand is <code>true</code>, short-circuiting the whole expression to <code>true</code> (constraint satisfied, converting ctor enabled). When T is not cv bool the first operand is <code>false</code>, so the second operand must be <code>true</code> (i.e. converts-from-any-cvref must be false).</p>
 <p>Note: an earlier draft of this document incorrectly wrote <code>!is_same_v&lt;bool, remove_cv_t&lt;T&gt;&gt;</code> (with a leading <code>!</code>), which would invert the short-circuit and re-introduce the bug. The standard wording at [expected.object.cons] para 18.3 is correct; only this local spec document had the error. Cross-checked against both <code>docs/standard/expected.txt</code> (line 663) and <code>~/src/steve-downey/draft/draft/source/utilities.tex</code> (line 8749).</p>
 <p>Keep the four <code>!is_constructible_v&lt;unexpected&lt;E&gt;, ...&gt;</code> lines unchanged (constraints 18.4-18.7).</p>
 <h2><a class="anchor" id="autotoc_md80"></a>
@@ -150,8 +149,7 @@ is false". The English conditional "if T is not cv bool, X is false" translates 
 <div class="line"><span class="keyword">friend</span> <span class="keyword">constexpr</span> <span class="keywordtype">bool</span> <span class="keyword">operator</span>==(<span class="keyword">const</span> expected&amp; x, <span class="keyword">const</span> T2&amp; val) {</div>
 <div class="line">    ...</div>
 <div class="line">}</div>
-</div><!-- fragment --><p>The standard also says "`*x == v` is well-formed and its result is
-convertible to bool" is a Constraint. This requires a more elaborate requires-expression. At minimum, add the specialization guard.</p>
+</div><!-- fragment --><p>The standard also says "`*x == v` is well-formed and its result is convertible to bool" is a Constraint. This requires a more elaborate requires-expression. At minimum, add the specialization guard.</p>
 <h1><a class="anchor" id="autotoc_md84"></a>
 Tests</h1>
 <h2><a class="anchor" id="autotoc_md85"></a>
