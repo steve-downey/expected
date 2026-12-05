@@ -350,7 +350,7 @@ The two refusals in the table are the two ends of this.
 
 Lisa Lippincott's *Balancing the Books* (C++Now 2025 keynote) keeps a ledger for the same things.
 Steve was at the talk.
-The account here is taken from the slides, which he trusts over his recollection and his notes, and there is no recording.
+The account here is taken from the slides, which Steve trusts over recollection and handwritten notes, and there is no recording.
 The correspondence below is a reading that has not been checked with her or confirmed by Steve.
 
 An object has three tokens, for its value, its lifetime and its storage.
@@ -525,7 +525,7 @@ If raw memory has to be talked about, C++ has a partial answer in the `char` typ
 It removes capabilities from `char`.
 That is like `optional<T&>`, which removes capabilities and responsibilities from `T*`, except that a user can write `optional<T&>`.
 
-An aside he is obliged to make whenever `byte` comes up, since there is always someone who has not hit the problem or not understood it.
+An aside Steve is obliged to make whenever `byte` comes up, since there is always someone who has not hit the problem or not understood it.
 That `std::byte` is a primitive, with the aliasing capabilities that pessimize code generation, is why there will probably have to be a `std::octet` to do I/O with.
 That stands apart from this discussion.
 
@@ -554,11 +554,11 @@ In Búzios, November 2026, a handful of library types were made structural, so t
 There is to be a way for users to mark a type, probably with an attribute, which is what implementations of the standard library are doing.
 (The standard library, and not the STL, which is a small part of it.)
 The bug needed fixing now, and LEWG acquiesced.
-He voted in favor of adoption, having been strongly against while there was no way for him to spell it.
+Steve voted in favor of adoption, having been strongly against while a user had no way to spell it.
 
-What that rests on, as he put it afterwards.
+What that rests on, as Steve put it afterwards.
 The assurances were personal, not a commitment of EWG's.
-Library implementers had exactly the concern he had as a proposal writer in Beman: actual compiler magic couples the development cycles of compiler and library too closely, and makes it far too easy to break customers who use a slightly different release of a standard library's headers, which is common in the wild.
+Library implementers had exactly the concern Steve had as a proposal writer in Beman: actual compiler magic couples the development cycles of compiler and library too closely, and makes it far too easy to break customers who use a slightly different release of a standard library's headers, which is common in the wild.
 So today the marker is a private, custom attribute.
 That is likely the final mechanism.
 Once it is public it cannot be changed or pulled, so everyone is being cautious.
@@ -663,7 +663,7 @@ It came up on 5 December 2026 while this document was being written.
 A draft email was written in a session with an AI agent.
 The session saved it to a mail service.
 The author edited it there, and later asked the agent to change a link in it, adding: always assume the draft was edited outside this session.
-His reading, in the model's terms: the session owned the draft, gave it to the mail service, and now has to ask the service to lend it.
+The author's reading, in the model's terms: the session owned the draft, gave it to the mail service, and now has to ask the service to lend it.
 
 What follows was drawn out in the session, by the assistant, and not confirmed by the author.
 
@@ -1476,8 +1476,9 @@ Nothing is reported at the line that moved, at the overload it now selects, or i
   A place reused is noted under Open points, for later.
 - 2026-12-04. The reading of a copied immunity is settled: one loan, any number of names, no order among them.
   The Lean ledger follows it.
-- 2026-12-04. [The accounting](#the-accounting): Steve was at the talk; the slides are the source because he trusts them over memory.
+- 2026-12-04. [The accounting](#the-accounting): Steve was at the talk; the slides are the source because Steve trusts them over memory.
 - 2026-12-05. [Appendix: the stolen referent](#appendix-the-stolen-referent): the `boost::optional<T&>` defect in words and code, with a program to run, and what `std::move` of an expression warrants.
 - 2026-12-05. [An example away from the language](#an-example-away-from-the-language): a draft email the session owned, gave to a mail service, and now has to be lent, for intuition.
 - 2026-12-05. [Move, copy and regular types](#move-copy-and-regular-types): a copy is a valid move, the moved-from state as a warrant, and Stepanov's regular types.
 - 2026-12-05. [References](#references), with *Elements of Programming*.
+- 2026-12-05. Sentences about the author no longer use a gendered pronoun.
