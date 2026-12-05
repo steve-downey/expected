@@ -856,6 +856,50 @@ confirmed.
   lender is codata it is an invariant kept by every observation, which is
   a coinductive statement and a different proof.
 
+### Move, copy and regular types
+
+Steve, thinking aloud on 5 December 2026, after the example below was
+first written. Not settled.
+
+The move C++ has is not destructive, and that was a compromise. It means
+a copy is a valid move, and a common one. What a moved-from object is,
+"valid but unspecified", has a correctness condition, and that condition
+is a warrant the author of the type must make. It is part of the type's
+contract. The model here is closely aligned with Stepanov's regular
+types, which `std::regular` and `std::semiregular` are also trying to
+model.
+
+What was drawn from it in the session, by the assistant, and not
+confirmed by Steve.
+
+- **Give has a floor and no ceiling.** Give promises the target the
+  value. It promises nothing about how much the source loses, and losing
+  nothing is allowed. So Own, a copy, is a valid Give, and the
+  [table](#three-operations) orders the two by what the source is
+  permitted to do and not by what it must.
+- **A second warrant, on the owner's side.** The lender's warrant is
+  about the referent. This one is about the source after a Give: which
+  operations still have their preconditions met, and what they yield.
+  The fault falls the same way. A consumer that uses a moved-from object
+  only as the contract allows has done all that can be asked.
+- **The two warrants meet at the handle.** A handle's move is a copy,
+  the common case above, so its moved-from state is fully specified: it
+  still refers. The warrant's third line, an rvalue reads as an lvalue,
+  is the same fact from the reading side.
+- **Regular.** Stepanov's copy makes an object equal to the original
+  and independent of it. "A copy is as good as the original" is the
+  first half, stated for handles. Independence is where a handle parts
+  from an owner: two copies of a handle share a referent, so they are
+  independent only under an equality that compares what they refer to
+  and not the referent's value. That is the choice
+  [which equality the laws use](#open-points) leaves open, and
+  [State and time](#state-and-time) reaches the same place from
+  observation.
+- **Destructive move.** [The accounting](#the-accounting) says a
+  destructive move would have been more coherent. Under it a copy would
+  not be a valid move, and there would be no moved-from state to
+  warrant.
+
 ### An example away from the language
 
 For intuition, and no part of the argument. It came up on 5 December
@@ -1968,3 +2012,6 @@ overload it now selects, or in the caller whose object is emptied.
 - 2026-12-05. [An example away from the language](#an-example-away-from-the-language):
   a draft email the session owned, gave to a mail service, and now has
   to be lent, for intuition.
+- 2026-12-05. [Move, copy and regular types](#move-copy-and-regular-types):
+  a copy is a valid move, the moved-from state as a warrant, and
+  Stepanov's regular types.
