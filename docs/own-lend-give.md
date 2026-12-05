@@ -861,32 +861,41 @@ confirmed.
 For intuition, and no part of the argument. It came up on 5 December
 2026 while this document was being written.
 
-A draft email was written in a session with an AI agent and saved to a
-mail service. The author then edited it there, and later asked the agent
-to change a link in it, adding: always assume the draft was edited
-outside this session. His reading, in the model's terms: the mail
-service owns the draft now, and the session is borrowing it.
+A draft email was written in a session with an AI agent. The session
+saved it to a mail service. The author edited it there, and later asked
+the agent to change a link in it, adding: always assume the draft was
+edited outside this session. His reading, in the model's terms: the
+session owned the draft, gave it to the mail service, and now has to ask
+the service to lend it.
 
 What follows was drawn out in the session, by the assistant, and not
 confirmed by the author.
 
-- **The service owns.** The draft lives there and ends there, when it is
-  sent or deleted. Nothing the session does decides how long it lasts.
-- **The draft's identifier is the handle.** It is a value, it copies
-  freely, and what it denotes is a place. If the draft is deleted the
-  identifier dangles: a value that outlived its place.
-- **The text the session wrote earlier is a copy of a value.** It is not
-  the draft. It never dangles, and after an edit at the owner it is no
-  longer what the place denotes. Treating it as the draft is the mistake
-  the instruction rules out.
-- **Read at each use.** The draft is what a read of it yields now, which
-  is [ask the accessor](#one-mechanism-ask-the-accessor) and the
+- **Own.** While the draft was being written it existed in the session
+  and nowhere else. The session decided what it said and whether it
+  lasted.
+- **Give.** Saving it to the service handed that over. The service's
+  copy is the draft from then on, and the service decides when it ends,
+  by sending or deleting. What the session kept is in the state a
+  moved-from object is in: still there, still readable, and no longer
+  the thing.
+- **Lend.** To work on the draft again the session asks the owner for
+  it. Each read is a new loan, of the draft as it is now.
+- **The identifier is the handle.** The service returned one when it
+  took the draft. It is a value, it copies freely, and what it denotes
+  is a place. If the draft is deleted the identifier dangles: a value
+  that outlived its place.
+- **The text the session wrote is a copy of a value.** It never dangles,
+  and after an edit at the owner it is not what the place denotes.
+  Treating it as the draft is the mistake the instruction rules out. The
+  draft is what a read yields now, which is
+  [ask the accessor](#one-mechanism-ask-the-accessor) and the
   [definition by observation](#state-and-time).
-- **The loan is not exclusive.** The owner goes on editing while the
-  session holds the identifier. That is the warrant's "it does not
-  warrant exclusivity", and in [the books](#the-accounting) it is a loan
-  with no immunity issued. "Always assume it was edited" is the borrower
-  being told so.
+- **The loan is not exclusive.** The owner goes on editing between the
+  session's reads. That is the warrant's "it does not warrant
+  exclusivity", and in [the books](#the-accounting) it is a loan with no
+  immunity issued. "Always assume it was edited" is the borrower being
+  told so.
 - **A borrower does not give.** Sending ends the draft and passes its
   contents to someone else. That is the owner's operation.
 - **A write goes through a mutable loan and can do more than it was
@@ -895,10 +904,12 @@ confirmed by the author.
   had made of the text. The change asked for was made, and so was one
   that was not.
 
-Where it does not fit. Nothing here is checked by a type or declared by
-an author, and the service would let the session send or delete. The
-loan is kept by instruction alone, which is the position a C++ lender is
-in without the warrant.
+Where it does not fit. A give in C++ leaves the source valid and
+unspecified, and here the source kept its text exactly, which is what
+makes it tempting to go on using. Nothing is checked by a type or
+declared by an author, and the service would let the session send or
+delete. The loan is kept by instruction alone, which is the position a
+C++ lender is in without the warrant.
 
 ### Which types need the model
 
@@ -1955,5 +1966,5 @@ overload it now selects, or in the caller whose object is emptied.
   the `boost::optional<T&>` defect in words and code, with a program to
   run, and what `std::move` of an expression warrants.
 - 2026-12-05. [An example away from the language](#an-example-away-from-the-language):
-  a draft email owned by a mail service and borrowed by a session, for
-  intuition.
+  a draft email the session owned, gave to a mail service, and now has
+  to be lent, for intuition.
