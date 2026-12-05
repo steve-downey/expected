@@ -94,7 +94,7 @@ What the table says, a row or a column at a time.
 
 - **Only an owner gives.** An rvalue handle gives nothing, because the `X`
   is not its to give. Converting a handle to an owner copies. This is the
-  `boost::optional<T&>` pitfall stated as a rule, and D4280's "An rvalue
+  [`boost::optional<T&>` pitfall](#appendix-the-stolen-referent) stated as a rule, and D4280's "An rvalue
   `expected` must not let its referent be stolen".
 - **An owner on its way out cannot lend.** It can only give. A loan from an
   rvalue owner would outlive the owner, so it is refused, and refused as a
@@ -424,7 +424,7 @@ The two refusals in the table are the two ends of this.
 - **Giving from a handle is an escalation.** An owner may move from its
   object, and may give that leave away once, with `std::move`. A handle
   bound to an lvalue was never given it. `boost::optional<T&>` used it
-  anyway.
+  anyway, as the [appendix](#appendix-the-stolen-referent) shows.
 - **A deleted twin refuses a grant from a temporary.** A temporary has
   nothing to back the grant with.
 
@@ -455,8 +455,8 @@ ledger does not balance is an error path.
 | the declaration, per type | `transfer_reference result = a`, per function |
 
 Give leaves the lifetime and storage tokens with the owner, who still
-destroys the object. The `boost::optional<T&>` defect is a debit with no
-credit: a value token spent by something that held only an immunity.
+destroys the object. The [`boost::optional<T&>` defect](#appendix-the-stolen-referent) is a
+debit with no credit: a value token spent by something that held only an immunity.
 
 Where it does not fit. An immunity is the read-only loan,
 `optional<const T&>`. A mutable loan is the right itself, transferred and
@@ -856,6 +856,105 @@ confirmed.
   lender is codata it is an invariant kept by every observation, which is
   a coinductive statement and a different proof.
 
+### Move, copy and regular types
+
+Steve, thinking aloud on 5 December 2026, after the example below was
+first written. Not settled.
+
+The move C++ has is not destructive, and that was a compromise. It means
+a copy is a valid move, and a common one. What a moved-from object is,
+"valid but unspecified", has a correctness condition, and that condition
+is a warrant the author of the type must make. It is part of the type's
+contract. The model here is closely aligned with Stepanov's regular
+types, which `std::regular` and `std::semiregular` are also trying to
+model.
+
+What was drawn from it in the session, by the assistant, and not
+confirmed by Steve.
+
+- **Give has a floor and no ceiling.** Give promises the target the
+  value. It promises nothing about how much the source loses, and losing
+  nothing is allowed. So Own, a copy, is a valid Give, and the
+  [table](#three-operations) orders the two by what the source is
+  permitted to do and not by what it must.
+- **A second warrant, on the owner's side.** The lender's warrant is
+  about the referent. This one is about the source after a Give: which
+  operations still have their preconditions met, and what they yield.
+  The fault falls the same way. A consumer that uses a moved-from object
+  only as the contract allows has done all that can be asked.
+- **The two warrants meet at the handle.** A handle's move is a copy,
+  the common case above, so its moved-from state is fully specified: it
+  still refers. The warrant's third line, an rvalue reads as an lvalue,
+  is the same fact from the reading side.
+- **Regular.** Stepanov's copy makes an object equal to the original
+  and independent of it. "A copy is as good as the original" is the
+  first half, stated for handles. Independence is where a handle parts
+  from an owner: two copies of a handle share a referent, so they are
+  independent only under an equality that compares what they refer to
+  and not the referent's value. That is the choice
+  [which equality the laws use](#open-points) leaves open, and
+  [State and time](#state-and-time) reaches the same place from
+  observation.
+- **Destructive move.** [The accounting](#the-accounting) says a
+  destructive move would have been more coherent. Under it a copy would
+  not be a valid move, and there would be no moved-from state to
+  warrant.
+
+### An example away from the language
+
+For intuition, and no part of the argument. It came up on 5 December
+2026 while this document was being written.
+
+A draft email was written in a session with an AI agent. The session
+saved it to a mail service. The author edited it there, and later asked
+the agent to change a link in it, adding: always assume the draft was
+edited outside this session. His reading, in the model's terms: the
+session owned the draft, gave it to the mail service, and now has to ask
+the service to lend it.
+
+What follows was drawn out in the session, by the assistant, and not
+confirmed by the author.
+
+- **Own.** While the draft was being written it existed in the session
+  and nowhere else. The session decided what it said and whether it
+  lasted.
+- **Give.** Saving it to the service handed that over. The service's
+  copy is the draft from then on, and the service decides when it ends,
+  by sending or deleting. What the session kept is in the state a
+  moved-from object is in: still there, still readable, and no longer
+  the thing. It kept its text exactly, and that is a give all the same.
+  C++ move is not destructive, so a copy is a valid move, and a common
+  one.
+- **Lend.** To work on the draft again the session asks the owner for
+  it. Each read is a new loan, of the draft as it is now.
+- **The identifier is the handle.** The service returned one when it
+  took the draft. It is a value, it copies freely, and what it denotes
+  is a place. If the draft is deleted the identifier dangles: a value
+  that outlived its place.
+- **The text the session wrote is a copy of a value.** It never dangles,
+  and after an edit at the owner it is not what the place denotes.
+  Treating it as the draft is the mistake the instruction rules out. The
+  draft is what a read yields now, which is
+  [ask the accessor](#one-mechanism-ask-the-accessor) and the
+  [definition by observation](#state-and-time).
+- **The loan is not exclusive.** The owner goes on editing between the
+  session's reads. That is the warrant's "it does not warrant
+  exclusivity", and in [the books](#the-accounting) it is a loan with no
+  immunity issued. "Always assume it was edited" is the borrower being
+  told so.
+- **A borrower does not give.** Sending ends the draft and passes its
+  contents to someone else. That is the owner's operation.
+- **A write goes through a mutable loan and can do more than it was
+  asked.** The service replaces the whole body on an update. The update
+  that changed the link also discarded the formatted version the service
+  had made of the text. The change asked for was made, and so was one
+  that was not.
+
+Where it does not fit. Nothing is checked by a type or declared by an
+author, and the service would let the session send or delete. The loan
+is kept by instruction alone, which is the position a C++ lender is in
+without the warrant.
+
 ### Which types need the model
 
 Own, lend and give are questions about types with rebinding reference
@@ -877,8 +976,9 @@ lending, and none for giving.
 Rebinding rules out a reference inside. A pointer inside puts the read in
 a function the author wrote. An authored read has to restate by hand, in
 its ref-qualified overloads, what a reference member has for nothing, and
-so it has to say whether it owns or lends. The `boost::optional<T&>`
-defect was that restatement done wrongly.
+so it has to say whether it owns or lends. The
+[`boost::optional<T&>` defect](#appendix-the-stolen-referent) was that restatement done
+wrongly.
 
 The class is wider than the types spelled with `X&`: pointers, the smart
 pointers, `span`, `reference_wrapper`. A proxy that assigns through and
@@ -1682,6 +1782,172 @@ Not run here: `function_ref`, `indirect` and `polymorphic`, which
 libstdc++ 13.3 does not have; anything about `std::execution`; and the
 Rust signatures, which are from its documentation.
 
+## Appendix: the stolen referent
+
+The document calls on the `boost::optional<T&>` defect in four places and
+describes it in none. This is the description. The places are
+[Three operations](#three-operations),
+[A lender passes on only what it was granted](#a-lender-passes-on-only-what-it-was-granted),
+[The accounting](#the-accounting) and
+[Which types need the model](#which-types-need-the-model).
+
+### What happens
+
+An `optional<T&>` refers to an object it does not own. Converting one to
+an `optional<T>` makes a new `T` from the referent. If the `optional<T&>`
+is an rvalue, `boost::optional` through 1.90 makes the new `T` by moving
+from the referent. The caller's object is left moved-from, and the caller
+only ever handed out a reference to it.
+
+```cpp
+std::string s = "a string long enough to live on the heap";
+
+boost::optional<std::string&> ref{s};               // refers to s, owns nothing
+boost::optional<std::string>  owner{std::move(ref)}; // an owner, from the handle
+
+// Boost 1.90:  *owner is the text, and s == ""
+// Boost 1.91:  *owner is the text, and s is unchanged
+```
+
+`std::move(ref)` says the handle is finished with. It says nothing about
+`s`, which the handle was never given leave to move from. Nothing in the
+code that owns `s` mentions a move.
+
+### Run it
+
+<https://godbolt.org/z/9T1bacreK> runs the program below twice, with
+GCC 16.2 at `-std=c++26`, against Boost 1.90 and Boost 1.91.
+
+```cpp
+#include <boost/optional.hpp>
+#include <boost/version.hpp>
+#include <iostream>
+#include <optional>
+#include <string>
+#include <utility>
+
+int main() {
+    std::cout << "Boost " << BOOST_LIB_VERSION << '\n';
+
+    // The caller's string. Nobody is given leave to move from it.
+    std::string s = "a string long enough to live on the heap";
+
+    {
+        boost::optional<std::string&> ref{s}; // refers to s, owns nothing
+        // Converting an rvalue optional<T&> to an optional<T>.
+        boost::optional<std::string> owner{std::move(ref)};
+        std::cout << "boost, construct: owner = \"" << *owner << "\"\n"
+                  << "                  s     = \"" << s << "\"\n";
+    }
+
+    s = "a string long enough to live on the heap";
+    {
+        boost::optional<std::string&> ref{s};
+        boost::optional<std::string>  owner;
+        owner = std::move(ref);
+        std::cout << "boost, assign:    owner = \"" << *owner << "\"\n"
+                  << "                  s     = \"" << s << "\"\n";
+    }
+
+#if defined(__cpp_lib_optional) && __cpp_lib_optional >= 202506L
+    s = "a string long enough to live on the heap";
+    {
+        std::optional<std::string&> ref{s};
+        std::optional<std::string>  owner{std::move(ref)};
+        std::cout << "std, construct:   owner = \"" << *owner << "\"\n"
+                  << "                  s     = \"" << s << "\"\n";
+    }
+#endif
+}
+```
+
+What it printed on 5 December 2026.
+
+- **Boost 1.64 to 1.90, construction.** `s` is empty. Eleven releases
+  in that range were run, the oldest that Compiler Explorer carries
+  among them.
+- **Boost 1.91 and 1.92, construction.** `s` is unchanged. The change in
+  Boost that did it was not looked up.
+- **Assignment, every release run.** `s` is unchanged, for the one
+  assignment in the program. Other assignments, and conversions that
+  reach one by another route, were not tried.
+- **`std::optional`, C++26, libstdc++ 16.** `s` is unchanged.
+
+### How it is written
+
+It is one line. Boost's was not read for this. This is beman.optional's,
+which had the same defect, from
+[the issue that reported it](https://github.com/bemanproject/optional/issues/92)
+in December 2024:
+
+```cpp
+template <class T>
+template <class U>
+inline constexpr optional<T>::optional(optional<U>&& rhs)
+    requires detail::enable_from_other<T, U, U&&> && std::is_convertible_v<U&&, T>
+{
+    if (rhs.has_value()) {
+        construct(std::move(*rhs));
+    }
+}
+```
+
+`std::move(*rhs)` reads first and moves second. The read yields an lvalue
+whatever `rhs` is, and `std::move` then makes an rvalue of whatever the
+read yielded. While every `optional<U>` owned its `U`, that was the
+owner's own object and the move was the owner giving. With `U` a
+reference the read yields the referent, and the same line moves from an
+object the wrapper was lent.
+
+The constraint did not catch it. With `U` a reference, `U&&` collapses to
+`U`, so the `requires` clause asks whether a `T` can be made from an
+lvalue, which is a copy. The body then moves. The issue's reporter saw
+that the two disagreed.
+
+The repair moves the wrapper and then reads: `*std::move(rhs)`. The
+value category is decided by the ref-qualified accessor, which is the one
+function that knows whether it owns. An owning `optional` yields `U&&`
+and the move still happens. A lending one yields `U&` and the conversion
+copies. That is [ask the accessor](#one-mechanism-ask-the-accessor).
+
+### What `std::move` warrants
+
+Writing `std::move(e)` is a warrant in the sense of
+[What a lender warrants](#what-a-lender-warrants): the author certifies
+that what `e` denotes is theirs to give. The certificate is about `e`,
+and `e` can change what it denotes with no edit at the place that says
+`std::move`. Here it did. `*rhs` denoted an owned object for as long as
+`optional` had no reference specialization, and the line was right. The
+specialization was added somewhere else, and the line became wrong
+without changing.
+
+A change of value category is not local. It changes which overloads are
+viable, so a different function is called, and the code still compiles
+and is now incorrect. Nothing is reported at the line that moved, at the
+overload it now selects, or in the caller whose object is emptied.
+
+### In the model's words
+
+- **Own, lend, give.** Converting a handle to an owner is Own, a copy.
+  The defect is Give from a lent alternative, which the
+  [table](#three-operations) refuses.
+- **The grant.** A handle bound to an lvalue was never given leave to
+  move from it, so it has none to pass on.
+- **The books.** The value token was spent by something that held only
+  an immunity.
+- **The warrant.** Its third fact, that an rvalue reads as an lvalue, is
+  this defect ruled out. A wrapper whose author makes the warrant has an
+  rvalue accessor that yields `X&`, and `*std::move(rhs)` then copies.
+
+## References
+
+- Alexander Stepanov and Paul McJones. *Elements of Programming*.
+  Authors' edition. Semigroup Press, June 2019. ISBN 978-0-578-22214-1.
+  First published by Addison-Wesley Professional, June 2009,
+  ISBN 978-0-321-63537-2. <https://elementsofprogramming.com>.
+  BibTeX key `Stepanov_Elements_of_Programming` in
+  [`papers/mybiblio.bib`](../papers/mybiblio.bib).
+
 ## Revisions
 
 - 2026-12-02. First draft.
@@ -1749,3 +2015,13 @@ Rust signatures, which are from its documentation.
   any number of names, no order among them. The Lean ledger follows it.
 - 2026-12-04. [The accounting](#the-accounting): Steve was at the talk;
   the slides are the source because he trusts them over memory.
+- 2026-12-05. [Appendix: the stolen referent](#appendix-the-stolen-referent):
+  the `boost::optional<T&>` defect in words and code, with a program to
+  run, and what `std::move` of an expression warrants.
+- 2026-12-05. [An example away from the language](#an-example-away-from-the-language):
+  a draft email the session owned, gave to a mail service, and now has
+  to be lent, for intuition.
+- 2026-12-05. [Move, copy and regular types](#move-copy-and-regular-types):
+  a copy is a valid move, the moved-from state as a warrant, and
+  Stepanov's regular types.
+- 2026-12-05. [References](#references), with *Elements of Programming*.
