@@ -1769,8 +1769,9 @@ What it printed on 5 December 2026.
   among them.
 - **Boost 1.91 and 1.92, construction.** `s` is unchanged. The change in
   Boost that did it was not looked up.
-- **Assignment, every release run.** `s` is unchanged. In Boost the
-  defect was in the converting constructor only.
+- **Assignment, every release run.** `s` is unchanged, for the one
+  assignment in the program. Other assignments, and conversions that
+  reach one by another route, were not tried.
 - **`std::optional`, C++26, libstdc++ 16.** `s` is unchanged.
 
 ### How it is written
