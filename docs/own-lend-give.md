@@ -856,6 +856,50 @@ confirmed.
   lender is codata it is an invariant kept by every observation, which is
   a coinductive statement and a different proof.
 
+### An example away from the language
+
+For intuition, and no part of the argument. It came up on 5 December
+2026 while this document was being written.
+
+A draft email was written in a session with an AI agent and saved to a
+mail service. The author then edited it there, and later asked the agent
+to change a link in it, adding: always assume the draft was edited
+outside this session. His reading, in the model's terms: the mail
+service owns the draft now, and the session is borrowing it.
+
+What follows was drawn out in the session, by the assistant, and not
+confirmed by the author.
+
+- **The service owns.** The draft lives there and ends there, when it is
+  sent or deleted. Nothing the session does decides how long it lasts.
+- **The draft's identifier is the handle.** It is a value, it copies
+  freely, and what it denotes is a place. If the draft is deleted the
+  identifier dangles: a value that outlived its place.
+- **The text the session wrote earlier is a copy of a value.** It is not
+  the draft. It never dangles, and after an edit at the owner it is no
+  longer what the place denotes. Treating it as the draft is the mistake
+  the instruction rules out.
+- **Read at each use.** The draft is what a read of it yields now, which
+  is [ask the accessor](#one-mechanism-ask-the-accessor) and the
+  [definition by observation](#state-and-time).
+- **The loan is not exclusive.** The owner goes on editing while the
+  session holds the identifier. That is the warrant's "it does not
+  warrant exclusivity", and in [the books](#the-accounting) it is a loan
+  with no immunity issued. "Always assume it was edited" is the borrower
+  being told so.
+- **A borrower does not give.** Sending ends the draft and passes its
+  contents to someone else. That is the owner's operation.
+- **A write goes through a mutable loan and can do more than it was
+  asked.** The service replaces the whole body on an update. The update
+  that changed the link also discarded the formatted version the service
+  had made of the text. The change asked for was made, and so was one
+  that was not.
+
+Where it does not fit. Nothing here is checked by a type or declared by
+an author, and the service would let the session send or delete. The
+loan is kept by instruction alone, which is the position a C++ lender is
+in without the warrant.
+
 ### Which types need the model
 
 Own, lend and give are questions about types with rebinding reference
@@ -1910,3 +1954,6 @@ overload it now selects, or in the caller whose object is emptied.
 - 2026-12-05. [Appendix: the stolen referent](#appendix-the-stolen-referent):
   the `boost::optional<T&>` defect in words and code, with a program to
   run, and what `std::move` of an expression warrants.
+- 2026-12-05. [An example away from the language](#an-example-away-from-the-language):
+  a draft email owned by a mail service and borrowed by a session, for
+  intuition.
