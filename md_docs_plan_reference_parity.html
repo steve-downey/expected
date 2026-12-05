@@ -105,7 +105,7 @@ constructors are deleted", "An rvalue `expected` must not let its referent be
 stolen"; <code>docs/human-design-review-guide.md</code> Decisions 2–5; <code>~/src/steve-downey/proposals/main/optional_ref_retro.org</code>, "Reification
 Principles".</p>
 <hr  />
-<h1><a class="anchor" id="autotoc_md335"></a>
+<h1><a class="anchor" id="autotoc_md344"></a>
 Goal</h1>
 <p>Three things, each the reason for the one before.</p>
 <ol type="1">
@@ -115,7 +115,7 @@ Goal</h1>
 </ol>
 <p><code>optional&lt;T&amp;&gt;</code> is the first type in the standard with rebindable reference value semantics and <code>expected&lt;T&amp;, E&gt;</code> is the second. Two instances are enough to see which properties are the pattern and which are accidents of one type. Every difference #128 found is a place where one of the two followed a rule the other did not know it had. Today those rules live in the P2988 wording, in D4280's decision sections, in the review guide, and in the retro talk outline. None of them says <em>why the overload set is the shape it is</em>, so a missing overload set (group 1) or a missing <code>noexcept</code> (group 2) is not visibly a violation of anything.</p>
 <p><code>expected</code> is also not <code>optional</code> with an error attached. It is biased toward its value, its error enters through an injection type, and its error can leave by exception. Each of those is a place where a rule taken from <code>optional&lt;T&amp;&gt;</code> has no precedent to rest on. The model is there to cover them.</p>
-<h1><a class="anchor" id="autotoc_md336"></a>
+<h1><a class="anchor" id="autotoc_md345"></a>
 Where things stand</h1>
 <p>The issue's repro, compiled with GCC 16 at C++26 against <code>0711692</code>: all seven <code>expected</code> assertions marked <code>// fails</code> still fail. Every <code>optional</code> assertion holds.</p>
 <table class="markdownTable">
@@ -150,7 +150,7 @@ Where things stand</h1>
   conversion" catch-all). The primary <code>unexpected&lt;E&gt;</code> has no converting constructor either, so this matches the draft's shape. Recorded, not changed.</li>
 </ul>
 <hr  />
-<h1><a class="anchor" id="autotoc_md338"></a>
+<h1><a class="anchor" id="autotoc_md347"></a>
 The rules</h1>
 <p>This is the draft of the written basis: stage rules turns it into <code>docs/reference-semantics.md</code>, and D4280 cites it. The vocabulary is the model's. A wrapper is a sum of <em>alternatives</em>. An alternative is <em>owned</em> (an object type <code>X</code>, held by the wrapper) or <em>lent</em> (a reference type <code>X&amp;</code>, held as a pointer to an <code>X</code> something else owns). A wrapper is a <em>handle</em> on a side whose alternative is lent, and an <em>owner</em> on a side whose alternative is owned. <code>expected&lt;T&amp;, E&gt;</code> is both. Every rule is per alternative. Each says what it is, where <code>optional&lt;T&amp;&gt;</code> has it (the precedent), and where <code>expected</code> has it.</p>
 <p><b>R1. It is a handle.</b> The state of a lent alternative is a (possibly absent) pointer. Copy, move, assignment and <code>swap</code> act on the pointer. Assignment rebinds and never assigns through. <em>optional:</em> P2988. <em>expected:</em> D4280 "Rebind on assignment". Holds.</p>
@@ -171,9 +171,9 @@ stolen", #126. Holds after #126.</p>
 <li><em>Assignment is derived, not declared.</em> Where conversion plus copy/move assignment gives the right result (<code>optional</code>'s choice), a separate converting assignment is a second place to get R3 and R6 wrong. <code>expected</code> keeps <code>operator=(U&amp;&amp;)</code> and the <code>unexpected</code> assignments because the draft has them. It adds no assignment for R4 (stage borrow).</li>
 </ul>
 <hr  />
-<h1><a class="anchor" id="autotoc_md340"></a>
+<h1><a class="anchor" id="autotoc_md349"></a>
 Decisions</h1>
-<h2><a class="anchor" id="autotoc_md341"></a>
+<h2><a class="anchor" id="autotoc_md350"></a>
 alternatives</h2>
 <p><b>Question.</b> What are the alternatives of an <code>expected</code> with a reference error: <code>E&amp;</code>, or <code>unexpected&lt;E&amp;&gt;</code>? <b>Status.</b> DECIDED, 3 December 2026. <b>Decided by.</b> Steve. <b>Decision.</b> <code>E&amp;</code>. On the outside <code>expected&lt;T&amp;, E&amp;&gt;</code> is <code>T&amp; + E&amp;</code>. <code>unexpected</code> exists to distinguish construction. It is an injection, and R10 says how it behaves. <code>unexpected&lt;E&amp;&gt;</code> came into D4280 to simplify the template expansion, which is a fact about error-storage and not a reason for the public type. Its public reason is that it is the only way to inject a lent error in a return statement without naming the <code>expected</code> type.</p>
 <p><b>Log.</b></p>
@@ -181,7 +181,7 @@ alternatives</h2>
 <li>2026-12-02. Steve's reading, recorded as PROPOSED.</li>
 <li>2026-12-03. Confirmed.</li>
 </ul>
-<h2><a class="anchor" id="autotoc_md342"></a>
+<h2><a class="anchor" id="autotoc_md351"></a>
 borrow-error</h2>
 <p><b>Question.</b> When an <code>expected</code> with a reference error is constructed from an lvalue <code>expected&lt;U, G&gt;</code> whose <code>G</code> is an object type, does <code>E&amp;</code> bind to the source's error? <b>Status.</b> DECIDED, 3 December 2026. <b>Decided by.</b> Steve. <b>Decision.</b> (a). The error side borrows from an lvalue owner, as the value side does, and an rvalue owner is refused. Chosen with injection-payload (b) and thrown-error (a) as the coherent set. <b>Options.</b></p>
 <ul>
@@ -200,21 +200,21 @@ borrow-error</h2>
 <ul>
 <li>2026-12-03. Decided (a). Built in stage borrow.</li>
 </ul>
-<h2><a class="anchor" id="autotoc_md343"></a>
+<h2><a class="anchor" id="autotoc_md352"></a>
 sub-lend</h2>
 <p><b>Question.</b> Does a handle lend? May a lent alternative bind to the referent of another handle, and does the handle's value category matter? <b>Status.</b> DECIDED, 3 December 2026. <b>Decided by.</b> Steve. <b>Decision.</b> Yes, in any category, and no. The loan is the owner's, so a handle passes it on and an rvalue handle is as good a source as an lvalue one. <code>optional&lt;T&amp;&gt;</code> does this with one overload set over <code>optional&lt;U&gt;</code> for any <code>U</code>. <code>expected</code> specifies R4 the same way: one set over <code>expected&lt;U, G&gt;</code> for any <code>U</code> and <code>G</code>, with the existing conversions from <code>expected&lt;U&amp;, G&gt;</code> as its lent-source cases. A source that is a handle on one side and an owner on the other needs nothing more.</p>
 <p><b>Log.</b></p>
 <ul>
 <li>2026-12-03. Confirmed: a handle lends in any value category.</li>
 </ul>
-<h2><a class="anchor" id="autotoc_md344"></a>
+<h2><a class="anchor" id="autotoc_md353"></a>
 error-on-borrow</h2>
 <p><b>Question.</b> When <code>expected&lt;T&amp;, E&gt;</code> (object <code>E</code>) borrows from an lvalue <code>expected&lt;U, G&gt;</code> that holds an error, what happens to the error? <b>Status.</b> DECIDED, 3 December 2026. <b>Decided by.</b> Steve. <b>Decision.</b> <code>E</code> is direct-non-list-initialized from <code>std::forward&lt;Src&gt;(rhs).error()</code>: a copy from an lvalue source. This is what #128 calls the obvious reading, and it is what the existing <code>expected&lt;U&amp;, G&gt;</code> conversion does. In the model it is not a separate choice: it is the lend followed by an Own on the error side. Two costs go with it and D4280 should state both. The conversion copies an <code>E</code> when the source holds one, so it is not the pointer copy the <code>optional&lt;T&amp;&gt;</code> conversion always is. And it is not viable from an lvalue for a move-only <code>E</code>.</p>
 <p><b>Log.</b></p>
 <ul>
 <li>2026-12-03. Confirmed: the error is copied.</li>
 </ul>
-<h2><a class="anchor" id="autotoc_md345"></a>
+<h2><a class="anchor" id="autotoc_md354"></a>
 rvalue-owning-source</h2>
 <p><b>Question.</b> <code>expected&lt;const int&amp;, E&gt;</code> from <code>expected&lt;int, G&gt;&amp;&amp;</code> that holds an <em>error</em>: the value side would dangle, but there is no value. <b>Status.</b> DECIDED, 3 December 2026. <b>Decided by.</b> Steve. <b>Decision.</b> Deleted, decided on types (R3). The state is a run-time property and the overload set is not. This is the same as <code>optional&lt;const int&amp;&gt;</code> from <code>optional&lt;int&gt;&amp;&amp;</code>, which is deleted whether or not it is engaged.</p>
 <p><b>Log.</b></p>
@@ -223,7 +223,7 @@ rvalue-owning-source</h2>
   due to its change-of-behavior depending purely on a runtime property
   (engaged vs. unengaged)" and "bug-prone". "Bug farm" is not its wording. The same reason rules out a source that is accepted or refused by what it holds.</li>
 </ul>
-<h2><a class="anchor" id="autotoc_md346"></a>
+<h2><a class="anchor" id="autotoc_md355"></a>
 injection-payload</h2>
 <p><b>Question.</b> When may <code>E&amp;</code> bind to the payload of an <code>unexpected&lt;G&gt;</code>? <b>Status.</b> DECIDED, 3 December 2026. <b>Decided by.</b> Steve. <b>Decision.</b> (b). R3's test, as everywhere else. Review-guide Decision 4 is rewritten to say so. <b>Options.</b></p>
 <ul>
@@ -235,7 +235,7 @@ injection-payload</h2>
 <ul>
 <li>2026-12-03. Decided (b). Built in stage borrow, for the constructors and for the assignments.</li>
 </ul>
-<h2><a class="anchor" id="autotoc_md347"></a>
+<h2><a class="anchor" id="autotoc_md356"></a>
 thrown-error</h2>
 <p><b>Question.</b> What does <code>value()</code> throw when the error is lent? <b>Status.</b> DECIDED, 3 December 2026. The slicing part is (a). <b>Decided by.</b> Steve. <b>Decision.</b> What the code does: a <code>bad_expected_access&lt;remove_cvref_t&lt;E&gt;&gt;</code> holding a copy of the referent (R9). <code>value()</code>'s <em>Mandates</em> are on the referent type. <code>bad_expected_access&lt;E&amp;&gt;</code> is not a valid specialization; <code>[expected.bad]</code> says so and the class asserts it. <b>The slicing part.</b> A referent that is a polymorphic base is sliced.</p>
 <ul>
@@ -249,14 +249,14 @@ thrown-error</h2>
 <li>2026-12-03. The slicing part decided: (a). Nothing in the code changes. The rules document says so under R9, and D4280 gets its section in stage wording.</li>
 <li>2026-12-03. The rest confirmed: the thrown type, the <em>Mandates</em> on the referent, and <code>bad_expected_access&lt;E&amp;&gt;</code> ill-formed. D4280 is to note that what <code>bad_expected_access&lt;E&gt;</code> asks of an object <code>E</code> is the working draft's question (LWG 3688 and the rest), and that for a reference error it falls on the referent unchanged.</li>
 </ul>
-<h2><a class="anchor" id="autotoc_md348"></a>
+<h2><a class="anchor" id="autotoc_md357"></a>
 error-storage</h2>
 <p><b>Question.</b> Is the stored error an <code>unexpected&lt;E&gt;</code>, or something private? <b>Status.</b> DECIDED, 3 December 2026. <b>Decided by.</b> Steve. <b>Decision.</b> A private, exposition-only holder: an <code>E</code> for an object type, a pointer for a reference, with one ref-qualified accessor that is deep for the first and shallow for the second. <code>unexpected&lt;E&amp;&gt;</code> stays public as the injection. The wording then reads as a sum of <code>T&amp;</code> and <code>E&amp;</code>, the value side and the error side are stored the same way, and the diff against the working draft's <code>E unex</code> gets smaller. Nothing observable changes, so this is a refactor (holder) and not part of any behaviour change. The holder has to keep the accessor contract R5 rests on.</p>
 <p><b>Log.</b></p>
 <ul>
 <li>2026-12-03. Confirmed. Built in stage holder.</li>
 </ul>
-<h2><a class="anchor" id="autotoc_md349"></a>
+<h2><a class="anchor" id="autotoc_md358"></a>
 noexcept-scope</h2>
 <p><b>Question.</b> Which declarations get the <code>noexcept</code> R6 asks for? <b>Status.</b> DECIDED, 3 December 2026. <b>Decided by.</b> Steve. <b>Decision.</b> In the code: every reference-binding operation in the reference specializations and the reference-<code>E</code> paths of the primary and void templates. In the paper's wording: the same declarations, all of which D4280 introduces. The value-<code>E</code> overloads that are the working draft's own (<code>operator=(const unexpected&lt;G&gt;&amp;)</code> with an object <code>E</code>, and so on) keep the draft's declaration. Strengthening those is a separate question about <code>std::expected</code>, not about references.</p>
 <p><b>Log.</b></p>
@@ -264,7 +264,7 @@ noexcept-scope</h2>
 <li>2026-12-03. Confirmed, with a condition: D4280 says outright that the exception specifications of the working draft's existing declarations are not changed, because strengthening them needs its own analysis and motivation. Added to the paper as "No change to existing exception
   specifications".</li>
 </ul>
-<h2><a class="anchor" id="autotoc_md350"></a>
+<h2><a class="anchor" id="autotoc_md359"></a>
 eq-constraints</h2>
 <p><b>Question.</b> Group 3: wording or code? <b>Status.</b> DECIDED, 3 December 2026. <b>Decided by.</b> Steve. <b>Decision.</b> Code only for the primary and void templates. The draft already says it. <code>[expected.ref.eq]</code> has to say it too, since D4280 writes that section. Copy the primary template's <em>Constraints</em> elements there. Separate pull request, ahead of the rest: it is conformance, it does not depend on any decision above, and it should not wait on one.</p>
 <p><b>Log.</b></p>
@@ -272,10 +272,10 @@ eq-constraints</h2>
 <li>2026-12-03. Confirmed as built.</li>
 </ul>
 <hr  />
-<h1><a class="anchor" id="autotoc_md352"></a>
+<h1><a class="anchor" id="autotoc_md361"></a>
 Stages</h1>
 <p>Each stage is one commit or a short series, and leaves the tests passing.</p>
-<h2><a class="anchor" id="autotoc_md353"></a>
+<h2><a class="anchor" id="autotoc_md362"></a>
 Stage 1: &lt;a id="eq"&gt;&lt;/a&gt;eq</h2>
 <p>Constrain every <code>operator==</code> in <code>expected&lt;T, E&gt;</code>, <code>expected&lt;void, E&gt;</code> and <code>expected&lt;T&amp;, E&gt;</code> as the draft does. Spell the constraint as a <code>requires</code>-expression on the declaration. The docblocks keep their <em>Constraints</em> text, which specgen already renders.</p>
 <ul>
@@ -290,10 +290,10 @@ Stage 1: &lt;a id="eq"&gt;&lt;/a&gt;eq</h2>
 <li>A type that converts to <code>expected</code> now compares with one, through the reversed <code>expected</code>-with-<code>expected</code> candidate. Before, the unconstrained value comparison was the better match and failed in its body.</li>
 </ul>
 <p>Built and run with GCC 13.3 at C++23, 1259 tests. Clang 18 does not compile the header at <code>f1905e2</code>, before this change, so it was not run there. libstdc++ 16 was not at hand for the comparison.</p>
-<h2><a class="anchor" id="autotoc_md354"></a>
+<h2><a class="anchor" id="autotoc_md363"></a>
 Stage 2: &lt;a id="rules"&gt;&lt;/a&gt;rules</h2>
 <p>Settle alternatives, then write <code>docs/reference-semantics.md</code> from The rules and <a class="el" href="md_docs_own_lend_give.html">`docs/own-lend-give.md`</a>: each rule with its statement, its place in the model, the <code>optional&lt;T&amp;&gt;</code> precedent (by draft section), the <code>expected</code> realization (by section and overload), and the tests that pin it. The model document says why; the rules document is what a type is checked against. Update review-guide Decision 4 to whatever borrow-error and injection-payload decide. The rules document is what the rest of the stages are checked against, and it is where the probe results are recorded.</p>
-<h2><a class="anchor" id="autotoc_md355"></a>
+<h2><a class="anchor" id="autotoc_md364"></a>
 Stage 3: &lt;a id="probe"&gt;&lt;/a&gt;probe</h2>
 <p>Check in the property comparison #128 was produced with, as a compile-only test (<code>expected_optional_parity.test.cpp</code>, static assertions, linked to beman.optional only if it is already a test dependency; otherwise as a standalone check under <code>tests/</code>). It grows with each stage: a property goes in when the stage that makes it hold lands. Extend it to what #128 did not compare:</p>
 <ul>
@@ -315,18 +315,18 @@ Stage 3: &lt;a id="probe"&gt;&lt;/a&gt;probe</h2>
 <li>It follows the suite's convention of run-time <code>CHECK</code>s on type properties, not static assertions.</li>
 <li>It does not cover <code>and_then</code>, <code>or_else</code> and <code>swap</code>'s constraints against <code>optional</code>, for the same reason.</li>
 </ul>
-<h2><a class="anchor" id="autotoc_md356"></a>
+<h2><a class="anchor" id="autotoc_md365"></a>
 Stage 4: &lt;a id="noexcept"&gt;&lt;/a&gt;noexcept</h2>
 <p>R6. <code>expected&lt;T&amp;, E&gt;::operator=(U&amp;&amp;)</code>: <code>noexcept(is_nothrow_constructible_v&lt;T&amp;, U&gt;)</code>. Destroying a held <code>E</code> is <code>noexcept</code> already. The converting constructors from <code>expected&lt;U&amp;, G&gt;</code>: the bind, conjoined with <code>is_nothrow_constructible_v&lt;E, const G&amp;&gt;</code> (copy) or <code>&lt;E, G&gt;</code> (move) on the object-<code>E</code> path, and the bind alone on the reference-<code>E</code> path. Reference-<code>E</code> <code>operator=(unexpected&lt;G&gt;...)</code>: <code>noexcept</code> in all three specializations. Tests: the #128 group 2 assertions, plus the <code>unexpected&lt;int&amp;&gt;</code> assignment it mentions, plus <code>false</code> where <code>E</code>'s copy can throw.</p>
 <p>Done on <code>reference-parity-noexcept</code>. Copy and move assignment were not in the list above and are done too: the specification asked whether <code>E</code> is assignable, which a reference to const is not, and now reads <code>is_reference_v&lt;E&gt; || (...)</code>. The review of 2026-09-02 had kept the old specification; that is reversed, and its test with it. One thing R6 covers is left alone: construction of a lent error from <code>unexpect</code> is the working draft's own declaration. It is <code>[R6][pending]</code> in the probe.</p>
-<h2><a class="anchor" id="autotoc_md357"></a>
+<h2><a class="anchor" id="autotoc_md366"></a>
 Stage 5: &lt;a id="holder"&gt;&lt;/a&gt;holder</h2>
 <p>error-storage. Replace <code>unexpected&lt;E&gt; unex_</code> in the three templates with the private holder, and the exposition-only member in the wording with it. No behaviour changes: every test, positive and negative, and the probe pass unchanged, and the public surface of <code>unexpected</code> is untouched. Own pull request, after #126 merges, since #126 is what establishes <code>std::move(unex).error()</code> across the wording.</p>
 <p>This stage is not required for #128. It is placed before borrow so that the new <em>Effects</em> paragraphs are written once. If time presses it moves after wording, at the cost of rewriting those paragraphs.</p>
 <p>Done on <code>reference-parity-holder</code>. <code>detail::error_holder&lt;E&gt;</code> is an <code>E</code> for an object type and a pointer for a reference, with the accessor <code>unexpected</code> had. The three templates store it where they stored <code>unexpected&lt;E&gt;</code>; nothing else in them changed, and every test and the probe pass as they were. The holder carries the two <em>Mandates</em> that came with instantiating <code>unexpected&lt;E&gt;</code>: no cv-qualified <code>E</code>, no specialization of <code>unexpected</code>.</p>
 <p>In the generated wording the holder is an exposition-only class template with a subclause of its own, <code>[expected.holder]</code>, placed before <code>[expected.expected]</code>; specgen wants an exposition-only class specified like any other. The draft would more likely state it in prose inside <code>[expected.object.general]</code>. That is a choice for wording. The hand-marked wording, <code>papers/expected-new.tex</code>, and D4280's prose still say <code>unexpected&lt;E&gt;</code>; they change in wording too.</p>
 <p>Two <em>Effects</em> said <code>unex = unexpected&lt;E&gt;(e.error())</code> where the code assigns the error. They now say <code>unex.error() = e.error()</code>, which is what the working draft's <code>unex = e.error()</code> becomes with a holder.</p>
-<h2><a class="anchor" id="autotoc_md358"></a>
+<h2><a class="anchor" id="autotoc_md367"></a>
 Stage 6: &lt;a id="borrow"&gt;&lt;/a&gt;borrow</h2>
 <p>R4, per alternative. Each <code>expected</code> template gets converting constructors from <code>expected&lt;U, G&gt;&amp;</code>, <code>const&amp;</code>, <code>&amp;&amp;</code> and <code>const&amp;&amp;</code>, for <code>U</code> and <code>G</code> each an object type or a reference. On each side, a lent target binds to what the accessor yields from the forwarded source, <code>*std::forward&lt;Src&gt;(rhs)</code> or <code>std::forward&lt;Src&gt;(rhs).error()</code>, and an owned target is direct-non-list-initialized from it (error-on-borrow). Each constructor has a deleted twin when R3's test holds on either side (rvalue-owning-source). For the four source categories that is <code>reference_constructs_from_temporary_v&lt;T&amp;, U&amp;&gt;</code>, <code>&lt;T&amp;, const U&amp;&gt;</code>, <code>&lt;T&amp;, U&gt;</code> and <code>&lt;T&amp;, const U&gt;</code>, and the same with <code>E&amp;</code> and <code>G</code>. The rvalue forms name <code>U</code>, not <code>U&amp;&amp;</code>, as <code>optional&lt;T&amp;&gt;</code> does. Each constructor is <code>explicit</code> exactly when either side's conversion is not implicit. Constrain them away from the type itself, and from the cases the working draft's own converting constructors already cover, which keep the draft's declarations.</p>
 <p>The four existing constructors from <code>expected&lt;U&amp;, G&gt;</code> are the lent-source cases of this set (sub-lend). Whether the code keeps them as separate overloads is an implementation choice. The wording is one set, written as <code>optional</code> writes its four.</p>
@@ -346,7 +346,7 @@ rvalue". Rename them so the name says which.</p>
 <li>The docblocks are written here, not left to wording, because specgen refuses an undocumented declaration. <code>make wording-check</code> passes.</li>
 <li>Found by the test for <code>explicit</code>, and not caused by this stage: MSVC loses the <code>explicit</code> specifier of a constructor template defined outside its class, so every conditionally explicit constructor of <code>expected</code> is implicit there, the working draft's own included. It is <a href="https://github.com/steve-downey/expected/issues/23">#23</a>. The checks MSVC fails are guarded for it in <code>expected_borrow.test.cpp</code>, beside a miniature that shows the cause without <code>expected</code>. The fix goes to <code>main</code> on its own, after the two feature branches have landed, because it touches the constructors these stages touch. It is an in-class definition guarded for MSVC: the preprocessor hides it from specgen, which goes on reading the out-of-class definition and its docblock. Steve, 3 December 2026.</li>
 </ul>
-<h2><a class="anchor" id="autotoc_md359"></a>
+<h2><a class="anchor" id="autotoc_md368"></a>
 Stage 7: &lt;a id="wording"&gt;&lt;/a&gt;wording</h2>
 <p>Docblocks for the new and changed declarations, then <code>make wording</code>, <code>make wording-check</code>. Mark the same in <code>papers/expected-new.tex</code>. <code>[expected.ref.cons]</code> gains the borrowing constructors, written as <code>optional</code> writes its four. <code>[expected.ref.eq]</code> gains the <em>Constraints</em>. <code>[expected.bad]</code> says a reference is not a valid argument.</p>
 <p>D4280:</p>
@@ -368,14 +368,14 @@ Stage 7: &lt;a id="wording"&gt;&lt;/a&gt;wording</h2>
   exposition-only" is rewritten for the holder, and says why the holder is not <code>unexpected&lt;E&gt;</code>.</li>
 <li>The paper's examples were compiled against the library. The paper itself was not built here: this environment has no LaTeX.</li>
 </ul>
-<h2><a class="anchor" id="autotoc_md360"></a>
+<h2><a class="anchor" id="autotoc_md369"></a>
 Stage 8: &lt;a id="upstream"&gt;&lt;/a&gt;upstream</h2>
 <ul>
 <li>File the beman.optional <code>noexcept(noexcept(...))</code> bug.</li>
 <li>If the probe found <code>optional</code> on the wrong side of a rule, file that too. The rules bind both types.</li>
 <li>Close #128 with a summary that points to the rules document.</li>
 </ul>
-<h1><a class="anchor" id="autotoc_md361"></a>
+<h1><a class="anchor" id="autotoc_md370"></a>
 Order and pull requests</h1>
 <table class="markdownTable">
 <tr class="markdownTableHead">
@@ -413,7 +413,7 @@ Order and pull requests</h1>
 <p>As of 4 December 2026 every stage but upstream has landed in its feature branch, eq and the specgen pin are on <code>main</code>, and <code>main</code> is merged into both feature branches. What remains is the two closing merges, <code>reference-rules</code> first.</p>
 <p>borrow-error and injection-payload were the two OPEN decisions. Both are decided. upstream runs whenever the finding is in hand. H and C swap if the paper is needed before the refactor. The Lean check is outside this table and blocks nothing in it.</p>
 <p>Three constraints give that order. The model decision comes before the rules document and before borrow-error, because both are stated in its terms. The probe comes before the holder refactor, because it is what shows the refactor changed nothing. The refactor comes before the borrow wording only to avoid writing that wording twice.</p>
-<h1><a class="anchor" id="autotoc_md362"></a>
+<h1><a class="anchor" id="autotoc_md371"></a>
 Lean check</h1>
 <p>Separate work, in <a href="https://github.com/steve-downey/overload">steve-downey/overload</a>. It does not block any stage here. The C++ probe is this plan's oracle. The Lean model is a second opinion on the operations: whether the overload sets the rules call for select what the model's table says, by the Standard's rules and not by two compilers' agreement.</p>
 <p>Looked at on 2 December 2026: <code>main</code> at <code>0ab9bef</code>, phases 0 to 15 closed, and the object model of phase 16 on the branch <code>claude/cpp-object-model-lean-gec6xk</code>.</p>
@@ -444,7 +444,7 @@ Lean check</h1>
 </ol>
 <p>The term of a loan is not a question about selection. It is about lifetime, and the object model on the phase 16 branch is where it could be stated.</p>
 <p>The deliverable is a plan in that repository, with results cited from the model document here. Nothing has been written there yet.</p>
-<h1><a class="anchor" id="autotoc_md363"></a>
+<h1><a class="anchor" id="autotoc_md372"></a>
 Out of scope</h1>
 <ul>
 <li>Admitting array and function referents (R8, D4280).</li>
@@ -454,12 +454,12 @@ Out of scope</h1>
 <li>What <code>bad_expected_access&lt;E&gt;</code> asks of an object <code>E</code> (LWG 3688 and the rest). R9 records that it falls on the referent; it does not try to fix it.</li>
 <li>A standalone paper on the rules. The rules document is written so it can become one (with the retro talk's "Reification Principles" as the seed) when <code>variant&lt;T&amp;&gt;</code> or <code>views::single</code> is next. The model document now reads <code>variant</code>, the products, <code>views::all</code> and the other handles against the model, which is the third instance on paper. Nothing of it is built, and the paper is still not this plan's work.</li>
 </ul>
-<h1><a class="anchor" id="autotoc_md364"></a>
+<h1><a class="anchor" id="autotoc_md373"></a>
 Review findings</h1>
 <p>Found reading this plan and the model document at <code>59c6675</code>, 2 December</p><ol type="1">
 <li>The first is acted on. The second is not.</li>
 </ol>
-<h2><a class="anchor" id="autotoc_md365"></a>
+<h2><a class="anchor" id="autotoc_md374"></a>
 The deletion test does not see an xvalue</h2>
 <p>The model's "One mechanism" section, and borrow here, refuse a lent target when <code>reference_constructs_from_temporary_v</code> holds for the type the accessor yields. For an owner that is an rvalue, <code>*std::move(rhs)</code> yields <code>U&amp;&amp;</code>, an xvalue. Binding <code>const U&amp;</code> to an xvalue does not materialize a temporary, so the trait is <code>false</code> and nothing is refused:</p>
 <div class="fragment"><div class="line"><span class="keyword">static_assert</span>(!std::reference_constructs_from_temporary_v&lt;const int&amp;, int&amp;&amp;&gt;);</div>
@@ -468,11 +468,11 @@ The deletion test does not see an xvalue</h2>
 <p><code>optional&lt;T&amp;&gt;</code> does not have this problem. Its <code>&amp;&amp;</code> and <code>const&amp;&amp;</code> overloads test <code>&lt;T&amp;, U&gt;</code> and <code>&lt;T&amp;, const U&gt;</code>, with the source's template argument used as a prvalue, not <code>U&amp;&amp;</code> (<code>optional.hpp</code>, lines 1642, 1659, 1708 and 1724 at <code>a3cfc75</code>). With <code>U = V&amp;</code>, collapsing still makes a lent source an lvalue, so the one test is right for owners and handles.</p>
 <p>Acted on, 3 December 2026. R3, borrow, injection-payload and the model document's "One
 mechanism" section now state the test that way: on the source's template argument, qualified as the wrapper is, with an rvalue tested as a prvalue. probe and borrow each gain a test for it.</p>
-<h2><a class="anchor" id="autotoc_md366"></a>
+<h2><a class="anchor" id="autotoc_md375"></a>
 Attribution trailers in &lt;tt&gt;59c6675&lt;/tt&gt;</h2>
 <p><code>59c6675</code> was committed by a Claude Code web session. Its author is <code>Claude &lt;noreply@anthropic.com&gt;</code>, and its message ends with <code>Co-Authored-By: Claude Fable 5.2 &lt;noreply@anthropic.com&gt;</code> and a <code>Claude-Session:</code> URL. The standing rule for this repository's history is no attribution trailers of any kind. The web session did not have that instruction. The commit is on <code>origin/reference-parity</code>, so removing the trailers means rewriting it and force-pushing the branch. Do that before anything is merged from this branch, and give future web sessions the instruction.</p>
 <p><code>CLAUDE.md</code> (<code>0c427df</code>) now gives every session the instruction. The rewrite is still to do.</p>
-<h1><a class="anchor" id="autotoc_md367"></a>
+<h1><a class="anchor" id="autotoc_md376"></a>
 Revisions</h1>
 <ul>
 <li>2026-12-02. First draft, <code>860e981</code>.</li>
