@@ -46,12 +46,13 @@ namespace std {
   private:
     E @\exposid{unex}@; // \expos
   };
+
+  template<class E> unexpected(E) -> unexpected<E>;
 }
 \end{codeblock}
 
 \pnum
 A program that instantiates the definition of \tcode{unexpected} for a non-object type other than an lvalue reference type, an array type, a specialization of \tcode{unexpected}, or a cv-qualified type is ill-formed.
-
 
 \rSec3[expected.un.cons]{Constructors}
 
@@ -206,9 +207,12 @@ namespace std {
     constexpr unexpected(const unexpected&) = default;
     constexpr unexpected(unexpected&&) = default;
 
-    template<class G = E> constexpr explicit unexpected(G&& e) noexcept;
+    template<class G = E>
+    constexpr explicit unexpected(G&& e) noexcept(is_nothrow_constructible_v<E&, G>);
 
-    template<class G = E> constexpr explicit unexpected(in_place_t, G&& e) noexcept;
+    template<class G = E>
+    constexpr explicit unexpected(in_place_t,
+                                  G&& e) noexcept(is_nothrow_constructible_v<E&, G>);
 
     constexpr unexpected& operator=(const unexpected&) = default;
     constexpr unexpected& operator=(unexpected&&) = default;
@@ -234,11 +238,10 @@ An object of type \tcode{unexpected<E\&>} holds a pointer to an object of type \
 \pnum
 A program that instantiates the definition of \tcode{unexpected<E\&>} for a referenced type that is not an object type, an array type, or a specialization of \tcode{unexpected} is ill-formed. Unlike the primary template, \tcode{E} may be a cv-qualified type.
 
-
 \indexlibraryctor{unexpected}%
 \begin{itemdecl}
 template<class G = E>
-  constexpr explicit unexpected(G&& e) noexcept;
+  constexpr explicit unexpected(G&& e) noexcept(is_nothrow_constructible_v<E&, G>);
 \end{itemdecl}
 
 \begin{itemdescr}
@@ -263,7 +266,7 @@ A constructor for which \tcode{reference_constructs_from_temporary_v<E\&, G>} is
 \indexlibraryctor{unexpected}%
 \begin{itemdecl}
 template<class G = E>
-  constexpr explicit unexpected(in_place_t, G&& e) noexcept;
+  constexpr explicit unexpected(in_place_t, G&& e) noexcept(is_nothrow_constructible_v<E&, G>);
 \end{itemdecl}
 
 \begin{itemdescr}

@@ -1,7 +1,8 @@
 // tests/beman/expected/expected_ref_e_const_lvalue_fail.cpp           -*-C++-*-
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-// NEGATIVE: cannot bind a const lvalue to non-const E& — language-level constraint
-// EXPECT: "cannot bind to non-const E&|use of deleted function|call to deleted|attempting to reference"
+// NEGATIVE: cannot bind a const lvalue to non-const E& — language-level constraint.
+// The tagged constructor is constrained, so there is no constructor to call.
+// EXPECT: "no matching function|no matching constructor|no overloaded function could convert"
 #include <beman/expected/expected.hpp>
 void test() {
     const int err = 5;

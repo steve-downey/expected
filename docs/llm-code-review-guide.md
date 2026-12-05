@@ -79,14 +79,14 @@ Each reference specialization should offer the **same user-facing operations** a
 
 | Operation | `<T,E>` | `<T&,E>` | `<T,E&>` | `<T&,E&>` | `<void,E&>` |
 |-----------|---------|-----------|-----------|------------|--------------|
-| Default ctor | yes | **deleted** | yes | **deleted** | yes |
+| Default ctor | yes | none declared | yes | none declared | yes |
 | Copy/move ctor | yes | yes | yes | yes | yes |
-| Converting ctor | yes | yes (from U&) | yes | yes (from U&,G&) | yes |
-| unexpected\<G\> ctor | yes | yes | from `<G&>` only | from `<G&>` only | from `<G&>` only |
+| Converting ctor | yes | by value category | by value category | by value category | by value category |
+| unexpected\<G\> ctor | yes | yes | by value category | by value category | by value category |
 | unexpect_t ctor | yes | yes | yes | yes | yes |
-| in_place_t ctor | yes | **deleted** | yes | **deleted** | N/A (void) |
+| in_place_t ctor | yes | one argument | yes | one argument | N/A (void) |
 | Value assignment | yes | rebind | yes | yes | N/A |
-| unexpected assignment | yes | yes | from `<G&>` only | from `<G&>` only | from `<G&>` only |
+| unexpected assignment | yes | yes | by value category | by value category | by value category |
 | emplace | yes | rebind | yes | rebind | emplace() (void) |
 | operator* | T& | T& | T& | T& | void |
 | operator-> | T* | T* | T* | T* | N/A |
@@ -97,15 +97,24 @@ Each reference specialization should offer the **same user-facing operations** a
 | swap | yes | yes | yes | yes | yes |
 | equality | yes | yes | yes | yes | yes |
 
-Verify each cell. Pay special attention to the **deleted** entries — each should have a `= delete("message")` with a clear diagnostic and a corresponding negative compile test.
+Verify each cell. The one **deleted** entry should have a `= delete("message")` with a clear diagnostic and a corresponding negative compile test.
 
-For the `from <G&> only` cells: construction and rebinding assignment from `unexpected<G>` are permitted for reference `E` **only when `G` is itself a reference** (`unexpected<E&>`, which holds a pointer to an external object). The value-typed form stays deleted because it would dangle. Verify construction and assignment traits for the accepted reference case, rejected value case, and rejected const-dropping case.
+The reference support follows the policy `optional<T&>` set; [reference-semantics.md](reference-semantics.md) states it. Departures need a reason specific to `expected`.
+
+For the `by value category` cells: a conversion from `expected<U, G>` or from `unexpected<G>` has four overloads (`&`, `const&`, `&&`, `const&&`), each with a deleted twin. A reference binds to what an lvalue source owns and to what a reference-holding source refers to at any value category. It never binds to what an rvalue source owns. For an object `E` in the primary and `void` templates only the working draft's `const&` and `&&` overloads apply. Verify the accepted lvalue case, the accepted reference-holding case at every value category, the rejected rvalue case, and the rejected const-dropping case, for construction and for assignment.
+
+For the `one argument` cells: `expected<T&, E>(in_place, arg)` takes a single argument that `T&` binds to without a temporary, as `optional<T&>(in_place_t, Arg&&)` does. Tagged constructors (`in_place`, `unexpect`) are constrained and have no deleted twin.
+
+For the `none declared` cells: `expected<T&, E>` declares no default constructor. It is not deleted; a deleted one would be a candidate for `{}`.
 
 #### 2. Dangling Prevention
 
 For every constructor or assignment that accepts a forwarding reference where the destination is `T&` or `E&`:
 - Verify `!detail::reference_constructs_from_temporary_v<T&, U>` appears in the `requires` clause
-- Verify a deleted overload exists for the case where temporaries would bind
+- Verify a deleted overload exists for the case where temporaries would bind, with the constraints and the `explicit`-specifier of the overload it stands for
+- Verify the deleted overload asks `is_constructible_v` before the temporary-binding trait; asked of an argument that cannot bind, the trait can instantiate the argument's constructors and make the constraint circular
+- Verify nothing else is deleted: an argument that cannot bind at all must find no candidate, and no deleted overload may be an implicit conversion from an unrelated type
+- Verify the rvalue overloads from `unexpected<G>` and `expected<U, G>` are deleted, not constrained away, when they would dangle; a constrained-away rvalue overload lets the argument reach the `const&` overload and bind there
 - Verify the deleted overload's message is tested by a `_fail.cpp` negative test
 
 **Known subtlety:** For `expected<int&, int>` constructing from `42`, the constraint rejects via "no matching function" (SFINAE), not via the deleted overload. The deleted overload fires only when `reference_constructs_from_temporary_v` is true (e.g., `const int&` from `int`). Both paths prevent the dangerous construction, but the diagnostic differs. This is correct behavior.

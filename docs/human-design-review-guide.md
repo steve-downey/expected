@@ -47,7 +47,7 @@ The total is 3,413 lines of template code in a single header. A factored impleme
 
 - Standard library implementations (libstdc++, libc++, MSVC STL) use flat specializations for `optional` and `expected`. Inheritance-based factoring produces incomprehensible error messages.
 - Each specialization can be read and audited independently against whatever future standard wording emerges.
-- When constraints differ subtly between templates (and they do — `T&` doesn't need `is_nothrow_move_constructible` checks, and a reference `E` accepts `unexpected<G>` construction only when `G` is itself a reference), a shared base must either disable features via SFINAE or push complexity into the base, which hides it rather than removing it.
+- When constraints differ subtly between templates (and they do — `T&` doesn't need `is_nothrow_move_constructible` checks, and a reference `E` takes two more value-category overloads from `unexpected<G>` than an object `E` does), a shared base must either disable features via SFINAE or push complexity into the base, which hides it rather than removing it.
 
 ### The argument against
 
@@ -102,29 +102,38 @@ This matches `T* const` (const pointer to non-const T), `std::reference_wrapper`
 
 ---
 
-## Decision 4: `unexpected<G>` Construction for `E&` Specializations — Allowed Only When `G` Is a Reference
+## Decision 4: Conversions Go by the Value Category of the Source
 
 ### What was done
 
-For `expected<T, E&>`, `expected<T&, E&>`, and `expected<void, E&>`, construction from `unexpected<G>` is allowed **only when `G` is itself a reference** (i.e. from `unexpected<E&>`), and `= delete`d when `G` is a value type. Rebinding assignment from `unexpected<E&>` is now supported alongside construction, following the same reference-`G`-only rule.
+A conversion to a reference, from `unexpected<G>` or from another `expected<U, G>`, follows the rule `optional<T&>` uses. A reference binds to what an lvalue source owns, and to what a reference-holding source refers to at any value category. It never binds to what an rvalue source owns.
 
 ```cpp
 int err = 42;
-expected<int, int&> a(unexpect, err);           // OK: unexpect_t ctor takes an lvalue
-expected<int, int&> b(unexpected<int&>(err));    // OK: source holds a reference to external err
-expected<int, int&> c(unexpected(42));           // ERROR: deleted — value G would dangle
+unexpected<int> u(7);
+expected<int, int&> a(unexpect, err);            // OK: binds to err
+expected<int, int&> b(unexpected<int&>(err));    // OK: the source refers to err, which outlives it
+expected<int, int&> c(u);                        // OK: binds to the error u owns; u is an lvalue
+expected<int, const int&> d(unexpected(42));     // ERROR: deleted; the temporary owns the 42
+
+expected<int, int>  owner(5);
+expected<int&, int> r(owner);                    // OK: refers to the value owner holds
+expected<const int&, int> t(expected<int, int>(5)); // ERROR: deleted
 ```
+
+Each conversion has the four overloads `&`, `const&`, `&&`, `const&&`, and each has a deleted twin for the case where the binding is valid and would dangle. For an object `E` in the primary and `void` templates the `&` and `const&&` overloads do not apply, and the working draft's two overloads behave as they always have.
 
 ### Why
 
-`unexpected<E&>` stores a *pointer* to an external object, so binding `E&` to its `error()` cannot dangle regardless of the source's value category (even a temporary `unexpected<int&>` refers to something external). `unexpected<G>` for a *value* `G` owns its `G`, so binding `E&` to it dangles the moment the (typically temporary) `unexpected` is destroyed — that overload stays deleted.
+`optional<T&>` had the review, on the understanding that it set the policy for the other sum types, and its rule is the one `tuple` and `pair` use. An earlier design here allowed an `unexpected<G>` source only when `G` was itself a reference, and a converting constructor only from `expected<U&, G>`. That was a safe subset of the `optional` rule. Nothing about `expected` having a second alternative requires the subset, so it was a departure without a reason. [reference-semantics.md](reference-semantics.md) has the assessment.
 
-This supersedes the original blanket deletion ("Option A"): the earlier design deleted *all* `unexpected<G>` construction for reference `E`, which also rejected the safe `unexpected<E&>` case. The current rule ("Option B") accommodates that safe case, consistent with the WG21 view that reasonably-safe uses should work. The dangling guard is `reference_constructs_from_temporary_v` (Decision 5), reliable now that GCC 13 — which provides the builtin — is the baseline.
+The deleted twins on the rvalue overloads are required and not only diagnostic. If an rvalue overload were constrained away, an rvalue `unexpected<G>` would reach the `const&` overload, where `const E&` binds to the error of the temporary.
 
 ### What to discuss
 
-- **Assignment symmetry.** Rebinding *assignment* from `unexpected<E&>` (`e = unexpected<int&>(g)`) is now supported alongside construction, with the same reference-`G`-only rule (value `G` and const-drop are rejected). Its body repoints `unex_` via `construct_at` rather than `unex_.error() = …` (which would mutate the old pointee), and copies the pointer with no move — see the move-steal hazard in Decision 11.
-- **The value-`G` cliff.** `expected<T,E&>(unexpected<int&>(g))` works; `expected<T,E&>(unexpected(42))` does not. The distinction (reference vs. value `G`) is principled but still a likely FAQ; the `= delete` diagnostic should name it.
+- **Overload count.** Four enabled and four deleted overloads per conversion, in three class templates, for construction and for assignment. `tuple` and `optional<T&>` are specified the same way.
+- **The detection is by type.** A prvalue and an xvalue are both rejected, including a source that would have outlived the `expected` as a function argument. `optional<T&>` makes the same trade.
+- **Assignment.** Rebinding assignment from `unexpected<G>` follows the same rule, binds before it destroys, and repoints `unex_` via `construct_at` rather than `unex_.error() = …`, which would mutate the old referent. It accepts only what converts implicitly.
 
 ---
 
@@ -142,6 +151,7 @@ The deleted overload with its diagnostic fires for cases like `const int&` bindi
 
 ### What to discuss
 
+- **Deleted only where the binding would be valid.** A deleted overload has the constraints and the `explicit`-specifier of the overload it stands for, plus the dangling condition. An argument that cannot bind at all finds no candidate. An earlier revision deleted "catch-all" overloads for unrelated arguments, which made `unexpected<E&>` a candidate for an implicit conversion from anything; those are gone. Tagged constructors (`in_place`, `unexpect`) are constrained and have no deleted twin, as in `optional<T&>`.
 - **Two failure modes, two diagnostics.** Binding `int&` to `42` gives "no matching function." Binding `const int&` to `42` gives the deleted message. Both are correct rejections, but the user experience differs. The negative tests handle this with regex alternation (`"binding a temporary|no matching function"`). Is this acceptable or should the overload set be restructured so the diagnostic is always the deleted message?
 - **Compiler support.** `reference_constructs_from_temporary_v` is a C++23 feature. The implementation provides a fallback (line 88-100). Is the fallback correct for all edge cases? The trait relies on compiler built-ins (`__reference_constructs_from_temporary`) when available.
 
@@ -153,8 +163,8 @@ The deleted overload with its diagnostic fires for cases like `const int&` bindi
 
 Every deleted operation carries a C++26 `= delete("message")` string explaining **what** is wrong and **what to do instead**:
 
-- `"expected<T&,E>: no default constructor; T& cannot be null"`
-- `"expected<T,E&>: no constructor from unexpected<G>; use (unexpect, lvalue_ref)"`
+- `"expected<T&,E>: argument would bind a temporary that dangles; pass an lvalue reference"`
+- `"expected<T,E&>: the error reference would bind to the error of an expiring unexpected; use an lvalue unexpected, an unexpected<E&>, or (unexpect, lvalue)"`
 - `"expected<void,E&>: no value_or for void specialization"`
 
 ### What to discuss

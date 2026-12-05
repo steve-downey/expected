@@ -219,30 +219,32 @@ class unexpected<E&> {
         requires(!std::is_same_v<std::remove_cvref_t<G>, unexpected> &&
                  !std::is_same_v<std::remove_cvref_t<G>, std::in_place_t> && std::is_constructible_v<E&, G&&> &&
                  !detail::reference_constructs_from_temporary_v<E&, G>)
-    constexpr explicit unexpected(G&& e) noexcept : ptr_(std::addressof(static_cast<E&>(std::forward<G>(e)))) {}
+    constexpr explicit unexpected(G&& e) noexcept(std::is_nothrow_constructible_v<E&, G>)
+        : ptr_(std::addressof(static_cast<E&>(std::forward<G>(e)))) {}
 
     // Deleted: binding would dangle (G materializes a temporary). Represented in wording by the
-    // enabled overload above, whose \remarks says when it's deleted instead.
-    //! \merge
-    template <class G>
-        requires(detail::reference_constructs_from_temporary_v<E&, G>)
-    constexpr unexpected(G&&) = BEMAN_EXPECTED_DELETE_MSG(
-        "unexpected<E&>: argument would bind a temporary that dangles; pass an lvalue reference");
-
-    // Deleted catch-all: neither constructible nor a dangling case. Not part of the specified
-    // overload set at all (its constraint is simply the enabled overload's negation).
+    // enabled overload above, whose \remarks says when it's deleted instead. It is explicit, as
+    // that overload is, so that it takes no more part in copy-initialization than the constructor
+    // it stands for. An argument that cannot bind to E& at all has no candidate here: a deleted
+    // overload is for the binding that would be valid and would dangle, and for nothing else.
+    // is_constructible_v is asked first although the trait after it implies it: the trait, asked
+    // of an argument that cannot bind, can instantiate the argument's own constructors, and when
+    // the argument is an expected whose constraints ask about this constructor that is circular.
     //! \merge
     template <class G>
         requires(!std::is_same_v<std::remove_cvref_t<G>, unexpected> &&
-                 !std::is_same_v<std::remove_cvref_t<G>, std::in_place_t> && !std::is_constructible_v<E&, G&&> &&
-                 !detail::reference_constructs_from_temporary_v<E&, G>)
-    constexpr unexpected(G&&) =
-        BEMAN_EXPECTED_DELETE_MSG("unexpected<E&>: no viable conversion from the given argument to E&");
+                 !std::is_same_v<std::remove_cvref_t<G>, std::in_place_t> && std::is_constructible_v<E&, G&&> &&
+                 detail::reference_constructs_from_temporary_v<E&, G>)
+    constexpr explicit unexpected(G&&) = BEMAN_EXPECTED_DELETE_MSG(
+        "unexpected<E&>: argument would bind a temporary that dangles; pass an lvalue reference");
 
     // Single-argument in_place_t overload — lets expected's uniform
     // construct_at(addressof(unex_), std::in_place, args...) pattern work whether E is a
     // reference or not. Naturally restricted to arity 1: there is no variadic overload here,
     // and expected only ever calls this when is_constructible_v<E&, Args...> already holds.
+    // A tagged constructor is constrained and has no deleted counterpart, following
+    // optional<T&>(in_place_t, Arg&&): it is explicit and takes a tag, so it is never a
+    // candidate for an implicit conversion that a deleted overload would need to intercept.
     //! \at expected.un.ref
     //! \constraints `is_constructible_v<E&, G>` is `true` and
     //! `reference_constructs_from_temporary_v<E&, G>` is `false`.
@@ -250,15 +252,8 @@ class unexpected<E&> {
     //! `addressof(static_cast<E&>(std::forward<G>(e)))`.
     template <class G = E>
         requires(std::is_constructible_v<E&, G&&> && !detail::reference_constructs_from_temporary_v<E&, G>)
-    constexpr explicit unexpected(std::in_place_t, G&& e) noexcept
+    constexpr explicit unexpected(std::in_place_t, G&& e) noexcept(std::is_nothrow_constructible_v<E&, G>)
         : ptr_(std::addressof(static_cast<E&>(std::forward<G>(e)))) {}
-
-    // Deleted: in_place argument would dangle. Represented in wording by the enabled overload above.
-    //! \merge
-    template <class G>
-        requires(detail::reference_constructs_from_temporary_v<E&, G>)
-    constexpr unexpected(std::in_place_t, G&&) = BEMAN_EXPECTED_DELETE_MSG(
-        "unexpected<E&>: in_place argument would bind a temporary that dangles; pass an lvalue reference");
 
     constexpr unexpected& operator=(const unexpected&) = default;
     constexpr unexpected& operator=(unexpected&&)      = default;

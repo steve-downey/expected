@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 //
 // Regression tests for the PR #57 review corrections (findings F3-F7).
-// F1/F2/F8 were addressed separately; the construction rule below is the
-// Option-B resolution of F6 (accommodate the safe unexpected<E&> use case).
+// F1/F2/F8 were addressed separately. The construction rule for F6 has since
+// been widened to the one optional<T&> uses, which goes by the value category of
+// the source; expected_ref_conversion.test.cpp covers what that added.
 
 #include <beman/expected/expected.hpp>
 
@@ -72,17 +73,18 @@ TEST_CASE("reference-error assignment keeps conservative exception specification
 }
 
 // =============================================================================
-// F6 (Option B) — construction from unexpected<G> for reference E.
+// F6 — construction from unexpected<G> for reference E.
 //
-// Allowed when G is itself a reference (the source holds a reference to an
-// external object, so binding E& cannot dangle). Deleted when G is a value
-// type (referent lives inside the wrapper) or would drop const.
+// Allowed at every value category when G is itself a reference (the source
+// holds a reference to an external object, so binding E& cannot dangle). When G
+// is a value type the referent lives inside the unexpected, so an rvalue source
+// is rejected; an lvalue source is allowed. Dropping const is never allowed.
 // =============================================================================
 
 // Checked at runtime rather than with static_assert so that a violated rule is
 // reported by the test run, with the offending specialization named, instead of
 // stopping the build at the first failure and reporting nothing.
-TEST_CASE("F6: construction from unexpected<G> is allowed only for reference G", "[ref][unexpected]") {
+TEST_CASE("F6: construction from an rvalue unexpected<G> requires a reference G", "[ref][unexpected]") {
     // Allowed: reference G, across all three specializations.
     CHECK(std::is_constructible_v<expected<void, int&>, unexpected<int&>>);
     CHECK(std::is_constructible_v<expected<int, int&>, unexpected<int&>>);
@@ -92,12 +94,12 @@ TEST_CASE("F6: construction from unexpected<G> is allowed only for reference G",
     CHECK(std::is_constructible_v<expected<void, const int&>, unexpected<int&>>);
     CHECK(std::is_constructible_v<expected<int, const int&>, unexpected<int&>>);
 
-    // Deleted: value G would dangle once a temporary unexpected is destroyed.
+    // Rejected: a value G would dangle once the temporary unexpected is destroyed.
     CHECK_FALSE(std::is_constructible_v<expected<void, int&>, unexpected<int>>);
     CHECK_FALSE(std::is_constructible_v<expected<int, int&>, unexpected<int>>);
     CHECK_FALSE(std::is_constructible_v<expected<int&, int&>, unexpected<int>>);
 
-    // Deleted: dropping const (int& <- const int&) is not constructible.
+    // Rejected: dropping const (int& <- const int&) is not constructible.
     CHECK_FALSE(std::is_constructible_v<expected<void, int&>, unexpected<const int&>>);
     CHECK_FALSE(std::is_constructible_v<expected<int, int&>, unexpected<const int&>>);
 
@@ -123,15 +125,17 @@ TEST_CASE("reference-error construction from unexpected<E&> binds an external ob
     REQUIRE(c.error() == 99);
 }
 
-// Rebinding assignment from unexpected<E&> — allowed for reference E only when G is a reference
-// (rebinds the error pointer to an external object; never dangles). Value G and const-drop make
-// the assignment ill-formed; that trait is checked at runtime here, mirroring construction.
-TEST_CASE("F6: rebinding assignment from unexpected<G> is allowed only for reference G", "[ref][unexpected][assign]") {
+// Rebinding assignment from an rvalue unexpected<G> — allowed for reference E only when G is a
+// reference (rebinds the error pointer to an external object; never dangles). A value G in an
+// rvalue source and const-drop make the assignment ill-formed; that trait is checked at runtime
+// here, mirroring construction.
+TEST_CASE("F6: rebinding assignment from an rvalue unexpected<G> requires a reference G",
+          "[ref][unexpected][assign]") {
     CHECK(std::is_assignable_v<expected<void, int&>&, unexpected<int&>>);
     CHECK(std::is_assignable_v<expected<int, int&>&, unexpected<int&>>);
     CHECK(std::is_assignable_v<expected<int&, int&>&, unexpected<int&>>);
     CHECK(std::is_assignable_v<expected<int, const int&>&, unexpected<int&>>);       // more-const OK
-    CHECK_FALSE(std::is_assignable_v<expected<int, int&>&, unexpected<int>>);        // value G: deleted
+    CHECK_FALSE(std::is_assignable_v<expected<int, int&>&, unexpected<int>>);        // rvalue value G: none
     CHECK_FALSE(std::is_assignable_v<expected<int, int&>&, unexpected<const int&>>); // const drop: no overload
 }
 

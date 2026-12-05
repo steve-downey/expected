@@ -59,20 +59,22 @@ TEST_CASE("expected<void,E&>: copy/move assignment available for reference E", "
     CHECK(std::is_move_assignable_v<expected<void, const int&>>);
 }
 
-// Finding 2: the general (value-G) void converting constructors must be gated on
-// !is_reference_v<E> — for reference E they are unsound: the lvalue form would bind into
-// the source's owned error (dangling once the source is gone), and the rvalue form hard-errors
-// by selecting a deleted unexpected<E&> constructor deep in the body instead of being excluded
-// from overload resolution. is_constructible_v must report false for both, matching reality.
-TEST_CASE("expected<void,E&>: value-G converting constructors excluded for reference E", "[expected_void_ref_e]") {
-    CHECK_FALSE(std::is_constructible_v<expected<void, const int&>, const expected<void, int>&>);
-    CHECK_FALSE(std::is_constructible_v<expected<void, const int&>, expected<void, int>&&>);
+// Finding 2: for a reference E the void converting constructors go by the value category of the
+// source, as optional<T&> does. The lvalue form binds to the error the source owns, which lives
+// as long as the source does. The rvalue form would bind to an error about to be destroyed; it
+// is rejected in overload resolution and does not hard-error in the body. is_constructible_v
+// reports what is so.
+TEST_CASE("expected<void,E&>: a value-G source converts by value category", "[expected_void_ref_e]") {
+    // A reference E binds to the error an lvalue source owns.
+    CHECK(std::is_constructible_v<expected<void, const int&>, const expected<void, int>&>);
+    CHECK(std::is_constructible_v<expected<void, int&>, expected<void, int>&>);
+    // It does not drop const, and does not bind to the error an rvalue source owns.
     CHECK_FALSE(std::is_constructible_v<expected<void, int&>, const expected<void, int>&>);
+    CHECK_FALSE(std::is_constructible_v<expected<void, const int&>, expected<void, int>&&>);
     CHECK_FALSE(std::is_constructible_v<expected<void, int&>, expected<void, int>&&>);
 }
 
-// The dedicated reference-E path (source error type is itself a reference) remains available,
-// for both lvalue and rvalue sources.
+// A source whose error type is itself a reference converts at every value category.
 TEST_CASE("expected<void,E&>: reference-G converting constructors remain available", "[expected_void_ref_e]") {
     CHECK(std::is_constructible_v<expected<void, int&>, const expected<void, int&>&>);
     CHECK(std::is_constructible_v<expected<void, int&>, expected<void, int&>&&>);

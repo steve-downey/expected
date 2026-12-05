@@ -126,6 +126,55 @@ constexpr bool converts_from_any_cvref = std::disjunction_v<std::is_constructibl
                                                             std::is_convertible<const W&, T>,
                                                             std::is_constructible<T, const W>,
                                                             std::is_convertible<const W, T>>;
+
+// Conversion from another expected, or from an unexpected, goes by the value category of the
+// source, as it does for optional<T&> and for tuple. In the constraints that use them, UF and GF
+// are the types the source yields for its value and for its error at that value category: U&,
+// const U&, U and const U for an lvalue, a const lvalue, an rvalue and a const rvalue source, and
+// likewise for G. When U or G is itself a reference type all four collapse to it, so a source
+// that holds a reference is the same source at every value category. An rvalue source is written
+// U and not U&&, so that reference_constructs_from_temporary_v treats what an expiring source
+// owns as the temporary it is about to become.
+
+// The working draft's constraints on the converting constructors of the primary template, with
+// the value and error types of the source as parameters.
+//! \expos
+template <class T, class E, class U, class G, class UF, class GF>
+concept expected_convertible_from =
+    std::is_constructible_v<T, UF> && std::is_constructible_v<E, GF> &&
+    (std::is_same_v<bool, std::remove_cv_t<T>> || !converts_from_any_cvref<T, expected<U, G>>) &&
+    !std::is_constructible_v<unexpected<E>, expected<U, G>&> &&
+    !std::is_constructible_v<unexpected<E>, expected<U, G>&&> &&
+    !std::is_constructible_v<unexpected<E>, const expected<U, G>&> &&
+    !std::is_constructible_v<unexpected<E>, const expected<U, G>&&>;
+
+// The same for expected<void, E>. G and E differing keeps the copy and move constructors for the
+// class's own type: instantiating this for the self-referential case would otherwise probe
+// unexpected<E>'s constructibility from this very class, which some standard library
+// implementations of reference_constructs_from_temporary_v resolve as a circular constraint.
+//! \expos
+template <class E, class U, class G, class GF>
+concept expected_void_convertible_from =
+    std::is_void_v<U> && !std::is_same_v<G, E> && std::is_constructible_v<E, GF> &&
+    !std::is_constructible_v<unexpected<E>, expected<U, G>&> &&
+    !std::is_constructible_v<unexpected<E>, expected<U, G>&&> &&
+    !std::is_constructible_v<unexpected<E>, const expected<U, G>&> &&
+    !std::is_constructible_v<unexpected<E>, const expected<U, G>&&>;
+
+// The same for expected<T&, E>, following optional<T&>: the source is not the type T itself, which
+// the value constructor binds to whole, and is not expected<T&, E>, which is copied or moved.
+//! \expos
+template <class T, class E, class U, class G, class UF, class GF>
+concept expected_ref_convertible_from =
+    !std::is_same_v<std::remove_cv_t<T>, expected<U, G>> && !std::is_same_v<expected<T&, E>, expected<U, G>> &&
+    std::is_constructible_v<T&, UF> && std::is_constructible_v<E, GF>;
+
+// True if converting to expected<T&, E> from a source yielding UF and GF would bind T&, or a
+// reference E, to a temporary.
+//! \expos
+template <class T, class E, class UF, class GF>
+inline constexpr bool expected_ref_conversion_dangles_v =
+    reference_constructs_from_temporary_v<T&, UF> || unexpect_dangles_v<E, GF>;
 } // namespace detail
 
 // \rSec2[expected.expected]{Class template `expected`}
@@ -216,40 +265,71 @@ class expected {
         requires(std::is_move_constructible_v<T> && std::is_move_constructible_v<E> &&
                  !(std::is_trivially_move_constructible_v<T> && std::is_trivially_move_constructible_v<E>));
 
-    // Converting copy constructor from expected<U, G> — value-E path
+    // Converting constructors from expected<U, G>, by the value category of the source. The
+    // const& and && overloads are the working draft's, with one constraint added: an E that is a
+    // reference does not bind to a temporary. The & and const&& overloads are for a reference E
+    // only, where the value category of the source decides whether E may bind to the error the
+    // source holds; for an object E the first two already take every source.
     template <class U, class G>
-        requires(!std::is_reference_v<E> && std::is_constructible_v<T, const U&> &&
-                 std::is_constructible_v<E, const G&> &&
-                 (std::is_same_v<bool, std::remove_cv_t<T>> || !detail::converts_from_any_cvref<T, expected<U, G>>) &&
-                 !std::is_constructible_v<unexpected<E>, expected<U, G>&> &&
-                 !std::is_constructible_v<unexpected<E>, expected<U, G>&&> &&
-                 !std::is_constructible_v<unexpected<E>, const expected<U, G>&> &&
-                 !std::is_constructible_v<unexpected<E>, const expected<U, G>&&>)
+        requires(detail::expected_convertible_from<T, E, U, G, const U&, const G&> &&
+                 !detail::unexpect_dangles_v<E, const G&>)
     constexpr explicit(!std::is_convertible_v<const U&, T> || !std::is_convertible_v<const G&, E>)
         expected(const expected<U, G>& rhs);
 
-    // Converting move constructor from expected<U, G> — value-E path
     template <class U, class G>
-        requires(!std::is_reference_v<E> && std::is_constructible_v<T, U> && std::is_constructible_v<E, G> &&
-                 (std::is_same_v<bool, std::remove_cv_t<T>> || !detail::converts_from_any_cvref<T, expected<U, G>>) &&
-                 !std::is_constructible_v<unexpected<E>, expected<U, G>&> &&
-                 !std::is_constructible_v<unexpected<E>, expected<U, G>&&> &&
-                 !std::is_constructible_v<unexpected<E>, const expected<U, G>&> &&
-                 !std::is_constructible_v<unexpected<E>, const expected<U, G>&&>)
+        requires(detail::expected_convertible_from<T, E, U, G, U, G> && !detail::unexpect_dangles_v<E, G>)
     constexpr explicit(!std::is_convertible_v<U, T> || !std::is_convertible_v<G, E>) expected(expected<U, G>&& rhs);
 
-    // Converting constructor from expected<U, G> — reference-E path: only accepts sources
-    // whose error type G is itself a reference convertible to E.
     template <class U, class G>
-        requires(std::is_reference_v<E> && std::is_reference_v<G> && std::is_constructible_v<T, const U&> &&
-                 std::is_convertible_v<G, E>)
-    constexpr explicit(!std::is_convertible_v<const U&, T> || !std::is_convertible_v<G, E>)
-        expected(const expected<U, G>& rhs);
+        requires(std::is_reference_v<E> && !std::is_same_v<expected<U, G>, expected<T, E>> &&
+                 detail::expected_convertible_from<T, E, U, G, U&, G&> && !detail::unexpect_dangles_v<E, G&>)
+    constexpr explicit(!std::is_convertible_v<U&, T> || !std::is_convertible_v<G&, E>) expected(expected<U, G>& rhs);
 
     template <class U, class G>
-        requires(std::is_reference_v<E> && std::is_reference_v<G> && std::is_constructible_v<T, U&&> &&
-                 std::is_convertible_v<G, E>)
-    constexpr explicit(!std::is_convertible_v<U&&, T> || !std::is_convertible_v<G, E>) expected(expected<U, G>&& rhs);
+        requires(std::is_reference_v<E> && !std::is_same_v<expected<U, G>, expected<T, E>> &&
+                 detail::expected_convertible_from<T, E, U, G, const U, const G> &&
+                 !detail::unexpect_dangles_v<E, const G>)
+    constexpr explicit(!std::is_convertible_v<const U, T> || !std::is_convertible_v<const G, E>)
+        expected(const expected<U, G>&& rhs);
+
+    // Deleted: the conversion is otherwise valid, and would bind E to a temporary or to the error
+    // owned by an expiring source. They stay in overload resolution, as the deleted constructors
+    // of tuple and optional<T&> do, so that a dangling conversion is ill-formed and does not fall
+    // through to another overload, such as the const& one for an rvalue source. Represented in
+    // wording by the overloads above, whose \remarks says when each is defined as deleted.
+    //! \merge
+    template <class U, class G>
+        requires(detail::expected_convertible_from<T, E, U, G, const U&, const G&> &&
+                 detail::unexpect_dangles_v<E, const G&>)
+    constexpr explicit(!std::is_convertible_v<const U&, T> || !std::is_convertible_v<const G&, E>)
+        expected(const expected<U, G>&) = BEMAN_EXPECTED_DELETE_MSG(
+            "expected<T,E&>: the error reference would bind to a temporary; the conversion would dangle");
+
+    //! \merge
+    template <class U, class G>
+        requires(detail::expected_convertible_from<T, E, U, G, U, G> && detail::unexpect_dangles_v<E, G>)
+    constexpr explicit(!std::is_convertible_v<U, T> || !std::is_convertible_v<G, E>)
+        expected(expected<U, G>&&) = BEMAN_EXPECTED_DELETE_MSG(
+            "expected<T,E&>: the error reference would bind to the error of an expiring expected; convert "
+            "from an lvalue, or from an expected whose error type is a reference");
+
+    //! \merge
+    template <class U, class G>
+        requires(std::is_reference_v<E> && !std::is_same_v<expected<U, G>, expected<T, E>> &&
+                 detail::expected_convertible_from<T, E, U, G, U&, G&> && detail::unexpect_dangles_v<E, G&>)
+    constexpr explicit(!std::is_convertible_v<U&, T> || !std::is_convertible_v<G&, E>)
+        expected(expected<U, G>&) = BEMAN_EXPECTED_DELETE_MSG(
+            "expected<T,E&>: the error reference would bind to a temporary; the conversion would dangle");
+
+    //! \merge
+    template <class U, class G>
+        requires(std::is_reference_v<E> && !std::is_same_v<expected<U, G>, expected<T, E>> &&
+                 detail::expected_convertible_from<T, E, U, G, const U, const G> &&
+                 detail::unexpect_dangles_v<E, const G>)
+    constexpr explicit(!std::is_convertible_v<const U, T> || !std::is_convertible_v<const G, E>)
+        expected(const expected<U, G>&&) = BEMAN_EXPECTED_DELETE_MSG(
+            "expected<T,E&>: the error reference would bind to the error of an expiring expected; convert "
+            "from an lvalue, or from an expected whose error type is a reference");
 
     // Constructor from value U&&
     template <class U = std::remove_cv_t<T>>
@@ -261,47 +341,60 @@ class expected {
                   !detail::is_expected_specialization<std::remove_cvref_t<U>>::value))
     constexpr explicit(!std::is_convertible_v<U, T>) expected(U&& v);
 
-    // Constructor from unexpected<G> const& / && — value-E path
+    // Constructors from unexpected<G>, by the value category of the source. As for the converting
+    // constructors above: the const& and && overloads are the working draft's with the dangling
+    // constraint added, and the & and const&& overloads are for a reference E only. A reference E
+    // binds to the error an lvalue unexpected<G> owns, and to the object an unexpected<G&> refers
+    // to at any value category. It does not bind to the error an rvalue unexpected<G> owns.
     template <class G>
-        requires(!std::is_reference_v<E> && std::is_constructible_v<E, const G&>)
-    constexpr explicit(!std::is_convertible_v<const G&, E>) expected(const unexpected<G>& e);
+        requires(std::is_constructible_v<E, const G&> && !detail::unexpect_dangles_v<E, const G&>)
+    constexpr explicit(!std::is_convertible_v<const G&, E>)
+        expected(const unexpected<G>& e) noexcept(std::is_reference_v<E> &&
+                                                  std::is_nothrow_constructible_v<E, const G&>);
 
     template <class G>
-        requires(!std::is_reference_v<E> && std::is_constructible_v<E, G>)
-    constexpr explicit(!std::is_convertible_v<G, E>) expected(unexpected<G>&& e);
-
-    // Constructor from unexpected<G> — reference-E path. Allowed only when G is itself a reference,
-    // i.e. the source unexpected holds a reference to an external object, so binding E& to e.error()
-    // cannot dangle regardless of the source's value category. No const_cast is needed.
-    template <class G>
-        requires(std::is_reference_v<E> && std::is_reference_v<G> && std::is_constructible_v<E, G> &&
-                 !detail::reference_constructs_from_temporary_v<E, G>)
-    constexpr explicit(!std::is_convertible_v<G, E>) expected(const unexpected<G>& e) noexcept;
+        requires(std::is_constructible_v<E, G> && !detail::unexpect_dangles_v<E, G>)
+    constexpr explicit(!std::is_convertible_v<G, E>)
+        expected(unexpected<G>&& e) noexcept(std::is_reference_v<E> && std::is_nothrow_constructible_v<E, G>);
 
     template <class G>
-        requires(std::is_reference_v<E> && std::is_reference_v<G> && std::is_constructible_v<E, G> &&
-                 !detail::reference_constructs_from_temporary_v<E, G>)
-    constexpr explicit(!std::is_convertible_v<G, E>) expected(unexpected<G>&& e) noexcept;
+        requires(std::is_reference_v<E> && std::is_constructible_v<E, G&> && !detail::unexpect_dangles_v<E, G&>)
+    constexpr explicit(!std::is_convertible_v<G&, E>)
+        expected(unexpected<G>& e) noexcept(std::is_nothrow_constructible_v<E, G&>);
 
-    // Deleted for reference E with value G: the referent lives inside the unexpected<G> object, so
-    // binding E& to it would dangle once a temporary source is destroyed. Use (unexpect, lvalue), or
-    // an unexpected<E&> holding an external object, instead.
-    //! \group cvt-unexpected-ctor-deleted
-    //! \remarks When `E` is a reference type, an overload taking
-    //! `unexpected<G>` for a non-reference `G` is defined as deleted: the
-    //! referent would live inside the (possibly temporary) source
-    //! `unexpected<G>` object, and binding `E&` to it would dangle. Use an
-    //! `unexpected<E&>` holding an external object instead.
     template <class G>
-        requires(std::is_reference_v<E> && !std::is_reference_v<G>)
-    constexpr expected(const unexpected<G>&) = BEMAN_EXPECTED_DELETE_MSG(
-        "expected<T,E&>: cannot construct from unexpected<value>; the value would dangle — use unexpected<E&>");
+        requires(std::is_reference_v<E> && std::is_constructible_v<E, const G> &&
+                 !detail::unexpect_dangles_v<E, const G>)
+    constexpr explicit(!std::is_convertible_v<const G, E>)
+        expected(const unexpected<G>&& e) noexcept(std::is_nothrow_constructible_v<E, const G>);
 
-    //! \also cvt-unexpected-ctor-deleted
+    // Deleted: E would bind to a temporary, or to the error an expiring unexpected<G> owns.
+    // Represented in wording by the overloads above, whose \remarks says when each is deleted.
+    //! \merge
     template <class G>
-        requires(std::is_reference_v<E> && !std::is_reference_v<G>)
-    constexpr expected(unexpected<G>&&) = BEMAN_EXPECTED_DELETE_MSG(
-        "expected<T,E&>: cannot construct from unexpected<value>; the value would dangle — use unexpected<E&>");
+        requires(std::is_constructible_v<E, const G&> && detail::unexpect_dangles_v<E, const G&>)
+    constexpr explicit(!std::is_convertible_v<const G&, E>) expected(const unexpected<G>&) = BEMAN_EXPECTED_DELETE_MSG(
+        "expected<T,E&>: the error reference would bind to a temporary; the construction would dangle");
+
+    //! \merge
+    template <class G>
+        requires(std::is_constructible_v<E, G> && detail::unexpect_dangles_v<E, G>)
+    constexpr explicit(!std::is_convertible_v<G, E>) expected(unexpected<G>&&) = BEMAN_EXPECTED_DELETE_MSG(
+        "expected<T,E&>: the error reference would bind to the error of an expiring unexpected; use an "
+        "lvalue unexpected, an unexpected<E&>, or (unexpect, lvalue)");
+
+    //! \merge
+    template <class G>
+        requires(std::is_constructible_v<E, G&> && detail::unexpect_dangles_v<E, G&>)
+    constexpr explicit(!std::is_convertible_v<G&, E>) expected(unexpected<G>&) = BEMAN_EXPECTED_DELETE_MSG(
+        "expected<T,E&>: the error reference would bind to a temporary; the construction would dangle");
+
+    //! \merge
+    template <class G>
+        requires(std::is_constructible_v<E, const G> && detail::unexpect_dangles_v<E, const G>)
+    constexpr explicit(!std::is_convertible_v<const G, E>) expected(const unexpected<G>&&) = BEMAN_EXPECTED_DELETE_MSG(
+        "expected<T,E&>: the error reference would bind to the error of an expiring unexpected; use an "
+        "lvalue unexpected, an unexpected<E&>, or (unexpect, lvalue)");
 
     // In-place constructor for value
     template <class... Args>
@@ -313,43 +406,17 @@ class expected {
         requires std::is_constructible_v<T, std::initializer_list<U>&, Args...>
     constexpr explicit expected(std::in_place_t, std::initializer_list<U> il, Args&&... args);
 
-    // In-place constructor for error
+    // In-place constructor for error. For a reference E it takes the one argument E binds to, and
+    // is constrained on that binding not being to a temporary. A tagged constructor has no
+    // deleted counterpart, following optional<T&>(in_place_t, Arg&&).
     template <class... Args>
         requires(std::is_constructible_v<E, Args...> && !detail::unexpect_dangles_v<E, Args...>)
     constexpr explicit expected(unexpect_t, Args&&... args);
-
-    // Deleted: single argument would bind E& to a temporary — dangling prevention
-    //! \group unexpect-ctor-deleted
-    //! \remarks When `E` is a reference type, an overload with the same
-    //! parameter types is defined as deleted if the single argument would
-    //! bind `E&` to a temporary, or if it is otherwise not usable to
-    //! construct `E`.
-    template <class... Args>
-        requires(detail::unexpect_dangles_v<E, Args...>)
-    constexpr expected(unexpect_t, Args&&...) = BEMAN_EXPECTED_DELETE_MSG(
-        "expected<T,E&>: unexpect argument would bind a temporary that dangles; pass an lvalue reference");
-
-    // Deleted catch-all: reference E, argument neither constructible nor a dangling case
-    // (e.g. binding a non-const E& from a const lvalue).
-    //! \also unexpect-ctor-deleted
-    template <class... Args>
-        requires(std::is_reference_v<E> && !std::is_constructible_v<E, Args...> &&
-                 !detail::unexpect_dangles_v<E, Args...>)
-    constexpr expected(unexpect_t, Args&&...) =
-        BEMAN_EXPECTED_DELETE_MSG("expected<T,E&>: no viable conversion from the given argument(s) to E&");
 
     // In-place constructor for error with initializer_list
     template <class U, class... Args>
         requires(!std::is_reference_v<E> && std::is_constructible_v<E, std::initializer_list<U>&, Args...>)
     constexpr explicit expected(unexpect_t, std::initializer_list<U> il, Args&&... args);
-
-    //! \remarks An overload with the same parameter types is defined as
-    //! deleted when `E` is an lvalue reference type. An initializer list
-    //! cannot provide the required long-lived error referent.
-    template <class U, class... Args>
-        requires std::is_reference_v<E>
-    constexpr expected(unexpect_t, std::initializer_list<U>, Args&&...) = BEMAN_EXPECTED_DELETE_MSG(
-        "expected<T,E&>: initializer-list error construction cannot bind a reference; pass an lvalue reference");
 
     // \ref{expected.object.dtor}, destructor
 
@@ -450,33 +517,62 @@ class expected {
                   std::is_nothrow_move_constructible_v<E>))
     constexpr expected& operator=(unexpected<G>&& e);
 
-    // Rebinding assignment for reference E from reference G — binds unex_ to the external
-    // referent (never dangles; pointer store is noexcept). Mirrors the reference-E constructor.
+    // Rebinding assignment from unexpected<G> for a reference E, by the value category of the
+    // source. It makes unex refer to what E would bind to and never assigns through. It accepts
+    // what the implicit conversion to expected followed by assignment would accept, so the
+    // constraint is convertibility, and it is declared so that rebinding the error does not
+    // require T to be assignable.
     template <class G>
-        requires(std::is_reference_v<E> && std::is_reference_v<G> && std::is_constructible_v<E, G> &&
-                 !detail::reference_constructs_from_temporary_v<E, G>)
-    constexpr expected& operator=(const unexpected<G>& e);
+        requires(std::is_reference_v<E> && std::is_convertible_v<const G&, E> &&
+                 !detail::reference_constructs_from_temporary_v<E, const G&>)
+    constexpr expected& operator=(const unexpected<G>& e) noexcept(std::is_nothrow_constructible_v<E, const G&>);
 
     template <class G>
-        requires(std::is_reference_v<E> && std::is_reference_v<G> && std::is_constructible_v<E, G> &&
+        requires(std::is_reference_v<E> && std::is_convertible_v<G, E> &&
                  !detail::reference_constructs_from_temporary_v<E, G>)
-    constexpr expected& operator=(unexpected<G>&& e);
+    constexpr expected& operator=(unexpected<G>&& e) noexcept(std::is_nothrow_constructible_v<E, G>);
 
-    // Deleted for reference E with value G: would rebind E& to unexpected<G>'s temporary storage.
-    //! \group cvt-unexpected-assign-deleted
-    //! \remarks When `E` is a reference type, an overload taking
-    //! `unexpected<G>` for a non-reference `G` is defined as deleted: it
-    //! would rebind `unex` to `unexpected<G>`'s temporary storage.
     template <class G>
-        requires(std::is_reference_v<E> && !std::is_reference_v<G>)
+        requires(std::is_reference_v<E> && std::is_convertible_v<G&, E> &&
+                 !detail::reference_constructs_from_temporary_v<E, G&>)
+    constexpr expected& operator=(unexpected<G>& e) noexcept(std::is_nothrow_constructible_v<E, G&>);
+
+    template <class G>
+        requires(std::is_reference_v<E> && std::is_convertible_v<const G, E> &&
+                 !detail::reference_constructs_from_temporary_v<E, const G>)
+    constexpr expected& operator=(const unexpected<G>&& e) noexcept(std::is_nothrow_constructible_v<E, const G>);
+
+    // Deleted: E would bind to a temporary, or to the error an expiring unexpected<G> owns. Without
+    // these an rvalue unexpected<G> would fall through to the const& overload and bind there.
+    //! \merge
+    template <class G>
+        requires(std::is_reference_v<E> && std::is_constructible_v<E, const G&> &&
+                 detail::reference_constructs_from_temporary_v<E, const G&>)
     constexpr expected& operator=(const unexpected<G>&) = BEMAN_EXPECTED_DELETE_MSG(
-        "expected<T,E&>: cannot assign from unexpected<value>; the value would dangle — use unexpected<E&>");
+        "expected<T,E&>: the error reference would bind to a temporary; the assignment would dangle");
 
-    //! \also cvt-unexpected-assign-deleted
+    //! \merge
     template <class G>
-        requires(std::is_reference_v<E> && !std::is_reference_v<G>)
+        requires(std::is_reference_v<E> && std::is_constructible_v<E, G> &&
+                 detail::reference_constructs_from_temporary_v<E, G>)
     constexpr expected& operator=(unexpected<G>&&) = BEMAN_EXPECTED_DELETE_MSG(
-        "expected<T,E&>: cannot assign from unexpected<value>; the value would dangle — use unexpected<E&>");
+        "expected<T,E&>: the error reference would bind to the error of an expiring unexpected; use an "
+        "lvalue unexpected or an unexpected<E&>");
+
+    //! \merge
+    template <class G>
+        requires(std::is_reference_v<E> && std::is_constructible_v<E, G&> &&
+                 detail::reference_constructs_from_temporary_v<E, G&>)
+    constexpr expected& operator=(unexpected<G>&) = BEMAN_EXPECTED_DELETE_MSG(
+        "expected<T,E&>: the error reference would bind to a temporary; the assignment would dangle");
+
+    //! \merge
+    template <class G>
+        requires(std::is_reference_v<E> && std::is_constructible_v<E, const G> &&
+                 detail::reference_constructs_from_temporary_v<E, const G>)
+    constexpr expected& operator=(const unexpected<G>&&) = BEMAN_EXPECTED_DELETE_MSG(
+        "expected<T,E&>: the error reference would bind to the error of an expiring unexpected; use an "
+        "lvalue unexpected or an unexpected<E&>");
 
     // Emplace: destroy current value/error, construct value in-place
     template <class... Args>
@@ -708,27 +804,35 @@ constexpr expected<T, E>::expected(expected&& rhs) noexcept(std::is_nothrow_move
 
 //! \seebelow explicit
 //! \group cvt-copy-ctor
-//! \constraints `is_constructible_v<T, const U&>` is `true`; and
-//! `is_constructible_v<E, const G&>` is `true`; and if `T` is not \cv{}
-//! `bool`, `converts-from-any-cvref<T, expected<U, G>>` is `false`; and
+//! Let `UF` be `const U&` for the first overload, `U` for the second, `U&`
+//! for the third, and `const U` for the fourth. Let `GF` be `const G&`, `G`,
+//! `G&`, and `const G` for the same overloads.
+//! \constraints `is_constructible_v<T, UF>` is `true`; and
+//! `is_constructible_v<E, GF>` is `true`; and
+//! `reference_constructs_from_temporary_v<E, GF>` is `false`; and if `T` is
+//! not \cv{} `bool`, `converts-from-any-cvref<T, expected<U, G>>` is `false`; and
 //! `is_constructible_v<unexpected<E>, expected<U, G>&>` is `false`; and
 //! `is_constructible_v<unexpected<E>, expected<U, G>>` is `false`; and
 //! `is_constructible_v<unexpected<E>, const expected<U, G>&>` is `false`; and
-//! `is_constructible_v<unexpected<E>, const expected<U, G>>` is `false`.
+//! `is_constructible_v<unexpected<E>, const expected<U, G>>` is `false`; and, for the third and fourth overloads,
+//! `is_reference_v<E>` is `true` and `is_same_v<expected<U, G>, expected>`
+//! is `false`.
 //! \effects If `rhs.has_value()`, direct-non-list-initializes `val` with
-//! `*rhs`. Otherwise, direct-non-list-initializes `unex` with
-//! `rhs.error()`.
+//! `std::forward<UF>(*rhs)`. Otherwise, direct-non-list-initializes `unex`
+//! with `std::forward<GF>(rhs.error())`.
 //! \ensures `rhs.has_value()` is unchanged; `rhs.has_value() ==
 //! this->has_value()` is `true`.
 //! \throws Any exception thrown by the initialization of `val` or `unex`.
+//! \remarks The expression inside `explicit` is equivalent to
+//! `!is_convertible_v<UF, T> || !is_convertible_v<GF, E>`. An overload that
+//! meets these constraints except that
+//! `reference_constructs_from_temporary_v<E, GF>` is `true` is defined as
+//! deleted: `E` would bind to a temporary, or to the error owned by a source
+//! that is about to be destroyed.
 template <class T, class E>
 template <class U, class G>
-    requires(!std::is_reference_v<E> && std::is_constructible_v<T, const U&> && std::is_constructible_v<E, const G&> &&
-             (std::is_same_v<bool, std::remove_cv_t<T>> || !detail::converts_from_any_cvref<T, expected<U, G>>) &&
-             !std::is_constructible_v<unexpected<E>, expected<U, G>&> &&
-             !std::is_constructible_v<unexpected<E>, expected<U, G>&&> &&
-             !std::is_constructible_v<unexpected<E>, const expected<U, G>&> &&
-             !std::is_constructible_v<unexpected<E>, const expected<U, G>&&>)
+    requires(detail::expected_convertible_from<T, E, U, G, const U&, const G&> &&
+             !detail::unexpect_dangles_v<E, const G&>)
 constexpr expected<T, E>::expected(const expected<U, G>& rhs) : has_val_(rhs.has_value()) {
     if (has_val_)
         std::construct_at(std::addressof(val_), *rhs);
@@ -740,12 +844,7 @@ constexpr expected<T, E>::expected(const expected<U, G>& rhs) : has_val_(rhs.has
 //! \also cvt-copy-ctor
 template <class T, class E>
 template <class U, class G>
-    requires(!std::is_reference_v<E> && std::is_constructible_v<T, U> && std::is_constructible_v<E, G> &&
-             (std::is_same_v<bool, std::remove_cv_t<T>> || !detail::converts_from_any_cvref<T, expected<U, G>>) &&
-             !std::is_constructible_v<unexpected<E>, expected<U, G>&> &&
-             !std::is_constructible_v<unexpected<E>, expected<U, G>&&> &&
-             !std::is_constructible_v<unexpected<E>, const expected<U, G>&> &&
-             !std::is_constructible_v<unexpected<E>, const expected<U, G>&&>)
+    requires(detail::expected_convertible_from<T, E, U, G, U, G> && !detail::unexpect_dangles_v<E, G>)
 constexpr expected<T, E>::expected(expected<U, G>&& rhs) : has_val_(rhs.has_value()) {
     if (has_val_)
         std::construct_at(std::addressof(val_), *std::move(rhs));
@@ -754,23 +853,12 @@ constexpr expected<T, E>::expected(expected<U, G>&& rhs) : has_val_(rhs.has_valu
 }
 
 //! \seebelow explicit
-//! \group cvt-copy-ctor-ref
-//! \constraints `is_constructible_v<T, const U&>` is `true`; and
-//! `is_reference_v<G>` is `true`; and `is_convertible_v<G, E>` is `true`.
-//! \effects If `rhs.has_value()`, direct-non-list-initializes `val` with
-//! `*rhs`. Otherwise, direct-non-list-initializes `unex` with
-//! `rhs.error()`.
-//! \ensures `rhs.has_value()` is unchanged; `rhs.has_value() ==
-//! this->has_value()` is `true`.
-//! \throws Any exception thrown by the initialization of `val` or `unex`.
-//! \remarks Unlike the value-`E` overload above, this overload
-//! participates in overload resolution only when `E` and `G` are both
-//! reference types, so the referenced error object is never copied.
+//! \also cvt-copy-ctor
 template <class T, class E>
 template <class U, class G>
-    requires(std::is_reference_v<E> && std::is_reference_v<G> && std::is_constructible_v<T, const U&> &&
-             std::is_convertible_v<G, E>)
-constexpr expected<T, E>::expected(const expected<U, G>& rhs) : has_val_(rhs.has_value()) {
+    requires(std::is_reference_v<E> && !std::is_same_v<expected<U, G>, expected<T, E>> &&
+             detail::expected_convertible_from<T, E, U, G, U&, G&> && !detail::unexpect_dangles_v<E, G&>)
+constexpr expected<T, E>::expected(expected<U, G>& rhs) : has_val_(rhs.has_value()) {
     if (has_val_)
         std::construct_at(std::addressof(val_), *rhs);
     else
@@ -778,16 +866,17 @@ constexpr expected<T, E>::expected(const expected<U, G>& rhs) : has_val_(rhs.has
 }
 
 //! \seebelow explicit
-//! \also cvt-copy-ctor-ref
+//! \also cvt-copy-ctor
 template <class T, class E>
 template <class U, class G>
-    requires(std::is_reference_v<E> && std::is_reference_v<G> && std::is_constructible_v<T, U&&> &&
-             std::is_convertible_v<G, E>)
-constexpr expected<T, E>::expected(expected<U, G>&& rhs) : has_val_(rhs.has_value()) {
+    requires(std::is_reference_v<E> && !std::is_same_v<expected<U, G>, expected<T, E>> &&
+             detail::expected_convertible_from<T, E, U, G, const U, const G> &&
+             !detail::unexpect_dangles_v<E, const G>)
+constexpr expected<T, E>::expected(const expected<U, G>&& rhs) : has_val_(rhs.has_value()) {
     if (has_val_)
         std::construct_at(std::addressof(val_), *std::move(rhs));
     else
-        std::construct_at(std::addressof(unex_), rhs.error());
+        std::construct_at(std::addressof(unex_), std::move(rhs).error());
 }
 
 //! \constraints `is_same_v<remove_cvref_t<U>, in_place_t>` is `false`; and
@@ -811,50 +900,59 @@ constexpr expected<T, E>::expected(U&& v) : has_val_(true) {
     std::construct_at(std::addressof(val_), std::forward<U>(v));
 }
 
+//! \omit noexcept
 //! \group cvt-unexpected-ctor
-//! \constraints `is_constructible_v<E, const G&>` is `true`.
+//! Let `GF` be `const G&` for the first overload, `G` for the second, `G&`
+//! for the third, and `const G` for the fourth.
+//! \constraints `is_constructible_v<E, GF>` is `true`; and
+//! `reference_constructs_from_temporary_v<E, GF>` is `false`; and, for the
+//! third and fourth overloads, `is_reference_v<E>` is `true`.
 //! \effects Direct-non-list-initializes `unex` with
-//! `std::forward<const G&>(e.error())`.
+//! `std::forward<GF>(e.error())`.
 //! \ensures `has_value()` is `false`.
 //! \throws Any exception thrown by the initialization of `unex`.
+//! \remarks An overload for which
+//! `reference_constructs_from_temporary_v<E, GF>` is `true` is defined as
+//! deleted: `E` would bind to a temporary, or to the error owned by an
+//! `unexpected<G>` that is about to be destroyed.
 template <class T, class E>
 template <class G>
-    requires(!std::is_reference_v<E> && std::is_constructible_v<E, const G&>)
-constexpr expected<T, E>::expected(const unexpected<G>& e) : has_val_(false) {
+    requires(std::is_constructible_v<E, const G&> && !detail::unexpect_dangles_v<E, const G&>)
+constexpr expected<T, E>::expected(const unexpected<G>& e) noexcept(std::is_reference_v<E> &&
+                                                                    std::is_nothrow_constructible_v<E, const G&>)
+    : has_val_(false) {
     std::construct_at(std::addressof(unex_), e.error());
 }
 
+//! \omit noexcept
 //! \also cvt-unexpected-ctor
 template <class T, class E>
 template <class G>
-    requires(!std::is_reference_v<E> && std::is_constructible_v<E, G>)
-constexpr expected<T, E>::expected(unexpected<G>&& e) : has_val_(false) {
+    requires(std::is_constructible_v<E, G> && !detail::unexpect_dangles_v<E, G>)
+constexpr expected<T, E>::expected(unexpected<G>&& e) noexcept(std::is_reference_v<E> &&
+                                                               std::is_nothrow_constructible_v<E, G>)
+    : has_val_(false) {
     std::construct_at(std::addressof(unex_), std::move(e).error());
 }
 
-//! \group cvt-unexpected-ctor-ref
-//! \constraints `is_reference_v<G>` is `true`; and `is_constructible_v<E,
-//! G>` is `true`; and `reference_constructs_from_temporary_v<E, G>` is
-//! `false`.
-//! \effects Initializes `unex` with `e.error()`.
-//! \ensures `has_value()` is `false`.
-//! \remarks This constructor never throws: the referent is bound, not
-//! copied.
+//! \omit noexcept
+//! \also cvt-unexpected-ctor
 template <class T, class E>
 template <class G>
-    requires(std::is_reference_v<E> && std::is_reference_v<G> && std::is_constructible_v<E, G> &&
-             !detail::reference_constructs_from_temporary_v<E, G>)
-constexpr expected<T, E>::expected(const unexpected<G>& e) noexcept : has_val_(false) {
+    requires(std::is_reference_v<E> && std::is_constructible_v<E, G&> && !detail::unexpect_dangles_v<E, G&>)
+constexpr expected<T, E>::expected(unexpected<G>& e) noexcept(std::is_nothrow_constructible_v<E, G&>)
+    : has_val_(false) {
     std::construct_at(std::addressof(unex_), e.error());
 }
 
-//! \also cvt-unexpected-ctor-ref
+//! \omit noexcept
+//! \also cvt-unexpected-ctor
 template <class T, class E>
 template <class G>
-    requires(std::is_reference_v<E> && std::is_reference_v<G> && std::is_constructible_v<E, G> &&
-             !detail::reference_constructs_from_temporary_v<E, G>)
-constexpr expected<T, E>::expected(unexpected<G>&& e) noexcept : has_val_(false) {
-    std::construct_at(std::addressof(unex_), e.error());
+    requires(std::is_reference_v<E> && std::is_constructible_v<E, const G> && !detail::unexpect_dangles_v<E, const G>)
+constexpr expected<T, E>::expected(const unexpected<G>&& e) noexcept(std::is_nothrow_constructible_v<E, const G>)
+    : has_val_(false) {
+    std::construct_at(std::addressof(unex_), std::move(e).error());
 }
 
 //! \constraints `is_constructible_v<T, Args...>` is `true`.
@@ -882,7 +980,9 @@ constexpr expected<T, E>::expected(std::in_place_t, std::initializer_list<U> il,
     std::construct_at(std::addressof(val_), il, std::forward<Args>(args)...);
 }
 
-//! \constraints `is_constructible_v<E, Args...>` is `true`.
+//! \constraints `is_constructible_v<E, Args...>` is `true`; and, if `E` is
+//! a reference type, `reference_constructs_from_temporary_v<E, Args...>` is
+//! `false`.
 //! \effects Direct-non-list-initializes `unex` with
 //! `std::forward<Args>(args)...`.
 //! \ensures `has_value()` is `false`.
@@ -900,9 +1000,6 @@ constexpr expected<T, E>::expected(unexpect_t, Args&&... args) : has_val_(false)
 //! std::forward<Args>(args)...`.
 //! \ensures `has_value()` is `false`.
 //! \throws Any exception thrown by the initialization of `unex`.
-//! \remarks An overload with the same parameter types is defined as
-//! deleted when `E` is an lvalue reference type. An initializer list
-//! cannot provide the required long-lived error referent.
 template <class T, class E>
 template <class U, class... Args>
     requires(!std::is_reference_v<E> && std::is_constructible_v<E, std::initializer_list<U>&, Args...>)
@@ -1106,47 +1203,86 @@ constexpr expected<T, E>& expected<T, E>::operator=(unexpected<G>&& e) {
     return *this;
 }
 
-// Rebinding assignment for reference E from reference G. Repoints unex_ (unexpected<E&>) to the
-// external referent via construct_at — NOT `unex_.error() = ...`, which would mutate the old
-// pointee instead of rebinding. Binding is noexcept; e.error() is the shallow external E&.
+// Rebinding assignment from unexpected<G> for a reference E. The reference is bound first, into a
+// local unexpected<E>, so that a conversion that throws leaves *this as it was; unex is then
+// repointed with construct_at and never assigned through, which would modify the old referent.
 //! \group cvt-unexpected-assign-ref
-//! \constraints `is_reference_v<G>` is `true`; and `is_constructible_v<E,
-//! G>` is `true`; and `reference_constructs_from_temporary_v<E, G>` is
+//! Let `GF` be `const G&` for the first overload, `G` for the second, `G&`
+//! for the third, and `const G` for the fourth.
+//! \constraints `is_reference_v<E>` is `true`; and `is_convertible_v<GF,
+//! E>` is `true`; and `reference_constructs_from_temporary_v<E, GF>` is
 //! `false`.
-//! \effects Rebinds `unex` to refer to the same object as `e.error()`,
-//! destroying `val` first if `has_value()` is `true`.
+//! \effects Binds a reference `r` of type `E` to
+//! `std::forward<GF>(e.error())`. Then, if `has_value()` is `true`, destroys
+//! `val` and sets `has_val` to `false`. Then makes `unex` refer to the
+//! object `r` refers to. The object `unex` previously referred to, if any, is
+//! not modified. If binding `r` exits via an exception, `*this` is
+//! unchanged.
 //! \ensures `has_value()` is `false`.
 //! \returns `*this`.
-//! \remarks This operator never throws: the referent is bound, not
-//! copied.
+//! \remarks An overload for which
+//! `reference_constructs_from_temporary_v<E, GF>` is `true` is defined as
+//! deleted.
 template <class T, class E>
 template <class G>
-    requires(std::is_reference_v<E> && std::is_reference_v<G> && std::is_constructible_v<E, G> &&
-             !detail::reference_constructs_from_temporary_v<E, G>)
-constexpr expected<T, E>& expected<T, E>::operator=(const unexpected<G>& e) {
+    requires(std::is_reference_v<E> && std::is_convertible_v<const G&, E> &&
+             !detail::reference_constructs_from_temporary_v<E, const G&>)
+constexpr expected<T, E>&
+expected<T, E>::operator=(const unexpected<G>& e) noexcept(std::is_nothrow_constructible_v<E, const G&>) {
+    unexpected<E> bound(std::in_place, e.error());
     if (has_val_) {
         std::destroy_at(std::addressof(val_));
-        std::construct_at(std::addressof(unex_), e.error());
         has_val_ = false;
-    } else {
-        std::construct_at(std::addressof(unex_), e.error());
     }
+    std::construct_at(std::addressof(unex_), bound);
     return *this;
 }
 
 //! \also cvt-unexpected-assign-ref
 template <class T, class E>
 template <class G>
-    requires(std::is_reference_v<E> && std::is_reference_v<G> && std::is_constructible_v<E, G> &&
+    requires(std::is_reference_v<E> && std::is_convertible_v<G, E> &&
              !detail::reference_constructs_from_temporary_v<E, G>)
-constexpr expected<T, E>& expected<T, E>::operator=(unexpected<G>&& e) {
+constexpr expected<T, E>&
+expected<T, E>::operator=(unexpected<G>&& e) noexcept(std::is_nothrow_constructible_v<E, G>) {
+    unexpected<E> bound(std::in_place, std::move(e).error());
     if (has_val_) {
         std::destroy_at(std::addressof(val_));
-        std::construct_at(std::addressof(unex_), e.error());
         has_val_ = false;
-    } else {
-        std::construct_at(std::addressof(unex_), e.error());
     }
+    std::construct_at(std::addressof(unex_), bound);
+    return *this;
+}
+
+//! \also cvt-unexpected-assign-ref
+template <class T, class E>
+template <class G>
+    requires(std::is_reference_v<E> && std::is_convertible_v<G&, E> &&
+             !detail::reference_constructs_from_temporary_v<E, G&>)
+constexpr expected<T, E>&
+expected<T, E>::operator=(unexpected<G>& e) noexcept(std::is_nothrow_constructible_v<E, G&>) {
+    unexpected<E> bound(std::in_place, e.error());
+    if (has_val_) {
+        std::destroy_at(std::addressof(val_));
+        has_val_ = false;
+    }
+    std::construct_at(std::addressof(unex_), bound);
+    return *this;
+}
+
+//! \also cvt-unexpected-assign-ref
+template <class T, class E>
+template <class G>
+    requires(std::is_reference_v<E> && std::is_convertible_v<const G, E> &&
+             !detail::reference_constructs_from_temporary_v<E, const G>)
+constexpr expected<T, E>&
+expected<T, E>::operator=(const unexpected<G>&& e) noexcept(std::is_nothrow_constructible_v<E, const G>) {
+    unexpected<E> bound(std::in_place, std::move(e).error());
+    if (has_val_) {
+        std::destroy_at(std::addressof(val_));
+        has_val_ = false;
+    }
+    std::construct_at(std::addressof(unex_), bound);
     return *this;
 }
 
@@ -1916,122 +2052,121 @@ class expected<void, E> {
     constexpr expected(expected&& rhs) noexcept(std::is_nothrow_move_constructible_v<E>)
         requires(std::is_move_constructible_v<E> && !std::is_trivially_move_constructible_v<E>);
 
-    // Converting constructor from expected<U, G> where is_void_v<U>. Excludes U,G exactly
-    // matching this class's own void,E (the real copy/move constructors already handle that
-    // case) — instantiating this template for the self-referential case would otherwise probe
-    // unexpected<E>'s constructibility from this very class, which some standard library
-    // implementations of reference_constructs_from_temporary_v resolve as a circular constraint.
+    // Converting constructors from expected<U, G> where is_void_v<U>, by the value category of the
+    // source; see the primary template. The const& and && overloads are the working draft's with
+    // the dangling constraint added, and the & and const&& overloads are for a reference E only.
     template <class U, class G>
-        requires(std::is_void_v<U> && !std::is_reference_v<E> && !std::is_same_v<G, E> &&
-                 std::is_constructible_v<E, const G&> && !std::is_constructible_v<unexpected<E>, expected<U, G>&> &&
-                 !std::is_constructible_v<unexpected<E>, expected<U, G>&&> &&
-                 !std::is_constructible_v<unexpected<E>, const expected<U, G>&> &&
-                 !std::is_constructible_v<unexpected<E>, const expected<U, G>&&>)
+        requires(detail::expected_void_convertible_from<E, U, G, const G&> && !detail::unexpect_dangles_v<E, const G&>)
     constexpr explicit(!std::is_convertible_v<const G&, E>) expected(const expected<U, G>& rhs);
 
     template <class U, class G>
-        requires(std::is_void_v<U> && !std::is_reference_v<E> && !std::is_same_v<G, E> &&
-                 std::is_constructible_v<E, G> && !std::is_constructible_v<unexpected<E>, expected<U, G>&> &&
-                 !std::is_constructible_v<unexpected<E>, expected<U, G>&&> &&
-                 !std::is_constructible_v<unexpected<E>, const expected<U, G>&> &&
-                 !std::is_constructible_v<unexpected<E>, const expected<U, G>&&>)
+        requires(detail::expected_void_convertible_from<E, U, G, G> && !detail::unexpect_dangles_v<E, G>)
     constexpr explicit(!std::is_convertible_v<G, E>) expected(expected<U, G>&& rhs);
 
-    // Constructor from unexpected<G> const& / && — value-E path
+    template <class U, class G>
+        requires(std::is_reference_v<E> && detail::expected_void_convertible_from<E, U, G, G&> &&
+                 !detail::unexpect_dangles_v<E, G&>)
+    constexpr explicit(!std::is_convertible_v<G&, E>) expected(expected<U, G>& rhs);
+
+    template <class U, class G>
+        requires(std::is_reference_v<E> && detail::expected_void_convertible_from<E, U, G, const G> &&
+                 !detail::unexpect_dangles_v<E, const G>)
+    constexpr explicit(!std::is_convertible_v<const G, E>) expected(const expected<U, G>&& rhs);
+
+    // Deleted: E would bind to a temporary, or to the error owned by an expiring source.
+    //! \merge
+    template <class U, class G>
+        requires(detail::expected_void_convertible_from<E, U, G, const G&> && detail::unexpect_dangles_v<E, const G&>)
+    constexpr explicit(!std::is_convertible_v<const G&, E>)
+        expected(const expected<U, G>&) = BEMAN_EXPECTED_DELETE_MSG(
+            "expected<void,E&>: the error reference would bind to a temporary; the conversion would dangle");
+
+    //! \merge
+    template <class U, class G>
+        requires(detail::expected_void_convertible_from<E, U, G, G> && detail::unexpect_dangles_v<E, G>)
+    constexpr explicit(!std::is_convertible_v<G, E>) expected(expected<U, G>&&) = BEMAN_EXPECTED_DELETE_MSG(
+        "expected<void,E&>: the error reference would bind to the error of an expiring expected; convert "
+        "from an lvalue, or from one whose error type is a reference");
+
+    //! \merge
+    template <class U, class G>
+        requires(std::is_reference_v<E> && detail::expected_void_convertible_from<E, U, G, G&> &&
+                 detail::unexpect_dangles_v<E, G&>)
+    constexpr explicit(!std::is_convertible_v<G&, E>) expected(expected<U, G>&) = BEMAN_EXPECTED_DELETE_MSG(
+        "expected<void,E&>: the error reference would bind to a temporary; the conversion would dangle");
+
+    //! \merge
+    template <class U, class G>
+        requires(std::is_reference_v<E> && detail::expected_void_convertible_from<E, U, G, const G> &&
+                 detail::unexpect_dangles_v<E, const G>)
+    constexpr explicit(!std::is_convertible_v<const G, E>)
+        expected(const expected<U, G>&&) = BEMAN_EXPECTED_DELETE_MSG(
+            "expected<void,E&>: the error reference would bind to the error of an expiring expected; convert "
+            "from an lvalue, or from one whose error type is a reference");
+
+    // Constructors from unexpected<G>, by the value category of the source; see the primary
+    // template.
     template <class G>
-        requires(!std::is_reference_v<E> && std::is_constructible_v<E, const G&>)
-    constexpr explicit(!std::is_convertible_v<const G&, E>) expected(const unexpected<G>& e);
+        requires(std::is_constructible_v<E, const G&> && !detail::unexpect_dangles_v<E, const G&>)
+    constexpr explicit(!std::is_convertible_v<const G&, E>)
+        expected(const unexpected<G>& e) noexcept(std::is_reference_v<E> &&
+                                                  std::is_nothrow_constructible_v<E, const G&>);
 
     template <class G>
-        requires(!std::is_reference_v<E> && std::is_constructible_v<E, G>)
-    constexpr explicit(!std::is_convertible_v<G, E>) expected(unexpected<G>&& e);
-
-    // Constructor from unexpected<G> — reference-E path. Allowed only when G is itself a reference,
-    // so e.error() refers to an external object and binding E& cannot dangle. No const_cast needed.
-    template <class G>
-        requires(std::is_reference_v<E> && std::is_reference_v<G> && std::is_constructible_v<E, G> &&
-                 !detail::reference_constructs_from_temporary_v<E, G>)
-    constexpr explicit(!std::is_convertible_v<G, E>) expected(const unexpected<G>& e) noexcept;
+        requires(std::is_constructible_v<E, G> && !detail::unexpect_dangles_v<E, G>)
+    constexpr explicit(!std::is_convertible_v<G, E>)
+        expected(unexpected<G>&& e) noexcept(std::is_reference_v<E> && std::is_nothrow_constructible_v<E, G>);
 
     template <class G>
-        requires(std::is_reference_v<E> && std::is_reference_v<G> && std::is_constructible_v<E, G> &&
-                 !detail::reference_constructs_from_temporary_v<E, G>)
-    constexpr explicit(!std::is_convertible_v<G, E>) expected(unexpected<G>&& e) noexcept;
+        requires(std::is_reference_v<E> && std::is_constructible_v<E, G&> && !detail::unexpect_dangles_v<E, G&>)
+    constexpr explicit(!std::is_convertible_v<G&, E>)
+        expected(unexpected<G>& e) noexcept(std::is_nothrow_constructible_v<E, G&>);
 
-    // Deleted for reference E with value G: the referent lives inside the temporary unexpected<G>, so
-    // binding E& to it would dangle once the source is destroyed. Use (unexpect, lvalue) instead.
-    //! \group void-cvt-unexpected-ctor-deleted
-    //! \remarks When `E` is a reference type, an overload taking
-    //! `unexpected<G>` for a non-reference `G` is defined as deleted: the
-    //! referent would live inside the (possibly temporary) source
-    //! `unexpected<G>` object, and binding `E&` to it would dangle. Use an
-    //! `unexpected<E&>` holding an external object instead.
     template <class G>
-        requires(std::is_reference_v<E> && !std::is_reference_v<G>)
-    constexpr expected(const unexpected<G>&) = BEMAN_EXPECTED_DELETE_MSG(
-        "expected<void,E&>: cannot construct from unexpected<value>; the value would dangle — use unexpected<E&>");
+        requires(std::is_reference_v<E> && std::is_constructible_v<E, const G> &&
+                 !detail::unexpect_dangles_v<E, const G>)
+    constexpr explicit(!std::is_convertible_v<const G, E>)
+        expected(const unexpected<G>&& e) noexcept(std::is_nothrow_constructible_v<E, const G>);
 
-    //! \also void-cvt-unexpected-ctor-deleted
+    // Deleted: E would bind to a temporary, or to the error an expiring unexpected<G> owns.
+    //! \merge
     template <class G>
-        requires(std::is_reference_v<E> && !std::is_reference_v<G>)
-    constexpr expected(unexpected<G>&&) = BEMAN_EXPECTED_DELETE_MSG(
-        "expected<void,E&>: cannot construct from unexpected<value>; the value would dangle — use unexpected<E&>");
+        requires(std::is_constructible_v<E, const G&> && detail::unexpect_dangles_v<E, const G&>)
+    constexpr explicit(!std::is_convertible_v<const G&, E>) expected(const unexpected<G>&) = BEMAN_EXPECTED_DELETE_MSG(
+        "expected<void,E&>: the error reference would bind to a temporary; the construction would dangle");
+
+    //! \merge
+    template <class G>
+        requires(std::is_constructible_v<E, G> && detail::unexpect_dangles_v<E, G>)
+    constexpr explicit(!std::is_convertible_v<G, E>) expected(unexpected<G>&&) = BEMAN_EXPECTED_DELETE_MSG(
+        "expected<void,E&>: the error reference would bind to the error of an expiring unexpected; construct "
+        "from an lvalue, or from one whose error type is a reference");
+
+    //! \merge
+    template <class G>
+        requires(std::is_constructible_v<E, G&> && detail::unexpect_dangles_v<E, G&>)
+    constexpr explicit(!std::is_convertible_v<G&, E>) expected(unexpected<G>&) = BEMAN_EXPECTED_DELETE_MSG(
+        "expected<void,E&>: the error reference would bind to a temporary; the construction would dangle");
+
+    //! \merge
+    template <class G>
+        requires(std::is_constructible_v<E, const G> && detail::unexpect_dangles_v<E, const G>)
+    constexpr explicit(!std::is_convertible_v<const G, E>) expected(const unexpected<G>&&) = BEMAN_EXPECTED_DELETE_MSG(
+        "expected<void,E&>: the error reference would bind to the error of an expiring unexpected; construct "
+        "from an lvalue, or from one whose error type is a reference");
 
     // In-place constructor for value (no args, just marks has-value)
     constexpr explicit expected(std::in_place_t) noexcept;
 
-    // In-place constructor for error
+    // In-place constructor for error; see the primary template.
     template <class... Args>
         requires(std::is_constructible_v<E, Args...> && !detail::unexpect_dangles_v<E, Args...>)
     constexpr explicit expected(unexpect_t, Args&&... args);
-
-    // Deleted: single argument would bind E& to a temporary — dangling prevention
-    //! \group void-unexpect-ctor-deleted
-    //! \remarks When `E` is a reference type, an overload with the same
-    //! parameter types is defined as deleted if the single argument would
-    //! bind `E&` to a temporary, or if it is otherwise not usable to
-    //! construct `E`.
-    template <class... Args>
-        requires(detail::unexpect_dangles_v<E, Args...>)
-    constexpr expected(unexpect_t, Args&&...) = BEMAN_EXPECTED_DELETE_MSG(
-        "expected<void,E&>: unexpect argument would bind a temporary that dangles; pass an lvalue reference");
-
-    // Deleted catch-all: reference E, argument neither constructible nor a dangling case
-    // (e.g. binding a non-const E& from a const lvalue).
-    //! \also void-unexpect-ctor-deleted
-    template <class... Args>
-        requires(std::is_reference_v<E> && !std::is_constructible_v<E, Args...> &&
-                 !detail::unexpect_dangles_v<E, Args...>)
-    constexpr expected(unexpect_t, Args&&...) =
-        BEMAN_EXPECTED_DELETE_MSG("expected<void,E&>: no viable conversion from the given argument(s) to E&");
 
     // In-place constructor for error with initializer_list
     template <class U, class... Args>
         requires(!std::is_reference_v<E> && std::is_constructible_v<E, std::initializer_list<U>&, Args...>)
     constexpr explicit expected(unexpect_t, std::initializer_list<U> il, Args&&... args);
-
-    //! \remarks An overload with the same parameter types is defined as
-    //! deleted when `E` is an lvalue reference type. An initializer list
-    //! cannot provide the required long-lived error referent.
-    template <class U, class... Args>
-        requires std::is_reference_v<E>
-    constexpr expected(unexpect_t, std::initializer_list<U>, Args&&...) = BEMAN_EXPECTED_DELETE_MSG(
-        "expected<void,E&>: initializer-list error construction cannot bind a reference; pass an lvalue reference");
-
-    // Converting constructor from expected<void, G&> — reference-E path only. G is itself a
-    // reference to an external object, so binding E& to it cannot dangle regardless of the
-    // source's value category, provided the reference conversion itself does not materialize a
-    // temporary (e.g. a base-from-derived or qualification conversion is fine; a user-defined
-    // conversion that returns by value is not). Mirrors the unexpected<G> reference-E path above.
-    template <class G>
-        requires(std::is_reference_v<E> && std::is_convertible_v<G&, E> &&
-                 !detail::reference_constructs_from_temporary_v<E, G&>)
-    constexpr explicit(!std::is_convertible_v<G&, E>) expected(const expected<void, G&>& rhs);
-
-    template <class G>
-        requires(std::is_reference_v<E> && std::is_convertible_v<G&, E> &&
-                 !detail::reference_constructs_from_temporary_v<E, G&>)
-    constexpr explicit(!std::is_convertible_v<G&, E>) expected(expected<void, G&>&& rhs);
 
     // \ref{expected.void.dtor}, destructor
 
@@ -2089,32 +2224,57 @@ class expected<void, E> {
         requires(!std::is_reference_v<E> && std::is_constructible_v<E, G> && std::is_assignable_v<E&, G>)
     constexpr expected& operator=(unexpected<G>&& e);
 
-    // Rebinding assignment for reference E from reference G — binds unex_ to the external referent.
+    // Rebinding assignment from unexpected<G> for a reference E; see the primary template.
     template <class G>
-        requires(std::is_reference_v<E> && std::is_reference_v<G> && std::is_constructible_v<E, G> &&
-                 !detail::reference_constructs_from_temporary_v<E, G>)
-    constexpr expected& operator=(const unexpected<G>& e);
+        requires(std::is_reference_v<E> && std::is_convertible_v<const G&, E> &&
+                 !detail::reference_constructs_from_temporary_v<E, const G&>)
+    constexpr expected& operator=(const unexpected<G>& e) noexcept(std::is_nothrow_constructible_v<E, const G&>);
 
     template <class G>
-        requires(std::is_reference_v<E> && std::is_reference_v<G> && std::is_constructible_v<E, G> &&
+        requires(std::is_reference_v<E> && std::is_convertible_v<G, E> &&
                  !detail::reference_constructs_from_temporary_v<E, G>)
-    constexpr expected& operator=(unexpected<G>&& e);
+    constexpr expected& operator=(unexpected<G>&& e) noexcept(std::is_nothrow_constructible_v<E, G>);
 
-    // Deleted for reference E with value G: would bind E& to storage inside the temporary unexpected.
-    //! \group void-cvt-unexpected-assign-deleted
-    //! \remarks When `E` is a reference type, an overload taking
-    //! `unexpected<G>` for a non-reference `G` is defined as deleted: it
-    //! would rebind `unex` to `unexpected<G>`'s temporary storage.
     template <class G>
-        requires(std::is_reference_v<E> && !std::is_reference_v<G>)
+        requires(std::is_reference_v<E> && std::is_convertible_v<G&, E> &&
+                 !detail::reference_constructs_from_temporary_v<E, G&>)
+    constexpr expected& operator=(unexpected<G>& e) noexcept(std::is_nothrow_constructible_v<E, G&>);
+
+    template <class G>
+        requires(std::is_reference_v<E> && std::is_convertible_v<const G, E> &&
+                 !detail::reference_constructs_from_temporary_v<E, const G>)
+    constexpr expected& operator=(const unexpected<G>&& e) noexcept(std::is_nothrow_constructible_v<E, const G>);
+
+    // Deleted: E would bind to a temporary, or to the error an expiring unexpected<G> owns.
+    //! \merge
+    template <class G>
+        requires(std::is_reference_v<E> && std::is_constructible_v<E, const G&> &&
+                 detail::reference_constructs_from_temporary_v<E, const G&>)
     constexpr expected& operator=(const unexpected<G>&) = BEMAN_EXPECTED_DELETE_MSG(
-        "expected<void,E&>: cannot assign from unexpected<value>; the value would dangle — use unexpected<E&>");
+        "expected<void,E&>: the error reference would bind to a temporary; the assignment would dangle");
 
-    //! \also void-cvt-unexpected-assign-deleted
+    //! \merge
     template <class G>
-        requires(std::is_reference_v<E> && !std::is_reference_v<G>)
+        requires(std::is_reference_v<E> && std::is_constructible_v<E, G> &&
+                 detail::reference_constructs_from_temporary_v<E, G>)
     constexpr expected& operator=(unexpected<G>&&) = BEMAN_EXPECTED_DELETE_MSG(
-        "expected<void,E&>: cannot assign from unexpected<value>; the value would dangle — use unexpected<E&>");
+        "expected<void,E&>: the error reference would bind to the error of an expiring unexpected; assign "
+        "from an lvalue, or from one whose error type is a reference");
+
+    //! \merge
+    template <class G>
+        requires(std::is_reference_v<E> && std::is_constructible_v<E, G&> &&
+                 detail::reference_constructs_from_temporary_v<E, G&>)
+    constexpr expected& operator=(unexpected<G>&) = BEMAN_EXPECTED_DELETE_MSG(
+        "expected<void,E&>: the error reference would bind to a temporary; the assignment would dangle");
+
+    //! \merge
+    template <class G>
+        requires(std::is_reference_v<E> && std::is_constructible_v<E, const G> &&
+                 detail::reference_constructs_from_temporary_v<E, const G>)
+    constexpr expected& operator=(const unexpected<G>&&) = BEMAN_EXPECTED_DELETE_MSG(
+        "expected<void,E&>: the error reference would bind to the error of an expiring unexpected; assign "
+        "from an lvalue, or from one whose error type is a reference");
 
     constexpr void emplace() noexcept;
 
@@ -2312,24 +2472,26 @@ constexpr expected<void, E>::expected(expected&& rhs) noexcept(std::is_nothrow_m
 }
 
 //! \group void-cvt-copy-ctor
-//! \constraints `is_void_v<U>` is `true`; and `is_constructible_v<E, const
-//! G&>` is `true`; and `is_constructible_v<unexpected<E>, expected<U,
-//! G>&>` is `false`; and `is_constructible_v<unexpected<E>, expected<U,
-//! G>>` is `false`; and `is_constructible_v<unexpected<E>, const
-//! expected<U, G>&>` is `false`; and `is_constructible_v<unexpected<E>,
-//! const expected<U, G>>` is `false`.
+//! Let `GF` be `const G&` for the first overload, `G` for the second, `G&`
+//! for the third, and `const G` for the fourth.
+//! \constraints `is_void_v<U>` is `true`; and `is_constructible_v<E, GF>`
+//! is `true`; and `reference_constructs_from_temporary_v<E, GF>` is `false`;
+//! and `is_constructible_v<unexpected<E>, expected<U, G>&>` is `false`; and
+//! `is_constructible_v<unexpected<E>, expected<U, G>>` is `false`; and
+//! `is_constructible_v<unexpected<E>, const expected<U, G>&>` is `false`;
+//! and `is_constructible_v<unexpected<E>, const expected<U, G>>` is `false`;
+//! and, for the third and fourth overloads, `is_reference_v<E>` is `true`.
 //! \effects If `rhs.has_value()` is `false`, direct-non-list-initializes
-//! `unex` with `rhs.error()`.
+//! `unex` with `std::forward<GF>(rhs.error())`.
 //! \ensures `rhs.has_value()` is unchanged; `rhs.has_value() ==
 //! this->has_value()` is `true`.
 //! \throws Any exception thrown by the initialization of `unex`.
+//! \remarks An overload that meets these constraints except that
+//! `reference_constructs_from_temporary_v<E, GF>` is `true` is defined as
+//! deleted.
 template <class E>
 template <class U, class G>
-    requires(std::is_void_v<U> && !std::is_reference_v<E> && !std::is_same_v<G, E> &&
-             std::is_constructible_v<E, const G&> && !std::is_constructible_v<unexpected<E>, expected<U, G>&> &&
-             !std::is_constructible_v<unexpected<E>, expected<U, G>&&> &&
-             !std::is_constructible_v<unexpected<E>, const expected<U, G>&> &&
-             !std::is_constructible_v<unexpected<E>, const expected<U, G>&&>)
+    requires(detail::expected_void_convertible_from<E, U, G, const G&> && !detail::unexpect_dangles_v<E, const G&>)
 constexpr expected<void, E>::expected(const expected<U, G>& rhs) : has_val_(rhs.has_value()), void_() {
     if (!has_val_)
         std::construct_at(std::addressof(unex_), rhs.error());
@@ -2338,62 +2500,89 @@ constexpr expected<void, E>::expected(const expected<U, G>& rhs) : has_val_(rhs.
 //! \also void-cvt-copy-ctor
 template <class E>
 template <class U, class G>
-    requires(std::is_void_v<U> && !std::is_reference_v<E> && !std::is_same_v<G, E> && std::is_constructible_v<E, G> &&
-             !std::is_constructible_v<unexpected<E>, expected<U, G>&> &&
-             !std::is_constructible_v<unexpected<E>, expected<U, G>&&> &&
-             !std::is_constructible_v<unexpected<E>, const expected<U, G>&> &&
-             !std::is_constructible_v<unexpected<E>, const expected<U, G>&&>)
+    requires(detail::expected_void_convertible_from<E, U, G, G> && !detail::unexpect_dangles_v<E, G>)
 constexpr expected<void, E>::expected(expected<U, G>&& rhs) : has_val_(rhs.has_value()), void_() {
     if (!has_val_)
         std::construct_at(std::addressof(unex_), std::move(rhs).error());
 }
 
+//! \also void-cvt-copy-ctor
+template <class E>
+template <class U, class G>
+    requires(std::is_reference_v<E> && detail::expected_void_convertible_from<E, U, G, G&> &&
+             !detail::unexpect_dangles_v<E, G&>)
+constexpr expected<void, E>::expected(expected<U, G>& rhs) : has_val_(rhs.has_value()), void_() {
+    if (!has_val_)
+        std::construct_at(std::addressof(unex_), rhs.error());
+}
+
+//! \also void-cvt-copy-ctor
+template <class E>
+template <class U, class G>
+    requires(std::is_reference_v<E> && detail::expected_void_convertible_from<E, U, G, const G> &&
+             !detail::unexpect_dangles_v<E, const G>)
+constexpr expected<void, E>::expected(const expected<U, G>&& rhs) : has_val_(rhs.has_value()), void_() {
+    if (!has_val_)
+        std::construct_at(std::addressof(unex_), std::move(rhs).error());
+}
+
+//! \omit noexcept
 //! \group void-cvt-unexpected-ctor
-//! \constraints `is_constructible_v<E, const G&>` is `true`.
-//! \effects Direct-non-list-initializes `unex` with `e.error()`.
+//! Let `GF` be `const G&` for the first overload, `G` for the second, `G&`
+//! for the third, and `const G` for the fourth.
+//! \constraints `is_constructible_v<E, GF>` is `true`; and
+//! `reference_constructs_from_temporary_v<E, GF>` is `false`; and, for the
+//! third and fourth overloads, `is_reference_v<E>` is `true`.
+//! \effects Direct-non-list-initializes `unex` with
+//! `std::forward<GF>(e.error())`.
 //! \ensures `has_value()` is `false`.
 //! \throws Any exception thrown by the initialization of `unex`.
+//! \remarks An overload for which
+//! `reference_constructs_from_temporary_v<E, GF>` is `true` is defined as
+//! deleted.
 template <class E>
 template <class G>
-    requires(!std::is_reference_v<E> && std::is_constructible_v<E, const G&>)
-constexpr expected<void, E>::expected(const unexpected<G>& e) : has_val_(false) {
+    requires(std::is_constructible_v<E, const G&> && !detail::unexpect_dangles_v<E, const G&>)
+constexpr expected<void, E>::expected(const unexpected<G>& e) noexcept(std::is_reference_v<E> &&
+                                                                       std::is_nothrow_constructible_v<E, const G&>)
+    : has_val_(false) {
     std::construct_at(std::addressof(unex_), e.error());
 }
 
+//! \omit noexcept
 //! \also void-cvt-unexpected-ctor
 template <class E>
 template <class G>
-    requires(!std::is_reference_v<E> && std::is_constructible_v<E, G>)
-constexpr expected<void, E>::expected(unexpected<G>&& e) : has_val_(false) {
+    requires(std::is_constructible_v<E, G> && !detail::unexpect_dangles_v<E, G>)
+constexpr expected<void, E>::expected(unexpected<G>&& e) noexcept(std::is_reference_v<E> &&
+                                                                  std::is_nothrow_constructible_v<E, G>)
+    : has_val_(false) {
     std::construct_at(std::addressof(unex_), std::move(e).error());
 }
 
-//! \group void-cvt-unexpected-ctor-ref
-//! \constraints `is_reference_v<G>` is `true`; and `is_constructible_v<E,
-//! G>` is `true`; and `reference_constructs_from_temporary_v<E, G>` is
+//! \omit noexcept
+//! \also void-cvt-unexpected-ctor
+template <class E>
+template <class G>
+    requires(std::is_reference_v<E> && std::is_constructible_v<E, G&> && !detail::unexpect_dangles_v<E, G&>)
+constexpr expected<void, E>::expected(unexpected<G>& e) noexcept(std::is_nothrow_constructible_v<E, G&>)
+    : has_val_(false) {
+    std::construct_at(std::addressof(unex_), e.error());
+}
+
+//! \omit noexcept
+//! \also void-cvt-unexpected-ctor
+template <class E>
+template <class G>
+    requires(std::is_reference_v<E> && std::is_constructible_v<E, const G> && !detail::unexpect_dangles_v<E, const G>)
+constexpr expected<void, E>::expected(const unexpected<G>&& e) noexcept(std::is_nothrow_constructible_v<E, const G>)
+    : has_val_(false) {
+    std::construct_at(std::addressof(unex_), std::move(e).error());
+}
+
+//! \constraints `is_constructible_v<E, Args...>` is `true`; and, if `E` is
+//! a reference type, `reference_constructs_from_temporary_v<E, Args...>` is
 //! `false`.
-//! \effects Initializes `unex` with `e.error()`.
-//! \ensures `has_value()` is `false`.
-//! \remarks This constructor never throws: the referent is bound, not
-//! copied.
-template <class E>
-template <class G>
-    requires(std::is_reference_v<E> && std::is_reference_v<G> && std::is_constructible_v<E, G> &&
-             !detail::reference_constructs_from_temporary_v<E, G>)
-constexpr expected<void, E>::expected(const unexpected<G>& e) noexcept : has_val_(false) {
-    std::construct_at(std::addressof(unex_), e.error());
-}
-
-//! \also void-cvt-unexpected-ctor-ref
-template <class E>
-template <class G>
-    requires(std::is_reference_v<E> && std::is_reference_v<G> && std::is_constructible_v<E, G> &&
-             !detail::reference_constructs_from_temporary_v<E, G>)
-constexpr expected<void, E>::expected(unexpected<G>&& e) noexcept : has_val_(false) {
-    std::construct_at(std::addressof(unex_), e.error());
-}
-
-//! \constraints `is_constructible_v<E, Args...>` is `true`.
 //! \effects Direct-non-list-initializes `unex` with
 //! `std::forward<Args>(args)...`.
 //! \ensures `has_value()` is `false`.
@@ -2411,44 +2600,11 @@ constexpr expected<void, E>::expected(unexpect_t, Args&&... args) : has_val_(fal
 //! std::forward<Args>(args)...`.
 //! \ensures `has_value()` is `false`.
 //! \throws Any exception thrown by the initialization of `unex`.
-//! \remarks An overload with the same parameter types is defined as
-//! deleted when `E` is an lvalue reference type. An initializer list
-//! cannot provide the required long-lived error referent.
 template <class E>
 template <class U, class... Args>
     requires(!std::is_reference_v<E> && std::is_constructible_v<E, std::initializer_list<U>&, Args...>)
 constexpr expected<void, E>::expected(unexpect_t, std::initializer_list<U> il, Args&&... args) : has_val_(false) {
     std::construct_at(std::addressof(unex_), std::in_place, il, std::forward<Args>(args)...);
-}
-
-//! \group void-cvt-copy-ctor-ref
-//! \constraints `is_convertible_v<G&, E>` is `true`; and
-//! `reference_constructs_from_temporary_v<E, G&>` is `false`.
-//! \effects If `rhs.has_value()` is `false`, direct-non-list-initializes
-//! `unex` with `rhs.error()`.
-//! \ensures `rhs.has_value()` is unchanged; `rhs.has_value() ==
-//! this->has_value()` is `true`.
-//! \remarks This constructor never throws: the referent is bound, not
-//! copied. It participates in overload resolution only when `E` is a
-//! reference type, mirroring the `unexpected<G>` reference-`E` path
-//! above.
-template <class E>
-template <class G>
-    requires(std::is_reference_v<E> && std::is_convertible_v<G&, E> &&
-             !detail::reference_constructs_from_temporary_v<E, G&>)
-constexpr expected<void, E>::expected(const expected<void, G&>& rhs) : has_val_(rhs.has_value()), void_() {
-    if (!has_val_)
-        std::construct_at(std::addressof(unex_), rhs.error());
-}
-
-//! \also void-cvt-copy-ctor-ref
-template <class E>
-template <class G>
-    requires(std::is_reference_v<E> && std::is_convertible_v<G&, E> &&
-             !detail::reference_constructs_from_temporary_v<E, G&>)
-constexpr expected<void, E>::expected(expected<void, G&>&& rhs) : has_val_(rhs.has_value()), void_() {
-    if (!has_val_)
-        std::construct_at(std::addressof(unex_), rhs.error());
 }
 
 // =============================================================================
@@ -2578,23 +2734,32 @@ constexpr expected<void, E>& expected<void, E>::operator=(unexpected<G>&& e) {
     return *this;
 }
 
-// Rebinding assignment for reference E from reference G. No value member to destroy; repoint unex_
-// via construct_at (not `unex_.error() = ...`, which would mutate the old pointee).
+// Rebinding assignment from unexpected<G> for a reference E; see the primary template. There is
+// no value member to destroy.
 //! \group void-cvt-unexpected-assign-ref
-//! \constraints `is_reference_v<G>` is `true`; and `is_constructible_v<E,
-//! G>` is `true`; and `reference_constructs_from_temporary_v<E, G>` is
+//! Let `GF` be `const G&` for the first overload, `G` for the second, `G&`
+//! for the third, and `const G` for the fourth.
+//! \constraints `is_reference_v<E>` is `true`; and `is_convertible_v<GF,
+//! E>` is `true`; and `reference_constructs_from_temporary_v<E, GF>` is
 //! `false`.
-//! \effects Rebinds `unex` to refer to the same object as `e.error()`.
+//! \effects Binds a reference `r` of type `E` to
+//! `std::forward<GF>(e.error())`, makes `unex` refer to the object `r`
+//! refers to, and sets `has_val` to `false`. The object `unex` previously
+//! referred to, if any, is not modified. If binding `r` exits via an
+//! exception, `*this` is unchanged.
 //! \ensures `has_value()` is `false`.
 //! \returns `*this`.
-//! \remarks This operator never throws: the referent is bound, not
-//! copied.
+//! \remarks An overload for which
+//! `reference_constructs_from_temporary_v<E, GF>` is `true` is defined as
+//! deleted.
 template <class E>
 template <class G>
-    requires(std::is_reference_v<E> && std::is_reference_v<G> && std::is_constructible_v<E, G> &&
-             !detail::reference_constructs_from_temporary_v<E, G>)
-constexpr expected<void, E>& expected<void, E>::operator=(const unexpected<G>& e) {
-    std::construct_at(std::addressof(unex_), e.error());
+    requires(std::is_reference_v<E> && std::is_convertible_v<const G&, E> &&
+             !detail::reference_constructs_from_temporary_v<E, const G&>)
+constexpr expected<void, E>&
+expected<void, E>::operator=(const unexpected<G>& e) noexcept(std::is_nothrow_constructible_v<E, const G&>) {
+    unexpected<E> bound(std::in_place, e.error());
+    std::construct_at(std::addressof(unex_), bound);
     has_val_ = false;
     return *this;
 }
@@ -2602,10 +2767,38 @@ constexpr expected<void, E>& expected<void, E>::operator=(const unexpected<G>& e
 //! \also void-cvt-unexpected-assign-ref
 template <class E>
 template <class G>
-    requires(std::is_reference_v<E> && std::is_reference_v<G> && std::is_constructible_v<E, G> &&
+    requires(std::is_reference_v<E> && std::is_convertible_v<G, E> &&
              !detail::reference_constructs_from_temporary_v<E, G>)
-constexpr expected<void, E>& expected<void, E>::operator=(unexpected<G>&& e) {
-    std::construct_at(std::addressof(unex_), e.error());
+constexpr expected<void, E>&
+expected<void, E>::operator=(unexpected<G>&& e) noexcept(std::is_nothrow_constructible_v<E, G>) {
+    unexpected<E> bound(std::in_place, std::move(e).error());
+    std::construct_at(std::addressof(unex_), bound);
+    has_val_ = false;
+    return *this;
+}
+
+//! \also void-cvt-unexpected-assign-ref
+template <class E>
+template <class G>
+    requires(std::is_reference_v<E> && std::is_convertible_v<G&, E> &&
+             !detail::reference_constructs_from_temporary_v<E, G&>)
+constexpr expected<void, E>&
+expected<void, E>::operator=(unexpected<G>& e) noexcept(std::is_nothrow_constructible_v<E, G&>) {
+    unexpected<E> bound(std::in_place, e.error());
+    std::construct_at(std::addressof(unex_), bound);
+    has_val_ = false;
+    return *this;
+}
+
+//! \also void-cvt-unexpected-assign-ref
+template <class E>
+template <class G>
+    requires(std::is_reference_v<E> && std::is_convertible_v<const G, E> &&
+             !detail::reference_constructs_from_temporary_v<E, const G>)
+constexpr expected<void, E>&
+expected<void, E>::operator=(const unexpected<G>&& e) noexcept(std::is_nothrow_constructible_v<E, const G>) {
+    unexpected<E> bound(std::in_place, std::move(e).error());
+    std::construct_at(std::addressof(unex_), bound);
     has_val_ = false;
     return *this;
 }
@@ -3129,7 +3322,8 @@ constexpr auto expected<void, E>::transform_error(F&& f) const&& {
 //! object of type `T`, or holds an error. Member `has_val` indicates whether
 //! the object represents a reference. When it represents a reference, member
 //! `val` points to the referenced object, which is not owned by the `expected`
-//! object. Otherwise, the error is `unex.error()`.
+//! object. Otherwise, the error is `unex.error()`. An `expected<T&, E>` is not
+//! default constructible: there is no object for it to refer to.
 //!
 //! The error is held as an `unexpected<E>`, and not as an `E`, so that `E` can
 //! be an lvalue reference type: an `E&` cannot be a union member, whereas
@@ -3182,10 +3376,10 @@ class expected<T&, E> {
 
     // \ref{expected.ref.cons}, constructors
 
-    //! \remarks `expected<T&, E>` has no default constructor: a reference
-    //! cannot be null, so there is no empty state to default-construct
-    //! into.
-    expected() = BEMAN_EXPECTED_DELETE_MSG("expected<T&,E>: no default constructor; T& cannot be null");
+    // No default constructor is declared: there is no object for a default-constructed
+    // expected<T&, E> to refer to. The primary template constrains its default constructor on
+    // is_default_constructible_v<T>, which a reference never satisfies, and this is the same
+    // thing said by omission. A deleted default constructor would be a candidate for `{}`.
 
     // Copy constructor (trivial path). Unconstrained; see the primary
     // template's copy constructor for why.
@@ -3204,14 +3398,21 @@ class expected<T&, E> {
     constexpr expected(expected&& rhs) noexcept(std::is_nothrow_move_constructible_v<E>)
         requires(std::is_move_constructible_v<E> && !std::is_trivially_move_constructible_v<E>);
 
-    // Deleted: no in-place value constructor — T& cannot be constructed in-place
-    //! \remarks `expected<T&, E>` has no in-place value constructor: `T&`
-    //! cannot be constructed in-place. Pass a `U` convertible to `T&`
-    //! instead.
-    template <class... Args>
-    constexpr expected(std::in_place_t, Args&&...) =
-        BEMAN_EXPECTED_DELETE_MSG("expected<T&,E>: no in-place value constructor; T& cannot be constructed "
-                                  "in-place — pass a U convertible to T&");
+    // In-place constructor for the value, as optional<T&>(in_place_t, Arg&&): one argument, which
+    // T& binds to without a temporary. It is to the value what (unexpect, lvalue) is to a
+    // reference error, and it keeps expected<T, E>(in_place, x) well-formed in generic code when T
+    // is a reference. There is no storage, so there is no multi-argument or initializer_list form.
+    //! \constraints `is_constructible_v<T&, Arg>` is `true`, and
+    //! `reference_constructs_from_temporary_v<T&, Arg>` is `false`.
+    //! \effects Let `r` be the reference declared by `T&
+    //! r(std::forward<Arg>(arg));`. Initializes `val` with `addressof(r)`.
+    //! \ensures `has_value()` is `true`.
+    template <class Arg>
+        requires(std::is_constructible_v<T&, Arg> && !detail::reference_constructs_from_temporary_v<T&, Arg>)
+    constexpr explicit expected(std::in_place_t, Arg&& arg) : has_val_(true) {
+        T& r(std::forward<Arg>(arg));
+        val_ = std::addressof(r);
+    }
 
     // Value constructor — takes U that can bind to T&
     //! \seebelow explicit
@@ -3219,9 +3420,13 @@ class expected<T&, E> {
     //! a specialization of `unexpected`; `is_constructible_v<T&, U>` is
     //! `true`; and `reference_constructs_from_temporary_v<T&, U>` is
     //! `false`.
-    //! \effects Let `r` be the lvalue result of `T& r =
-    //! std::forward<U>(u);`. Initializes `val` with `addressof(r)`.
+    //! \effects Let `r` be the reference declared by `T&
+    //! r(std::forward<U>(u));`. Initializes `val` with `addressof(r)`.
     //! \ensures `has_value()` is `true`.
+    //! \remarks The expression inside `explicit` is equivalent to
+    //! `!is_convertible_v<U, T&>`. A constructor for which
+    //! `reference_constructs_from_temporary_v<T&, U>` is `true` — one that
+    //! would bind `T&` to a temporary — is defined as deleted.
     template <class U = T>
         requires(!std::is_same_v<std::remove_cvref_t<U>, std::in_place_t> &&
                  !std::is_same_v<std::remove_cvref_t<U>, expected<T&, E>> &&
@@ -3229,123 +3434,146 @@ class expected<T&, E> {
                  std::is_constructible_v<T&, U> && !detail::reference_constructs_from_temporary_v<T&, U>)
     constexpr explicit(!std::is_convertible_v<U, T&>) expected(U&& u) noexcept(std::is_nothrow_constructible_v<T&, U>)
         : has_val_(true) {
-        T& r = std::forward<U>(u);
+        T& r(std::forward<U>(u)); // direct-initialized: the conversion may be explicit
         val_ = std::addressof(r);
     }
 
-    // Deleted: binding a temporary to T& creates a dangling reference
-    //! \remarks A constructor for which
-    //! `reference_constructs_from_temporary_v<T&, U>` is `true` — one that
-    //! would bind `T&` to a temporary — is defined as deleted.
+    // Deleted: binding a temporary to T& creates a dangling reference. It has the constraints and
+    // the explicit-specifier of the constructor it stands for, whose \remarks represents it.
+    //! \merge
     template <class U>
-        requires(detail::reference_constructs_from_temporary_v<T&, U>)
-    constexpr expected(U&&) = BEMAN_EXPECTED_DELETE_MSG(
+        requires(!std::is_same_v<std::remove_cvref_t<U>, std::in_place_t> &&
+                 !std::is_same_v<std::remove_cvref_t<U>, expected<T&, E>> &&
+                 !detail::is_unexpected_specialization<std::remove_cvref_t<U>>::value &&
+                 std::is_constructible_v<T&, U> && detail::reference_constructs_from_temporary_v<T&, U>)
+    constexpr explicit(!std::is_convertible_v<U, T&>) expected(U&&) = BEMAN_EXPECTED_DELETE_MSG(
         "expected<T&,E>: argument would bind a temporary that dangles; pass an lvalue reference");
 
-    // Converting constructor from expected<U&, G> (copy) — value-E path
+    // Converting constructors from expected<U, G>, by the value category of the source, following
+    // optional<T&>: the full set of four overloads, each with a deleted twin, so that the value
+    // category of the source carries through to what it holds. T& binds to the value an lvalue
+    // source owns and to the object a source holding U& refers to at any value category, and never
+    // to the value an rvalue source owns. A reference E follows the same rule for the error.
     template <class U, class G>
-        requires(!std::is_reference_v<E> && std::is_constructible_v<T&, U&> && std::is_constructible_v<E, const G&> &&
-                 !detail::reference_constructs_from_temporary_v<T&, U&>)
-    constexpr explicit(!std::is_convertible_v<U&, T&> || !std::is_convertible_v<const G&, E>)
-        expected(const expected<U&, G>& rhs);
-
-    // Converting constructor from expected<U&, G> (move) — value-E path
-    template <class U, class G>
-        requires(!std::is_reference_v<E> && std::is_constructible_v<T&, U&> && std::is_constructible_v<E, G> &&
-                 !detail::reference_constructs_from_temporary_v<T&, U&>)
-    constexpr explicit(!std::is_convertible_v<U&, T&> || !std::is_convertible_v<G, E>) expected(expected<U&, G>&& rhs);
-
-    // Converting constructor from expected<U&, G&> (copy/move) — reference-E path: only accepts
-    // sources whose error type G is itself a reference convertible to E.
-    template <class U, class G>
-        requires(std::is_reference_v<E> && std::is_reference_v<G> && std::is_constructible_v<T&, U&> &&
-                 std::is_convertible_v<G, E> && !detail::reference_constructs_from_temporary_v<T&, U&>)
-    constexpr explicit(!std::is_convertible_v<U&, T&> || !std::is_convertible_v<G, E>)
-        expected(const expected<U&, G>& rhs);
+        requires(!std::is_void_v<U> && detail::expected_ref_convertible_from<T, E, U, G, U&, G&> &&
+                 !detail::expected_ref_conversion_dangles_v<T, E, U&, G&>)
+    constexpr explicit(!std::is_convertible_v<U&, T&> || !std::is_convertible_v<G&, E>) expected(expected<U, G>& rhs);
 
     template <class U, class G>
-        requires(std::is_reference_v<E> && std::is_reference_v<G> && std::is_constructible_v<T&, U&> &&
-                 std::is_convertible_v<G, E> && !detail::reference_constructs_from_temporary_v<T&, U&>)
-    constexpr explicit(!std::is_convertible_v<U&, T&> || !std::is_convertible_v<G, E>) expected(expected<U&, G>&& rhs);
+        requires(!std::is_void_v<U> && detail::expected_ref_convertible_from<T, E, U, G, const U&, const G&> &&
+                 !detail::expected_ref_conversion_dangles_v<T, E, const U&, const G&>)
+    constexpr explicit(!std::is_convertible_v<const U&, T&> || !std::is_convertible_v<const G&, E>)
+        expected(const expected<U, G>& rhs);
 
-    // Constructor from unexpected<G> const& / && — value-E path
+    template <class U, class G>
+        requires(!std::is_void_v<U> && detail::expected_ref_convertible_from<T, E, U, G, U, G> &&
+                 !detail::expected_ref_conversion_dangles_v<T, E, U, G>)
+    constexpr explicit(!std::is_convertible_v<U, T&> || !std::is_convertible_v<G, E>) expected(expected<U, G>&& rhs);
+
+    template <class U, class G>
+        requires(!std::is_void_v<U> && detail::expected_ref_convertible_from<T, E, U, G, const U, const G> &&
+                 !detail::expected_ref_conversion_dangles_v<T, E, const U, const G>)
+    constexpr explicit(!std::is_convertible_v<const U, T&> || !std::is_convertible_v<const G, E>)
+        expected(const expected<U, G>&& rhs);
+
+    // Deleted: the conversion is otherwise valid and would bind T&, or a reference E, to a
+    // temporary or to what an expiring source owns. Represented in wording by the overloads above.
+    //! \merge
+    template <class U, class G>
+        requires(!std::is_void_v<U> && detail::expected_ref_convertible_from<T, E, U, G, U&, G&> &&
+                 detail::expected_ref_conversion_dangles_v<T, E, U&, G&>)
+    constexpr explicit(!std::is_convertible_v<U&, T&> || !std::is_convertible_v<G&, E>)
+        expected(expected<U, G>&) = BEMAN_EXPECTED_DELETE_MSG(
+            "expected<T&,E>: the conversion would bind a reference to a temporary, or to a value or error "
+            "owned by an expiring expected");
+
+    //! \merge
+    template <class U, class G>
+        requires(!std::is_void_v<U> && detail::expected_ref_convertible_from<T, E, U, G, const U&, const G&> &&
+                 detail::expected_ref_conversion_dangles_v<T, E, const U&, const G&>)
+    constexpr explicit(!std::is_convertible_v<const U&, T&> || !std::is_convertible_v<const G&, E>)
+        expected(const expected<U, G>&) = BEMAN_EXPECTED_DELETE_MSG(
+            "expected<T&,E>: the conversion would bind a reference to a temporary, or to a value or error "
+            "owned by an expiring expected");
+
+    //! \merge
+    template <class U, class G>
+        requires(!std::is_void_v<U> && detail::expected_ref_convertible_from<T, E, U, G, U, G> &&
+                 detail::expected_ref_conversion_dangles_v<T, E, U, G>)
+    constexpr explicit(!std::is_convertible_v<U, T&> || !std::is_convertible_v<G, E>)
+        expected(expected<U, G>&&) = BEMAN_EXPECTED_DELETE_MSG(
+            "expected<T&,E>: the conversion would bind a reference to a temporary, or to a value or error "
+            "owned by an expiring expected");
+
+    //! \merge
+    template <class U, class G>
+        requires(!std::is_void_v<U> && detail::expected_ref_convertible_from<T, E, U, G, const U, const G> &&
+                 detail::expected_ref_conversion_dangles_v<T, E, const U, const G>)
+    constexpr explicit(!std::is_convertible_v<const U, T&> || !std::is_convertible_v<const G, E>)
+        expected(const expected<U, G>&&) = BEMAN_EXPECTED_DELETE_MSG(
+            "expected<T&,E>: the conversion would bind a reference to a temporary, or to a value or error "
+            "owned by an expiring expected");
+
+    // Constructors from unexpected<G>, by the value category of the source; see the primary
+    // template.
     template <class G>
-        requires(!std::is_reference_v<E> && std::is_constructible_v<E, const G&>)
-    constexpr explicit(!std::is_convertible_v<const G&, E>) expected(const unexpected<G>& e);
+        requires(std::is_constructible_v<E, const G&> && !detail::unexpect_dangles_v<E, const G&>)
+    constexpr explicit(!std::is_convertible_v<const G&, E>)
+        expected(const unexpected<G>& e) noexcept(std::is_reference_v<E> &&
+                                                  std::is_nothrow_constructible_v<E, const G&>);
 
     template <class G>
-        requires(!std::is_reference_v<E> && std::is_constructible_v<E, G>)
-    constexpr explicit(!std::is_convertible_v<G, E>) expected(unexpected<G>&& e);
-
-    // Constructor from unexpected<G> — reference-E path. Allowed only when G is itself a reference,
-    // i.e. the source unexpected holds a reference to an external object, so binding E& to e.error()
-    // cannot dangle regardless of the source's value category. No const_cast is needed.
-    template <class G>
-        requires(std::is_reference_v<E> && std::is_reference_v<G> && std::is_constructible_v<E, G> &&
-                 !detail::reference_constructs_from_temporary_v<E, G>)
-    constexpr explicit(!std::is_convertible_v<G, E>) expected(const unexpected<G>& e) noexcept;
+        requires(std::is_constructible_v<E, G> && !detail::unexpect_dangles_v<E, G>)
+    constexpr explicit(!std::is_convertible_v<G, E>)
+        expected(unexpected<G>&& e) noexcept(std::is_reference_v<E> && std::is_nothrow_constructible_v<E, G>);
 
     template <class G>
-        requires(std::is_reference_v<E> && std::is_reference_v<G> && std::is_constructible_v<E, G> &&
-                 !detail::reference_constructs_from_temporary_v<E, G>)
-    constexpr explicit(!std::is_convertible_v<G, E>) expected(unexpected<G>&& e) noexcept;
+        requires(std::is_reference_v<E> && std::is_constructible_v<E, G&> && !detail::unexpect_dangles_v<E, G&>)
+    constexpr explicit(!std::is_convertible_v<G&, E>)
+        expected(unexpected<G>& e) noexcept(std::is_nothrow_constructible_v<E, G&>);
 
-    // Deleted for reference E with value G: the referent lives inside the unexpected<G> object, so
-    // binding E& to it would dangle once a temporary source is destroyed. Use (unexpect, lvalue), or
-    // an unexpected<E&> holding an external object, instead.
-    //! \group ref-cvt-unexpected-ctor-deleted
-    //! \remarks When `E` is a reference type, an overload taking
-    //! `unexpected<G>` for a non-reference `G` is defined as deleted: the
-    //! referent would live inside the (possibly temporary) source
-    //! `unexpected<G>` object, and binding `E&` to it would dangle. Use an
-    //! `unexpected<E&>` holding an external object instead.
     template <class G>
-        requires(std::is_reference_v<E> && !std::is_reference_v<G>)
-    constexpr expected(const unexpected<G>&) = BEMAN_EXPECTED_DELETE_MSG(
-        "expected<T&,E&>: cannot construct from unexpected<value>; the value would dangle — use unexpected<E&>");
+        requires(std::is_reference_v<E> && std::is_constructible_v<E, const G> &&
+                 !detail::unexpect_dangles_v<E, const G>)
+    constexpr explicit(!std::is_convertible_v<const G, E>)
+        expected(const unexpected<G>&& e) noexcept(std::is_nothrow_constructible_v<E, const G>);
 
-    //! \also ref-cvt-unexpected-ctor-deleted
+    // Deleted: E would bind to a temporary, or to the error an expiring unexpected<G> owns.
+    //! \merge
     template <class G>
-        requires(std::is_reference_v<E> && !std::is_reference_v<G>)
-    constexpr expected(unexpected<G>&&) = BEMAN_EXPECTED_DELETE_MSG(
-        "expected<T&,E&>: cannot construct from unexpected<value>; the value would dangle — use unexpected<E&>");
+        requires(std::is_constructible_v<E, const G&> && detail::unexpect_dangles_v<E, const G&>)
+    constexpr explicit(!std::is_convertible_v<const G&, E>) expected(const unexpected<G>&) = BEMAN_EXPECTED_DELETE_MSG(
+        "expected<T&,E&>: the error reference would bind to a temporary; the construction would dangle");
 
-    // In-place constructor for error
+    //! \merge
+    template <class G>
+        requires(std::is_constructible_v<E, G> && detail::unexpect_dangles_v<E, G>)
+    constexpr explicit(!std::is_convertible_v<G, E>) expected(unexpected<G>&&) = BEMAN_EXPECTED_DELETE_MSG(
+        "expected<T&,E&>: the error reference would bind to the error of an expiring unexpected; use an "
+        "lvalue unexpected, an unexpected<E&>, or (unexpect, lvalue)");
+
+    //! \merge
+    template <class G>
+        requires(std::is_constructible_v<E, G&> && detail::unexpect_dangles_v<E, G&>)
+    constexpr explicit(!std::is_convertible_v<G&, E>) expected(unexpected<G>&) = BEMAN_EXPECTED_DELETE_MSG(
+        "expected<T&,E&>: the error reference would bind to a temporary; the construction would dangle");
+
+    //! \merge
+    template <class G>
+        requires(std::is_constructible_v<E, const G> && detail::unexpect_dangles_v<E, const G>)
+    constexpr explicit(!std::is_convertible_v<const G, E>) expected(const unexpected<G>&&) = BEMAN_EXPECTED_DELETE_MSG(
+        "expected<T&,E&>: the error reference would bind to the error of an expiring unexpected; use an "
+        "lvalue unexpected, an unexpected<E&>, or (unexpect, lvalue)");
+
+    // In-place constructor for error; see the primary template.
     template <class... Args>
         requires(std::is_constructible_v<E, Args...> && !detail::unexpect_dangles_v<E, Args...>)
     constexpr explicit expected(unexpect_t, Args&&... args);
-
-    // Deleted: single argument would bind E& to a temporary — dangling prevention
-    //! \group ref-unexpect-ctor-deleted
-    //! \remarks When `E` is a reference type, an overload with the same
-    //! parameter types is defined as deleted if the single argument would
-    //! bind `E&` to a temporary, or if it is otherwise not usable to
-    //! construct `E`.
-    template <class... Args>
-        requires(detail::unexpect_dangles_v<E, Args...>)
-    constexpr expected(unexpect_t, Args&&...) = BEMAN_EXPECTED_DELETE_MSG(
-        "expected<T&,E&>: unexpect argument would bind a temporary that dangles; pass an lvalue reference");
-
-    // Deleted catch-all: reference E, argument neither constructible nor a dangling case
-    //! \also ref-unexpect-ctor-deleted
-    template <class... Args>
-        requires(std::is_reference_v<E> && !std::is_constructible_v<E, Args...> &&
-                 !detail::unexpect_dangles_v<E, Args...>)
-    constexpr expected(unexpect_t, Args&&...) =
-        BEMAN_EXPECTED_DELETE_MSG("expected<T&,E&>: no viable conversion from the given argument(s) to E&");
 
     // In-place constructor for error with initializer_list
     template <class U, class... Args>
         requires(!std::is_reference_v<E> && std::is_constructible_v<E, std::initializer_list<U>&, Args...>)
     constexpr explicit expected(unexpect_t, std::initializer_list<U> il, Args&&... args);
-
-    //! \remarks An overload with the same parameter types is defined as
-    //! deleted when `E` is an lvalue reference type. An initializer list
-    //! cannot provide the required long-lived error referent.
-    template <class U, class... Args>
-        requires std::is_reference_v<E>
-    constexpr expected(unexpect_t, std::initializer_list<U>, Args&&...) = BEMAN_EXPECTED_DELETE_MSG(
-        "expected<T&,E&>: initializer-list error construction cannot bind a reference; pass an lvalue reference");
 
     // \ref{expected.ref.dtor}, destructor
 
@@ -3394,13 +3622,18 @@ class expected<T&, E> {
                  !(std::is_trivially_move_constructible_v<E> && std::is_trivially_move_assignable_v<E> &&
                    std::is_trivially_destructible_v<E>));
 
-    // Rebind reference from lvalue
+    // Rebind reference from lvalue. optional<T&> has no such overload: it converts the argument
+    // to an optional and copy-assigns, which costs nothing when the other alternative is empty.
+    // Here copy assignment requires E to be assignable, and rebinding the value must not, so the
+    // overload is declared, as the primary template declares its own. It accepts what that
+    // conversion would: an argument implicitly convertible to T&. An argument that would bind a
+    // temporary is not viable here, and reaches the deleted converting constructor instead.
     //! \constraints `remove_cvref_t<U>` is neither `expected` nor a
-    //! specialization of `unexpected`, `is_constructible_v<T&, U>` is
+    //! specialization of `unexpected`, `is_convertible_v<U, T&>` is
     //! `true`, and `reference_constructs_from_temporary_v<T&, U>` is
     //! `false`.
-    //! \effects Let `r` be the lvalue result of `T& r =
-    //! std::forward<U>(u);`. If `has_value()` is `true`, assigns
+    //! \effects Let `r` be the reference declared by `T&
+    //! r(std::forward<U>(u));`. If `has_value()` is `true`, assigns
     //! `addressof(r)` to `val`. Otherwise, destroys `unex`, initializes
     //! `val` with `addressof(r)`, and sets `has_val` to `true`; if binding
     //! `r` throws, `*this` is left unchanged.
@@ -3408,17 +3641,14 @@ class expected<T&, E> {
     template <class U = T>
         requires(!std::is_same_v<std::remove_cvref_t<U>, expected<T&, E>> &&
                  !detail::is_unexpected_specialization<std::remove_cvref_t<U>>::value &&
-                 std::is_constructible_v<T&, U> && !detail::reference_constructs_from_temporary_v<T&, U>)
+                 std::is_convertible_v<U, T&> && !detail::reference_constructs_from_temporary_v<T&, U>)
     constexpr expected& operator=(U&& u) {
-        if (has_val_) {
-            T& r = std::forward<U>(u);
-            val_ = std::addressof(r);
-        } else {
-            T& r = std::forward<U>(u); // bind first: if it throws, the error state is left intact
+        T& r(std::forward<U>(u)); // bind first: if it throws, *this is unchanged
+        if (!has_val_) {
             std::destroy_at(std::addressof(unex_));
-            val_     = std::addressof(r);
             has_val_ = true;
         }
+        val_ = std::addressof(r);
         return *this;
     }
 
@@ -3431,32 +3661,57 @@ class expected<T&, E> {
         requires(!std::is_reference_v<E> && std::is_constructible_v<E, G> && std::is_assignable_v<E&, G>)
     constexpr expected& operator=(unexpected<G>&& e);
 
-    // Rebinding assignment for reference E from reference G — binds unex_ to the external referent.
+    // Rebinding assignment from unexpected<G> for a reference E; see the primary template.
     template <class G>
-        requires(std::is_reference_v<E> && std::is_reference_v<G> && std::is_constructible_v<E, G> &&
-                 !detail::reference_constructs_from_temporary_v<E, G>)
-    constexpr expected& operator=(const unexpected<G>& e);
+        requires(std::is_reference_v<E> && std::is_convertible_v<const G&, E> &&
+                 !detail::reference_constructs_from_temporary_v<E, const G&>)
+    constexpr expected& operator=(const unexpected<G>& e) noexcept(std::is_nothrow_constructible_v<E, const G&>);
 
     template <class G>
-        requires(std::is_reference_v<E> && std::is_reference_v<G> && std::is_constructible_v<E, G> &&
+        requires(std::is_reference_v<E> && std::is_convertible_v<G, E> &&
                  !detail::reference_constructs_from_temporary_v<E, G>)
-    constexpr expected& operator=(unexpected<G>&& e);
+    constexpr expected& operator=(unexpected<G>&& e) noexcept(std::is_nothrow_constructible_v<E, G>);
 
-    // Deleted for reference E with value G: would rebind E& to unexpected<G>'s temporary storage.
-    //! \group ref-cvt-unexpected-assign-deleted
-    //! \remarks When `E` is a reference type, an overload taking
-    //! `unexpected<G>` for a non-reference `G` is defined as deleted: it
-    //! would rebind `unex` to `unexpected<G>`'s temporary storage.
     template <class G>
-        requires(std::is_reference_v<E> && !std::is_reference_v<G>)
+        requires(std::is_reference_v<E> && std::is_convertible_v<G&, E> &&
+                 !detail::reference_constructs_from_temporary_v<E, G&>)
+    constexpr expected& operator=(unexpected<G>& e) noexcept(std::is_nothrow_constructible_v<E, G&>);
+
+    template <class G>
+        requires(std::is_reference_v<E> && std::is_convertible_v<const G, E> &&
+                 !detail::reference_constructs_from_temporary_v<E, const G>)
+    constexpr expected& operator=(const unexpected<G>&& e) noexcept(std::is_nothrow_constructible_v<E, const G>);
+
+    // Deleted: E would bind to a temporary, or to the error an expiring unexpected<G> owns.
+    //! \merge
+    template <class G>
+        requires(std::is_reference_v<E> && std::is_constructible_v<E, const G&> &&
+                 detail::reference_constructs_from_temporary_v<E, const G&>)
     constexpr expected& operator=(const unexpected<G>&) = BEMAN_EXPECTED_DELETE_MSG(
-        "expected<T&,E&>: cannot assign from unexpected<value>; the value would dangle — use unexpected<E&>");
+        "expected<T&,E&>: the error reference would bind to a temporary; the assignment would dangle");
 
-    //! \also ref-cvt-unexpected-assign-deleted
+    //! \merge
     template <class G>
-        requires(std::is_reference_v<E> && !std::is_reference_v<G>)
+        requires(std::is_reference_v<E> && std::is_constructible_v<E, G> &&
+                 detail::reference_constructs_from_temporary_v<E, G>)
     constexpr expected& operator=(unexpected<G>&&) = BEMAN_EXPECTED_DELETE_MSG(
-        "expected<T&,E&>: cannot assign from unexpected<value>; the value would dangle — use unexpected<E&>");
+        "expected<T&,E&>: the error reference would bind to the error of an expiring unexpected; use an "
+        "lvalue unexpected or an unexpected<E&>");
+
+    //! \merge
+    template <class G>
+        requires(std::is_reference_v<E> && std::is_constructible_v<E, G&> &&
+                 detail::reference_constructs_from_temporary_v<E, G&>)
+    constexpr expected& operator=(unexpected<G>&) = BEMAN_EXPECTED_DELETE_MSG(
+        "expected<T&,E&>: the error reference would bind to a temporary; the assignment would dangle");
+
+    //! \merge
+    template <class G>
+        requires(std::is_reference_v<E> && std::is_constructible_v<E, const G> &&
+                 detail::reference_constructs_from_temporary_v<E, const G>)
+    constexpr expected& operator=(const unexpected<G>&&) = BEMAN_EXPECTED_DELETE_MSG(
+        "expected<T&,E&>: the error reference would bind to the error of an expiring unexpected; use an "
+        "lvalue unexpected or an unexpected<E&>");
 
     // emplace — rebind the reference
     template <class U = T>
@@ -3647,20 +3902,37 @@ constexpr expected<T&, E>::expected(expected&& rhs) noexcept(std::is_nothrow_mov
 
 //! \seebelow explicit
 //! \group ref-cvt-copy-ctor
-//! \constraints `is_constructible_v<T&, U&>` is `true`;
-//! `reference_constructs_from_temporary_v<T&, U&>` is `false`; and
-//! `is_constructible_v<E, const G&>` is `true`.
-//! \effects If `rhs.has_value()` is `true`, initializes `val` with
-//! `addressof(*rhs)`, so that `*this` refers to the object referred to by
-//! `rhs`; otherwise, initializes `unex` with the error of `rhs`. No object
-//! referred to by `rhs` is moved from.
+//! Let `UF` be `U&` for the first overload, `const U&` for the second, `U`
+//! for the third, and `const U` for the fourth. Let `GF` be `G&`, `const
+//! G&`, `G`, and `const G` for the same overloads.
+//! \constraints `is_void_v<U>` is `false`; and `is_same_v<remove_cv_t<T>,
+//! expected<U, G>>` is `false`; and `is_same_v<expected, expected<U, G>>` is
+//! `false`; and `is_constructible_v<T&, UF>` is `true`; and
+//! `is_constructible_v<E, GF>` is `true`; and
+//! `reference_constructs_from_temporary_v<T&, UF>` is `false`; and
+//! `reference_constructs_from_temporary_v<E, GF>` is `false`.
+//! \effects If `rhs.has_value()` is `true`, let `r` be the reference
+//! declared by `T& r(std::forward<UF>(*rhs));`, and initializes `val` with
+//! `addressof(r)`. Otherwise, direct-non-list-initializes `unex` with
+//! `std::forward<GF>(rhs.error())`. No object referred to by `rhs` is moved
+//! from.
+//! \ensures `rhs.has_value()` is unchanged; `rhs.has_value() ==
+//! this->has_value()` is `true`.
+//! \throws Any exception thrown by the initialization of `r` or `unex`.
+//! \remarks The expression inside `explicit` is equivalent to
+//! `!is_convertible_v<UF, T&> || !is_convertible_v<GF, E>`. An overload that
+//! meets these constraints except that
+//! `reference_constructs_from_temporary_v<T&, UF>` is `true` or
+//! `reference_constructs_from_temporary_v<E, GF>` is `true` is defined as
+//! deleted: a reference would bind to a temporary, or to a value or an error
+//! owned by a source that is about to be destroyed.
 template <class T, class E>
 template <class U, class G>
-    requires(!std::is_reference_v<E> && std::is_constructible_v<T&, U&> && std::is_constructible_v<E, const G&> &&
-             !detail::reference_constructs_from_temporary_v<T&, U&>)
-constexpr expected<T&, E>::expected(const expected<U&, G>& rhs) : has_val_(rhs.has_value()) {
+    requires(!std::is_void_v<U> && detail::expected_ref_convertible_from<T, E, U, G, U&, G&> &&
+             !detail::expected_ref_conversion_dangles_v<T, E, U&, G&>)
+constexpr expected<T&, E>::expected(expected<U, G>& rhs) : has_val_(rhs.has_value()) {
     if (has_val_) {
-        T& r = *rhs;
+        T& r(*rhs);
         val_ = std::addressof(r);
     } else {
         std::construct_at(std::addressof(unex_), rhs.error());
@@ -3671,11 +3943,26 @@ constexpr expected<T&, E>::expected(const expected<U&, G>& rhs) : has_val_(rhs.h
 //! \also ref-cvt-copy-ctor
 template <class T, class E>
 template <class U, class G>
-    requires(!std::is_reference_v<E> && std::is_constructible_v<T&, U&> && std::is_constructible_v<E, G> &&
-             !detail::reference_constructs_from_temporary_v<T&, U&>)
-constexpr expected<T&, E>::expected(expected<U&, G>&& rhs) : has_val_(rhs.has_value()) {
+    requires(!std::is_void_v<U> && detail::expected_ref_convertible_from<T, E, U, G, const U&, const G&> &&
+             !detail::expected_ref_conversion_dangles_v<T, E, const U&, const G&>)
+constexpr expected<T&, E>::expected(const expected<U, G>& rhs) : has_val_(rhs.has_value()) {
     if (has_val_) {
-        T& r = *rhs;
+        T& r(*rhs);
+        val_ = std::addressof(r);
+    } else {
+        std::construct_at(std::addressof(unex_), rhs.error());
+    }
+}
+
+//! \seebelow explicit
+//! \also ref-cvt-copy-ctor
+template <class T, class E>
+template <class U, class G>
+    requires(!std::is_void_v<U> && detail::expected_ref_convertible_from<T, E, U, G, U, G> &&
+             !detail::expected_ref_conversion_dangles_v<T, E, U, G>)
+constexpr expected<T&, E>::expected(expected<U, G>&& rhs) : has_val_(rhs.has_value()) {
+    if (has_val_) {
+        T& r(*std::move(rhs));
         val_ = std::addressof(r);
     } else {
         std::construct_at(std::addressof(unex_), std::move(rhs).error());
@@ -3683,94 +3970,77 @@ constexpr expected<T&, E>::expected(expected<U&, G>&& rhs) : has_val_(rhs.has_va
 }
 
 //! \seebelow explicit
-//! \group ref-cvt-copy-ctor-ref
-//! \constraints `is_constructible_v<T&, U&>` is `true`;
-//! `reference_constructs_from_temporary_v<T&, U&>` is `false`; `G` is a
-//! reference type; and `is_convertible_v<G, E>` is `true`.
-//! \effects If `rhs.has_value()` is `true`, initializes `val` with
-//! `addressof(*rhs)`, so that `*this` refers to the object referred to by
-//! `rhs`; otherwise, initializes `unex` with the error of `rhs`. No object
-//! referred to by `rhs` is moved from.
-//! \remarks Unlike the value-`E` overload above, this overload
-//! participates in overload resolution only when `E` and `G` are both
-//! reference types, so the referenced error object is never copied.
+//! \also ref-cvt-copy-ctor
 template <class T, class E>
 template <class U, class G>
-    requires(std::is_reference_v<E> && std::is_reference_v<G> && std::is_constructible_v<T&, U&> &&
-             std::is_convertible_v<G, E> && !detail::reference_constructs_from_temporary_v<T&, U&>)
-constexpr expected<T&, E>::expected(const expected<U&, G>& rhs) : has_val_(rhs.has_value()) {
+    requires(!std::is_void_v<U> && detail::expected_ref_convertible_from<T, E, U, G, const U, const G> &&
+             !detail::expected_ref_conversion_dangles_v<T, E, const U, const G>)
+constexpr expected<T&, E>::expected(const expected<U, G>&& rhs) : has_val_(rhs.has_value()) {
     if (has_val_) {
-        T& r = *rhs;
+        T& r(*std::move(rhs));
         val_ = std::addressof(r);
     } else {
-        std::construct_at(std::addressof(unex_), rhs.error());
+        std::construct_at(std::addressof(unex_), std::move(rhs).error());
     }
 }
 
-//! \seebelow explicit
-//! \also ref-cvt-copy-ctor-ref
-template <class T, class E>
-template <class U, class G>
-    requires(std::is_reference_v<E> && std::is_reference_v<G> && std::is_constructible_v<T&, U&> &&
-             std::is_convertible_v<G, E> && !detail::reference_constructs_from_temporary_v<T&, U&>)
-constexpr expected<T&, E>::expected(expected<U&, G>&& rhs) : has_val_(rhs.has_value()) {
-    if (has_val_) {
-        T& r = *rhs;
-        val_ = std::addressof(r);
-    } else {
-        std::construct_at(std::addressof(unex_), rhs.error());
-    }
-}
-
-//! \seebelow explicit
+//! \omit noexcept
 //! \group ref-cvt-unexpected-ctor
-//! \constraints `is_constructible_v<E, const G&>` is `true`.
-//! \effects Initializes `unex` with the error of `e`.
+//! Let `GF` be `const G&` for the first overload, `G` for the second, `G&`
+//! for the third, and `const G` for the fourth.
+//! \constraints `is_constructible_v<E, GF>` is `true`; and
+//! `reference_constructs_from_temporary_v<E, GF>` is `false`; and, for the
+//! third and fourth overloads, `is_reference_v<E>` is `true`.
+//! \effects Direct-non-list-initializes `unex` with
+//! `std::forward<GF>(e.error())`.
 //! \ensures `has_value()` is `false`.
+//! \throws Any exception thrown by the initialization of `unex`.
+//! \remarks An overload for which
+//! `reference_constructs_from_temporary_v<E, GF>` is `true` is defined as
+//! deleted.
 template <class T, class E>
 template <class G>
-    requires(!std::is_reference_v<E> && std::is_constructible_v<E, const G&>)
-constexpr expected<T&, E>::expected(const unexpected<G>& e) : has_val_(false) {
+    requires(std::is_constructible_v<E, const G&> && !detail::unexpect_dangles_v<E, const G&>)
+constexpr expected<T&, E>::expected(const unexpected<G>& e) noexcept(std::is_reference_v<E> &&
+                                                                     std::is_nothrow_constructible_v<E, const G&>)
+    : has_val_(false) {
     std::construct_at(std::addressof(unex_), e.error());
 }
 
-//! \seebelow explicit
+//! \omit noexcept
 //! \also ref-cvt-unexpected-ctor
 template <class T, class E>
 template <class G>
-    requires(!std::is_reference_v<E> && std::is_constructible_v<E, G>)
-constexpr expected<T&, E>::expected(unexpected<G>&& e) : has_val_(false) {
+    requires(std::is_constructible_v<E, G> && !detail::unexpect_dangles_v<E, G>)
+constexpr expected<T&, E>::expected(unexpected<G>&& e) noexcept(std::is_reference_v<E> &&
+                                                                std::is_nothrow_constructible_v<E, G>)
+    : has_val_(false) {
     std::construct_at(std::addressof(unex_), std::move(e).error());
 }
 
-//! \seebelow explicit
-//! \group ref-cvt-unexpected-ctor-ref
-//! \constraints `is_reference_v<G>` is `true`; `is_constructible_v<E, G>`
-//! is `true`; and `reference_constructs_from_temporary_v<E, G>` is
+//! \omit noexcept
+//! \also ref-cvt-unexpected-ctor
+template <class T, class E>
+template <class G>
+    requires(std::is_reference_v<E> && std::is_constructible_v<E, G&> && !detail::unexpect_dangles_v<E, G&>)
+constexpr expected<T&, E>::expected(unexpected<G>& e) noexcept(std::is_nothrow_constructible_v<E, G&>)
+    : has_val_(false) {
+    std::construct_at(std::addressof(unex_), e.error());
+}
+
+//! \omit noexcept
+//! \also ref-cvt-unexpected-ctor
+template <class T, class E>
+template <class G>
+    requires(std::is_reference_v<E> && std::is_constructible_v<E, const G> && !detail::unexpect_dangles_v<E, const G>)
+constexpr expected<T&, E>::expected(const unexpected<G>&& e) noexcept(std::is_nothrow_constructible_v<E, const G>)
+    : has_val_(false) {
+    std::construct_at(std::addressof(unex_), std::move(e).error());
+}
+
+//! \constraints `is_constructible_v<E, Args...>` is `true`; and, if `E` is
+//! a reference type, `reference_constructs_from_temporary_v<E, Args...>` is
 //! `false`.
-//! \effects Initializes `unex` with the error of `e`.
-//! \ensures `has_value()` is `false`.
-//! \remarks This constructor never throws: the referent is bound, not
-//! copied.
-template <class T, class E>
-template <class G>
-    requires(std::is_reference_v<E> && std::is_reference_v<G> && std::is_constructible_v<E, G> &&
-             !detail::reference_constructs_from_temporary_v<E, G>)
-constexpr expected<T&, E>::expected(const unexpected<G>& e) noexcept : has_val_(false) {
-    std::construct_at(std::addressof(unex_), e.error());
-}
-
-//! \seebelow explicit
-//! \also ref-cvt-unexpected-ctor-ref
-template <class T, class E>
-template <class G>
-    requires(std::is_reference_v<E> && std::is_reference_v<G> && std::is_constructible_v<E, G> &&
-             !detail::reference_constructs_from_temporary_v<E, G>)
-constexpr expected<T&, E>::expected(unexpected<G>&& e) noexcept : has_val_(false) {
-    std::construct_at(std::addressof(unex_), e.error());
-}
-
-//! \constraints `is_constructible_v<E, Args...>` is `true`.
 //! \effects Direct-non-list-initializes `unex` with `in_place` and
 //! `std::forward<Args>(args)...`.
 //! \ensures `has_value()` is `false`.
@@ -3786,9 +4056,6 @@ constexpr expected<T&, E>::expected(unexpect_t, Args&&... args) : has_val_(false
 //! \effects Direct-non-list-initializes `unex` with `in_place`, `il`, and
 //! `std::forward<Args>(args)...`.
 //! \ensures `has_value()` is `false`.
-//! \remarks An overload with the same parameter types is defined as
-//! deleted when `E` is an lvalue reference type. An initializer list
-//! cannot provide the required long-lived error referent.
 template <class T, class E>
 template <class U, class... Args>
     requires(!std::is_reference_v<E> && std::is_constructible_v<E, std::initializer_list<U>&, Args...>)
@@ -3914,25 +4181,32 @@ constexpr expected<T&, E>& expected<T&, E>::operator=(unexpected<G>&& e) {
     return *this;
 }
 
-// Rebinding assignment for reference E from reference G. val_ is a T* (trivially destructible),
-// so no destroy is needed; repoint unex_ via construct_at (not `unex_.error() = ...`).
+// Rebinding assignment from unexpected<G> for a reference E; see the primary template. val_ is a
+// T*, which needs no destruction.
 //! \group ref-cvt-unexpected-assign-ref
-//! \constraints `is_reference_v<G>` is `true`; `is_constructible_v<E, G>`
-//! is `true`; and `reference_constructs_from_temporary_v<E, G>` is
+//! Let `GF` be `const G&` for the first overload, `G` for the second, `G&`
+//! for the third, and `const G` for the fourth.
+//! \constraints `is_reference_v<E>` is `true`; and `is_convertible_v<GF,
+//! E>` is `true`; and `reference_constructs_from_temporary_v<E, GF>` is
 //! `false`.
-//! \effects Makes `*this` hold the error of `e`, reinitializing `unex`
-//! from `e` rather than assigning through it. `unex.error()` thereafter
-//! refers to the same object as `e.error()`; the previously referenced
-//! object, if any, is not modified.
+//! \effects Binds a reference `r` of type `E` to
+//! `std::forward<GF>(e.error())`, makes `unex` refer to the object `r`
+//! refers to, and sets `has_val` to `false`. The object `unex` previously
+//! referred to, if any, is not modified. If binding `r` exits via an
+//! exception, `*this` is unchanged.
+//! \ensures `has_value()` is `false`.
 //! \returns `*this`.
-//! \remarks This operator never throws: the referent is bound, not
-//! copied.
+//! \remarks An overload for which
+//! `reference_constructs_from_temporary_v<E, GF>` is `true` is defined as
+//! deleted.
 template <class T, class E>
 template <class G>
-    requires(std::is_reference_v<E> && std::is_reference_v<G> && std::is_constructible_v<E, G> &&
-             !detail::reference_constructs_from_temporary_v<E, G>)
-constexpr expected<T&, E>& expected<T&, E>::operator=(const unexpected<G>& e) {
-    std::construct_at(std::addressof(unex_), e.error());
+    requires(std::is_reference_v<E> && std::is_convertible_v<const G&, E> &&
+             !detail::reference_constructs_from_temporary_v<E, const G&>)
+constexpr expected<T&, E>&
+expected<T&, E>::operator=(const unexpected<G>& e) noexcept(std::is_nothrow_constructible_v<E, const G&>) {
+    unexpected<E> bound(std::in_place, e.error());
+    std::construct_at(std::addressof(unex_), bound);
     has_val_ = false;
     return *this;
 }
@@ -3940,10 +4214,38 @@ constexpr expected<T&, E>& expected<T&, E>::operator=(const unexpected<G>& e) {
 //! \also ref-cvt-unexpected-assign-ref
 template <class T, class E>
 template <class G>
-    requires(std::is_reference_v<E> && std::is_reference_v<G> && std::is_constructible_v<E, G> &&
+    requires(std::is_reference_v<E> && std::is_convertible_v<G, E> &&
              !detail::reference_constructs_from_temporary_v<E, G>)
-constexpr expected<T&, E>& expected<T&, E>::operator=(unexpected<G>&& e) {
-    std::construct_at(std::addressof(unex_), e.error());
+constexpr expected<T&, E>&
+expected<T&, E>::operator=(unexpected<G>&& e) noexcept(std::is_nothrow_constructible_v<E, G>) {
+    unexpected<E> bound(std::in_place, std::move(e).error());
+    std::construct_at(std::addressof(unex_), bound);
+    has_val_ = false;
+    return *this;
+}
+
+//! \also ref-cvt-unexpected-assign-ref
+template <class T, class E>
+template <class G>
+    requires(std::is_reference_v<E> && std::is_convertible_v<G&, E> &&
+             !detail::reference_constructs_from_temporary_v<E, G&>)
+constexpr expected<T&, E>&
+expected<T&, E>::operator=(unexpected<G>& e) noexcept(std::is_nothrow_constructible_v<E, G&>) {
+    unexpected<E> bound(std::in_place, e.error());
+    std::construct_at(std::addressof(unex_), bound);
+    has_val_ = false;
+    return *this;
+}
+
+//! \also ref-cvt-unexpected-assign-ref
+template <class T, class E>
+template <class G>
+    requires(std::is_reference_v<E> && std::is_convertible_v<const G, E> &&
+             !detail::reference_constructs_from_temporary_v<E, const G>)
+constexpr expected<T&, E>&
+expected<T&, E>::operator=(const unexpected<G>&& e) noexcept(std::is_nothrow_constructible_v<E, const G>) {
+    unexpected<E> bound(std::in_place, std::move(e).error());
+    std::construct_at(std::addressof(unex_), bound);
     has_val_ = false;
     return *this;
 }
@@ -3959,7 +4261,7 @@ template <class T, class E>
 template <class U>
     requires(std::is_constructible_v<T&, U> && !detail::reference_constructs_from_temporary_v<T&, U>)
 constexpr T& expected<T&, E>::emplace(U&& u) noexcept(std::is_nothrow_constructible_v<T&, U>) {
-    T& r = std::forward<U>(u); // bind first: if it throws, the current state is left intact
+    T& r(std::forward<U>(u)); // bind first: if it throws, the current state is left intact
     if (!has_val_) {
         std::destroy_at(std::addressof(unex_));
         has_val_ = true;

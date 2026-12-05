@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-// NEGATIVE: expected<int&, int> now matches the reference specialization which has no default ctor
-// EXPECT: "no default constructor|use of deleted function|call to deleted|attempting to reference"
+// NEGATIVE: expected<int&, int> matches the reference specialization, which declares no default
+// constructor
+// EXPECT: "no matching function|no matching constructor|no overloaded function could convert"
 #include <beman/expected/expected.hpp>
 
 beman::expected::expected<int&, int> e; // must not compile

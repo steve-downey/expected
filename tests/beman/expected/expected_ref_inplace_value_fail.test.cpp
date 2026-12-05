@@ -1,9 +1,10 @@
 // tests/beman/expected/expected_ref_inplace_value_fail.cpp           -*-C++-*-
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-// NEGATIVE: expected<T&, E> has no in_place_t value constructor
-// EXPECT: "no in_place value constructor|use of deleted function|call to deleted|attempting to reference"
+// NEGATIVE: expected<T&, E>(in_place, arg) takes one argument that T& binds to without a
+// temporary. It is constrained, as optional<T&>(in_place_t, Arg&&) is, and has no deleted
+// counterpart, so a temporary finds no constructor.
+// EXPECT: "no matching function|no matching constructor|no overloaded function could convert"
 #include <beman/expected/expected.hpp>
 void test() {
-    int                                  x = 5;
-    beman::expected::expected<int&, int> e(std::in_place, x); // must not compile
+    beman::expected::expected<const int&, int> e(std::in_place, 42); // must not compile
 }

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 // NEGATIVE: cannot bind const lvalue to non-const E&
-// EXPECT: "cannot bind to non-const E&|use of deleted function|call to deleted|attempting to reference"
+// EXPECT: "no matching function|no matching constructor|no overloaded function could convert"
 #include <beman/expected/expected.hpp>
 void test() {
     const int                             err = 5;
