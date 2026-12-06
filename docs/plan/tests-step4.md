@@ -8,8 +8,9 @@
 
 ## Testing Strategy
 
-Catch2. Include header twice. This step tests the partial specialization
-`expected<T, E> requires is_void_v<T>` (i.e., `expected<void, E>`).
+Catch2.
+Include header twice.
+This step tests the partial specialization `expected<T, E> requires is_void_v<T>` (i.e., `expected<void, E>`).
 
 Key differences from the primary template that need targeted tests:
 - No value storage, no `operator->`, no `value_or`
@@ -23,12 +24,9 @@ Key differences from the primary template that need targeted tests:
 
 ## Ill-Formed Instantiations [expected.void.general] para 2
 
-> A program that instantiates the definition of the template expected<T, E>
-> with a type for the E parameter that is not a valid template argument for
-> unexpected is ill-formed.
+> A program that instantiates the definition of the template expected<T, E> with a type for the E parameter that is not a valid template argument for unexpected is ill-formed.
 
-Same E constraints as primary template: E must not be a reference, array,
-`unexpected<X>` specialization, or cv-qualified.
+Same E constraints as primary template: E must not be a reference, array, `unexpected<X>` specialization, or cv-qualified.
 
 ```cpp
 // These should all be caught by static_assert in the implementation:

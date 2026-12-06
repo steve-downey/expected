@@ -8,9 +8,8 @@
 
 ## Goal
 
-Add `static_assert` checks for all standard *Mandates* that are currently
-missing. Mandates are unconditional compile-time requirements — they
-produce hard errors with clear diagnostics, not SFINAE.
+Add `static_assert` checks for all standard *Mandates* that are currently missing.
+Mandates are unconditional compile-time requirements — they produce hard errors with clear diagnostics, not SFINAE.
 
 These are audit items 17-22.
 
@@ -102,8 +101,7 @@ if constexpr (!std::is_void_v<U>) {
 }
 ```
 
-The "well-formed declaration" Mandates (`U u(invoke(...))`) will naturally
-produce a diagnostic if violated, so an explicit static_assert is optional.
+The "well-formed declaration" Mandates (`U u(invoke(...))`) will naturally produce a diagnostic if violated, so an explicit static_assert is optional.
 
 ### 7. transform_error() Mandates — both primary and void
 
@@ -120,15 +118,11 @@ static_assert(!detail::is_unexpected_specialization<G>::value,
 
 ## Tests
 
-Add to a new file `tests/beman/expected/expected_mandates.test.cpp`
-(beman-only target):
+Add to a new file `tests/beman/expected/expected_mandates.test.cpp` (beman-only target):
 
-- Verify `static_assert` fires for `expected<unexpected<int>, int>` (T is
-  unexpected specialization) — this is a negative compile test
-  (`expected_unexpected_value_type_fail.cpp`)
+- Verify `static_assert` fires for `expected<unexpected<int>, int>` (T is unexpected specialization) — this is a negative compile test (`expected_unexpected_value_type_fail.cpp`)
 
-Existing tests already exercise value_or/error_or/transform/transform_error
-with valid types, so they verify the static_asserts don't fire for good inputs.
+Existing tests already exercise value_or/error_or/transform/transform_error with valid types, so they verify the static_asserts don't fire for good inputs.
 
 ## Verification
 

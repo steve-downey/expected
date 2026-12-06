@@ -8,8 +8,8 @@
 ## Testing Strategy
 
 Same framework as Step 1: Catch2, include header twice for idempotence.
-`bad_expected_access` has no Constraints or Hardened preconditions — only
-Effects and Returns. There are no negative compile tests for this step.
+`bad_expected_access` has no Constraints or Hardened preconditions — only Effects and Returns.
+There are no negative compile tests for this step.
 
 ---
 
@@ -144,14 +144,13 @@ TEST_CASE("bad_expected_access<void>: what() non-null", "[bad_expected_access]")
 
 ## Return value conventions
 
-The standard says `what()` returns "an implementation-defined ntbs". The de
-facto convention (libstdc++, libc++) is `"bad expected access"`. It is valid
-to test `std::string_view(ex.what()).contains("bad")` but not mandatory.
+The standard says `what()` returns "an implementation-defined ntbs".
+The de facto convention (libstdc++, libc++) is `"bad expected access"`.
+It is valid to test `std::string_view(ex.what()).contains("bad")` but not mandatory.
 
 ---
 
 ## No negative compile tests
 
 `bad_expected_access` has no Constraints or Mandates on its API surface.
-The only type requirement on E is that it be Cpp17Destructible, which is
-handled at the `expected` template level, not here.
+The only type requirement on E is that it be Cpp17Destructible, which is handled at the `expected` template level, not here.

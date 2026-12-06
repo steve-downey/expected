@@ -8,14 +8,13 @@
 
 ## Goal
 
-Implement the partial specialization `expected<T, E> requires is_void_v<T>` per
-[expected.void]. This handles the case where there is no value — only success
-(void) or error.
+Implement the partial specialization `expected<T, E> requires is_void_v<T>` per [expected.void].
+This handles the case where there is no value — only success (void) or error.
 
 ## Context for Executing Agent
 
-The specification is in `include/beman/expected/expected.hpp` lines 156-249 as
-comments. This specialization differs from the primary template:
+The specification is in `include/beman/expected/expected.hpp` lines 156-249 as comments.
+This specialization differs from the primary template:
 
 - No value storage, no `operator->`, no `value_or()`
 - `operator*()` returns void
@@ -60,8 +59,7 @@ When `has_val_` is true, the union member is not active (void state).
 
 ## Deliverables
 
-1. **`include/beman/expected/expected.hpp`** — add the void specialization
-   after the primary template
+1. **`include/beman/expected/expected.hpp`** — add the void specialization after the primary template
 
 2. **New test file: `tests/beman/expected/expected_void.test.cpp`** — tests:
    - Default construction (has_value() == true)
@@ -76,8 +74,7 @@ When `has_val_` is true, the union member is not active (void state).
    - `value()` — no-op when has value, throws when no value
    - `error()` — all ref-qualified overloads
    - `error_or()`
-   - Equality: `expected<void,E> == expected<void,E2>`,
-     `expected<void,E> == unexpected<E2>`
+   - Equality: `expected<void,E> == expected<void,E2>`, `expected<void,E> == unexpected<E2>`
 
 3. **Update `tests/beman/expected/CMakeLists.txt`** — add new test file
 
@@ -108,5 +105,4 @@ make lint
 
 ## Handoff to Step 5
 
-Step 4 done, next read `docs/plan/step5-expected-primary-monadic.md` or
-`docs/plan/step6-expected-void-monadic.md` depending on which is next.
+Step 4 done, next read `docs/plan/step5-expected-primary-monadic.md` or `docs/plan/step6-expected-void-monadic.md` depending on which is next.

@@ -1,7 +1,7 @@
 # Instructions for Fix Steps
 
-These instructions are given to a clean Sonnet instance at the start of
-each fix step. The instance has no prior context.
+These instructions are given to a clean Sonnet instance at the start of each fix step.
+The instance has no prior context.
 
 ---
 
@@ -23,8 +23,7 @@ Then:
 5. Run `make lint` — all linters must pass (ignore pre-existing beman-tidy crash).
 6. Merge (--no-ff) the step branch into `expected-over-references`.
 7. Update `docs/conformance-fixes/index.md` checklist to mark the step done.
-8. Write a new `docs/plan/handoff-next.md` describing the post-fix state and
-   what a fresh instance needs to know for the next step.
+8. Write a new `docs/plan/handoff-next.md` describing the post-fix state and what a fresh instance needs to know for the next step.
 
-Do not merge to `main`. The feature branch `expected-over-references` accumulates
-all work and will be merged to `main` when all steps complete.
+Do not merge to `main`.
+The feature branch `expected-over-references` accumulates all work and will be merged to `main` when all steps complete.
