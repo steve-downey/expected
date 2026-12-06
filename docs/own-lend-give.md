@@ -257,19 +257,19 @@ Where it needs care.
   Owning passes through an owned owner and stops at a handle.
   A give that nulls its source leaves one owner.
   A copy leaves two, and the second destruction is a double delete.
-  Each is proved on one run, in [`Overload/Lending/Owning.lean`](https://github.com/steve-downey/overload/blob/ccr-2a666569-5tbcud/Overload/Lending/Owning.lean).
+  Each is proved on one run, in [`Overload/Lending/Owning.lean`](https://github.com/steve-downey/overload/blob/main/Overload/Lending/Owning.lean).
   "Always destroys" is a statement over every run, and no theorem makes it yet.
 - **And about the literal reference.** In the model a reference is a binding and no object, so it has no address, no size and nothing to own with.
   A class with an `int&` member does not own the referent, the same as the handle.
   The two differ in assignment alone: the handle's rebinds it, and the reference's is deleted.
   A member of type `X&&` reads as an lvalue through every holder, proved for every type and not on one run, so the language supplies no read that gives.
-  The rules about references that follow from no account of what one is are listed, fourteen so far, in [`Overload/Object/Reference.lean`](https://github.com/steve-downey/overload/blob/ccr-2a666569-5tbcud/Overload/Object/Reference.lean), and a run records the ones it used.
+  The rules about references that follow from no account of what one is are listed, fourteen so far, in [`Overload/Object/Reference.lean`](https://github.com/steve-downey/overload/blob/main/Overload/Object/Reference.lean), and a run records the ones it used.
 - **And about temporaries.** A reference that extends a temporary owns it: the end of the reference's scope is what destroys the object.
   The same declared type, `const X&`, does three different things by where the binding is written.
   At a variable or a braced aggregate it extends.
   At a parameter, a parenthesized aggregate or a new-initializer the temporary dies with the full-expression.
   In a mem-initializer, a default member initializer or a return statement the binding is ill-formed.
-  So whether a reference owns is not in its type, in [`Overload/Object/Temporaries.lean`](https://github.com/steve-downey/overload/blob/ccr-2a666569-5tbcud/Overload/Object/Temporaries.lean).
+  So whether a reference owns is not in its type, in [`Overload/Object/Temporaries.lean`](https://github.com/steve-downey/overload/blob/main/Overload/Object/Temporaries.lean).
 - **Shared owners.** The destructor of `shared_ptr<T>` destroys the referent sometimes.
   Each one keeps the first line of the warrant, since destroying one invalidates nothing read from a copy, and none of them is the owner.
   The as-if rule gives the account: the count is the invented owner, which always destroys the referent when it goes, and each `shared_ptr` is a handle onto it.
@@ -389,7 +389,7 @@ It is unsound through a reference or a pointer, where the owner's scope still ex
 ### What the Lean model says of it
 
 The warrant, the refusal test and the ledger are each built in steve-downey/overload, on runs of its object model.
-Every result below is a theorem about particular traces, in [`Overload/Lending/`](https://github.com/steve-downey/overload/blob/ccr-2a666569-5tbcud/Overload/Lending).
+Every result below is a theorem about particular traces, in [`Overload/Lending/`](https://github.com/steve-downey/overload/blob/main/Overload/Lending).
 
 - **The fault is with the claim.** A consumer that reads from a wrapper, lets the wrapper go, and uses what it read is one trace.
   With a handle and a true claim it is defined.
@@ -1118,18 +1118,18 @@ A difference between `optional<T&>` and `expected<T&, E>` is taken to be an acci
   A wrapper owns an alternative when the wrapper object owns the object the alternative holds.
   A type owns what its destructor always destroys, and a shared owner is a handle onto an invented one.
   The first Lean results are in: an object owns itself and its subobjects and nothing beside it.
-  Lean plan: [owning-definition](https://github.com/steve-downey/overload/blob/ccr-2a666569-5tbcud/docs/decisions.md#owning-definition).
+  Lean plan: [owning-definition](https://github.com/steve-downey/overload/blob/main/docs/decisions.md#owning-definition).
 - **The special cases of literal references.** To be called out and modelled, one at a time, as what they are: rules the language has for references that follow from no account of what a reference is.
   Lifetime extension is the first, an owning reference with the type of a lending one.
   The model takes the rebinding reference as its primitive, a pointer object with an authored read, and states each of these as an exception to it, so that what is principled and what is special are kept apart.
   A literal reference is a binding there and not an object.
-  A first list is made and is not known to be complete: [reference-special-cases](https://github.com/steve-downey/overload/blob/ccr-2a666569-5tbcud/docs/decisions.md#reference-special-cases).
+  A first list is made and is not known to be complete: [reference-special-cases](https://github.com/steve-downey/overload/blob/main/docs/decisions.md#reference-special-cases).
 - **A mutable lender that can be copied.** `optional<T&>` is one.
   "A copy is as good as the original" is in the warrant, and for a mutable referent it is the part with no [accounting](#the-accounting) behind it: two handles can each write, and neither knows of the other.
   Settled, 4 December 2026: a mutable loan is shared and not exclusive, and the model says so outright.
   The warrant stands as written, since it never warranted exclusivity.
   That the ledger does not balance for it is a finding about the ledger.
-  Lean plan: [loan-ledger](https://github.com/steve-downey/overload/blob/ccr-2a666569-5tbcud/docs/decisions.md#loan-ledger).
+  Lean plan: [loan-ledger](https://github.com/steve-downey/overload/blob/main/docs/decisions.md#loan-ledger).
 - **A wrapper over `X&&`.** It would give and not lend.
   The standard's precedents for the read disagree: `move_iterator` yields `X&&` whatever its own value category, and `tuple<X&&>` yields `X&` from an lvalue tuple and `X&&` from an rvalue one.
   It is not as good when copied, since leave to move is granted once.
@@ -1176,11 +1176,11 @@ A difference between `optional<T&>` and `expected<T&, E>` is taken to be an acci
   Whether a handle with deep `==` and shallow assignment is regular in the sense the typeclass laws assume has not been worked out.
   P3861R1 gives a second equality for `optional<T&>` in the language itself, template-argument equivalence on the place and not the referent, so the handle now has a shallow equality with a name.
   See the end of [Values and places](#values-and-places).
-- **The Lean plan.** Written, 4 December 2026, as [phase 17, owning and lending](https://github.com/steve-downey/overload/blob/ccr-2a666569-5tbcud/docs/plan.md#phase-17-owning-and-lending), in steve-downey/overload.
-  It is on a working branch, and the links here move when it lands.
+- **The Lean plan.** Written, 4 December 2026, as [phase 17, owning and lending](https://github.com/steve-downey/overload/blob/main/docs/plan.md#phase-17-owning-and-lending), in steve-downey/overload.
+  It is on `main` there since 5 December 2026.
   All nine stages are built: destructor bodies with owning as the destructor's reach, pointers held by objects with the handle and the `unique_ptr` shape, references as bindings with their special cases, temporaries and lifetime extension, the warrant, the refusal test and the ledger.
   The results are under [What owns](#what-owns) and [What the Lean model says of it](#what-the-lean-model-says-of-it).
-  What it leaves owed is in its [handoff](https://github.com/steve-downey/overload/blob/ccr-2a666569-5tbcud/docs/handoff.md).
+  What it leaves owed is in its [handoff](https://github.com/steve-downey/overload/blob/main/docs/handoff.md).
 - **A place reused.** Storage that held one object and then holds another is the uninitialized object problem: a value that denotes a place says nothing of which object is there now.
   Steve, 4 December 2026: not to be worked on yet as part of this, and not to be forgotten.
   The Lean object model has the machinery, in storage reuse and transparent replacement, and [State and time](#state-and-time) is where it came up.
