@@ -302,7 +302,7 @@ Where it needs care.
   stops at a handle. A give that nulls its source leaves one owner. A
   copy leaves two, and the second destruction is a double delete. Each
   is proved on one run, in
-  [`Overload/Lending/Owning.lean`](https://github.com/steve-downey/overload/blob/ccr-2a666569-5tbcud/Overload/Lending/Owning.lean).
+  [`Overload/Lending/Owning.lean`](https://github.com/steve-downey/overload/blob/main/Overload/Lending/Owning.lean).
   "Always destroys" is a statement over every run, and no theorem makes
   it yet.
 - **And about the literal reference.** In the model a reference is a
@@ -314,7 +314,7 @@ Where it needs care.
   on one run, so the language supplies no read that gives. The rules
   about references that follow from no account of what one is are
   listed, fourteen so far, in
-  [`Overload/Object/Reference.lean`](https://github.com/steve-downey/overload/blob/ccr-2a666569-5tbcud/Overload/Object/Reference.lean),
+  [`Overload/Object/Reference.lean`](https://github.com/steve-downey/overload/blob/main/Overload/Object/Reference.lean),
   and a run records the ones it used.
 - **And about temporaries.** A reference that extends a temporary owns
   it: the end of the reference's scope is what destroys the object. The
@@ -324,7 +324,7 @@ Where it needs care.
   temporary dies with the full-expression. In a mem-initializer, a
   default member initializer or a return statement the binding is
   ill-formed. So whether a reference owns is not in its type, in
-  [`Overload/Object/Temporaries.lean`](https://github.com/steve-downey/overload/blob/ccr-2a666569-5tbcud/Overload/Object/Temporaries.lean).
+  [`Overload/Object/Temporaries.lean`](https://github.com/steve-downey/overload/blob/main/Overload/Object/Temporaries.lean).
 - **Shared owners.** The destructor of `shared_ptr<T>` destroys the
   referent sometimes. Each one keeps the first line of the warrant, since
   destroying one invalidates nothing read from a copy, and none of them is
@@ -480,7 +480,7 @@ referent, and every handle is on that side.
 The warrant, the refusal test and the ledger are each built in
 steve-downey/overload, on runs of its object model. Every result below is
 a theorem about particular traces, in
-[`Overload/Lending/`](https://github.com/steve-downey/overload/blob/ccr-2a666569-5tbcud/Overload/Lending).
+[`Overload/Lending/`](https://github.com/steve-downey/overload/blob/main/Overload/Lending).
 
 - **The fault is with the claim.** A consumer that reads from a wrapper,
   lets the wrapper go, and uses what it read is one trace. With a handle
@@ -1411,7 +1411,7 @@ deliberate.
   owner is a handle onto an invented one. The first Lean results are in:
   an object owns itself and its subobjects and nothing beside it. Lean
   plan:
-  [owning-definition](https://github.com/steve-downey/overload/blob/ccr-2a666569-5tbcud/docs/decisions.md#owning-definition).
+  [owning-definition](https://github.com/steve-downey/overload/blob/main/docs/decisions.md#owning-definition).
 - **The special cases of literal references.** To be called out and
   modelled, one at a time, as what they are: rules the language has for
   references that follow from no account of what a reference is. Lifetime
@@ -1421,7 +1421,7 @@ deliberate.
   exception to it, so that what is principled and what is special are
   kept apart. A literal reference is a binding there and not an object. A
   first list is made and is not known to be complete:
-  [reference-special-cases](https://github.com/steve-downey/overload/blob/ccr-2a666569-5tbcud/docs/decisions.md#reference-special-cases).
+  [reference-special-cases](https://github.com/steve-downey/overload/blob/main/docs/decisions.md#reference-special-cases).
 - **A mutable lender that can be copied.** `optional<T&>` is one. "A copy
   is as good as the original" is in the warrant, and for a mutable
   referent it is the part with no [accounting](#the-accounting) behind it:
@@ -1430,7 +1430,7 @@ deliberate.
   says so outright. The warrant stands as written, since it never
   warranted exclusivity. That the ledger does not balance for it is a
   finding about the ledger. Lean plan:
-  [loan-ledger](https://github.com/steve-downey/overload/blob/ccr-2a666569-5tbcud/docs/decisions.md#loan-ledger).
+  [loan-ledger](https://github.com/steve-downey/overload/blob/main/docs/decisions.md#loan-ledger).
 - **A wrapper over `X&&`.** It would give and not lend. The standard's
   precedents for the read disagree: `move_iterator` yields `X&&` whatever
   its own value category, and `tuple<X&&>` yields `X&` from an lvalue
@@ -1502,9 +1502,9 @@ deliberate.
   shallow equality with a name. See the end of
   [Values and places](#values-and-places).
 - **The Lean plan.** Written, 4 December 2026, as
-  [phase 17, owning and lending](https://github.com/steve-downey/overload/blob/ccr-2a666569-5tbcud/docs/plan.md#phase-17-owning-and-lending),
-  in steve-downey/overload. It is on a working branch, and the links here
-  move when it lands. All nine stages are built: destructor bodies with
+  [phase 17, owning and lending](https://github.com/steve-downey/overload/blob/main/docs/plan.md#phase-17-owning-and-lending),
+  in steve-downey/overload, where it is on `main` since 5 December 2026.
+  All nine stages are built: destructor bodies with
   owning as the destructor's reach, pointers held by objects with the
   handle and the `unique_ptr` shape, references as bindings with their
   special cases, temporaries and lifetime extension, the warrant, the
@@ -1512,7 +1512,7 @@ deliberate.
   [What owns](#what-owns) and
   [What the Lean model says of it](#what-the-lean-model-says-of-it).
   What it leaves owed is in its
-  [handoff](https://github.com/steve-downey/overload/blob/ccr-2a666569-5tbcud/docs/handoff.md).
+  [handoff](https://github.com/steve-downey/overload/blob/main/docs/handoff.md).
 - **A place reused.** Storage that held one object and then holds
   another is the uninitialized object problem: a value that denotes a
   place says nothing of which object is there now. Steve, 4 December
