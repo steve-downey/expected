@@ -257,23 +257,28 @@ Where it needs care.
   Owning passes through an owned owner and stops at a handle.
   A give that nulls its source leaves one owner.
   A copy leaves two, and the second destruction is a double delete.
-  Each is proved on one run, in [`Overload/Lending/Owning.lean`](https://github.com/steve-downey/overload/blob/ccr-2a666569-5tbcud/Overload/Lending/Owning.lean).
+  Each is proved on one run, in [`Overload/Lending/Owning.lean`](https://github.com/steve-downey/overload/blob/main/Overload/Lending/Owning.lean).
   "Always destroys" is a statement over every run, and no theorem makes it yet.
 - **And about the literal reference.** In the model a reference is a binding and no object, so it has no address, no size and nothing to own with.
   A class with an `int&` member does not own the referent, the same as the handle.
   The two differ in assignment alone: the handle's rebinds it, and the reference's is deleted.
   A member of type `X&&` reads as an lvalue through every holder, proved for every type and not on one run, so the language supplies no read that gives.
-  The rules about references that follow from no account of what one is are listed, fourteen so far, in [`Overload/Object/Reference.lean`](https://github.com/steve-downey/overload/blob/ccr-2a666569-5tbcud/Overload/Object/Reference.lean), and a run records the ones it used.
+  The rules about references that follow from no account of what one is are listed, fourteen so far, in [`Overload/Object/Reference.lean`](https://github.com/steve-downey/overload/blob/main/Overload/Object/Reference.lean), and a run records the ones it used.
 - **And about temporaries.** A reference that extends a temporary owns it: the end of the reference's scope is what destroys the object.
   The same declared type, `const X&`, does three different things by where the binding is written.
   At a variable or a braced aggregate it extends.
   At a parameter, a parenthesized aggregate or a new-initializer the temporary dies with the full-expression.
   In a mem-initializer, a default member initializer or a return statement the binding is ill-formed.
-  So whether a reference owns is not in its type, in [`Overload/Object/Temporaries.lean`](https://github.com/steve-downey/overload/blob/ccr-2a666569-5tbcud/Overload/Object/Temporaries.lean).
+  So whether a reference owns is not in its type, in [`Overload/Object/Temporaries.lean`](https://github.com/steve-downey/overload/blob/main/Overload/Object/Temporaries.lean).
 - **Shared owners.** The destructor of `shared_ptr<T>` destroys the referent sometimes.
   Each one keeps the first line of the warrant, since destroying one invalidates nothing read from a copy, and none of them is the owner.
   The as-if rule gives the account: the count is the invented owner, which always destroys the referent when it goes, and each `shared_ptr` is a handle onto it.
   A conditional destruction for which no such object can be invented is the broken case.
+  The Lean model built the account on 6 December 2026, and the definition holds unchanged: the count owns the pointee, and a `shared_ptr` that is not the last owns only itself and its pointer.
+  The first line of the warrant holds of a `shared_ptr` only while another copy holds the count.
+  A reference read through the last one does not outlive its destruction.
+  So a `shared_ptr` lends while it is not the last and owns when it is, and which it is is a fact of the state and not of the type.
+  Its type cannot make the claim truly, in [`Overload/Lending/Shared.lean`](https://github.com/steve-downey/overload/blob/main/Overload/Lending/Shared.lean).
 - **The alternative that is not held.** A sum's destructor destroys the alternative it holds.
   It owns the storage of the others and no object there.
 - **A reference member is the hard case, and the difficulty is the language's.** Steve, 4 December 2026: that a reference can be a member and its referent is not destroyed, and that it is hard to speak of the reference apart from the referent, come from references in general.
@@ -378,6 +383,11 @@ A mutable loan is the right itself, transferred and handed back, and a right can
 `optional<T&>` is copyable, and "a copy is as good as the original" is the second line of the warrant.
 For a mutable referent that is what the books would not balance.
 So the warrant describes what C++ lenders do, and only its read-only half has an accounting behind it.
+
+A reference read from a lender is a second place it does not fit.
+To the warrant it is another name of the loan, good after the handle it came from is gone.
+To the books it is an action of the handle, so a read through it after the handle ends is a read by a name that holds nothing, and the run is defined.
+Counting the reference as a name of its own would make it a copy, and for a mutable loan a copy duplicates a right.
 See [Open points](#open-points).
 
 Destructive move would have made this more coherent.
@@ -389,7 +399,7 @@ It is unsound through a reference or a pointer, where the owner's scope still ex
 ### What the Lean model says of it
 
 The warrant, the refusal test and the ledger are each built in steve-downey/overload, on runs of its object model.
-Every result below is a theorem about particular traces, in [`Overload/Lending/`](https://github.com/steve-downey/overload/blob/ccr-2a666569-5tbcud/Overload/Lending).
+Every result below is a theorem about particular traces, in [`Overload/Lending/`](https://github.com/steve-downey/overload/blob/main/Overload/Lending).
 
 - **The fault is with the claim.** A consumer that reads from a wrapper, lets the wrapper go, and uses what it read is one trace.
   With a handle and a true claim it is defined.
@@ -416,6 +426,25 @@ Every result below is a theorem about particular traces, in [`Overload/Lending/`
   That is the reading of [Values and places](#values-and-places), which Steve took on 4 December 2026.
   An earlier one had the copy issued by the handle copied, so that the original could not go back first, though dropping it first is defined.
   It is dropped, and whether it or this one is what the talk means is a question for its author.
+
+Phase 18 of the Lean plan, built on 6 December 2026, takes the term from the run, in [`Overload/Lending/LoanTerm.lean`](https://github.com/steve-downey/overload/blob/main/Overload/Lending/LoanTerm.lean) and beside it.
+
+- **The machine writes the books.** A loan is read off each state, and the ledger audits what the run posts, unchanged.
+  Beside which names are handles and which assignments move, both in a program's text, the hand supplies only the claim.
+  On every trace booked by hand above, the derived books balance exactly when the hand-written ones do, and refuse the same four lends.
+  A false claim shows: the `unique_ptr` shape claimed as a lender destroys its referent under its own loan.
+- **The books and the warrant disagree about a reference read from a lender.** The books charge it to the handle it came from, and refuse a read through it once that handle is gone, though the run is defined.
+  The second place the accounting does not fit, under [The accounting](#the-accounting).
+- **`shared_ptr` does not lend under the warrant as stated.** Under [What owns](#what-owns).
+  Claimed, its books fail when the last copy is destroyed alone, as the `unique_ptr` shape's do.
+- **The first line holds of the model's handle over every run of a grammar.** This one is a theorem by induction and not about particular traces.
+  The grammar is make, copy, assign, move, read and destroy, with operations that touch neither the referent nor its storage between them.
+  It leaves out everything that ends a lifetime or reuses storage but the end of a block, `delete` and `memcpy` among them; a write through a pointer; a handle onto any other object; calls of other functions; and references.
+  It is said of the model's handle only, and the `unique_ptr` shape fails it.
+  For any other type the first line is still a claim.
+- **The trait sees a conversion between scalar types.** `reference_constructs_from_temporary_v<const long&, int>` is true, because the binding is to a converted temporary.
+  On every pairing of `int`, `long` and `bool` the trait is true exactly when the machine's binding makes a temporary, and GCC and Clang agree with the model on all 218 emitted cases.
+  What it still cannot see is how long that temporary lives, which the place the binding is written decides.
 
 ### Values and places
 
@@ -1118,18 +1147,28 @@ A difference between `optional<T&>` and `expected<T&, E>` is taken to be an acci
   A wrapper owns an alternative when the wrapper object owns the object the alternative holds.
   A type owns what its destructor always destroys, and a shared owner is a handle onto an invented one.
   The first Lean results are in: an object owns itself and its subobjects and nothing beside it.
-  Lean plan: [owning-definition](https://github.com/steve-downey/overload/blob/ccr-2a666569-5tbcud/docs/decisions.md#owning-definition).
+  Lean plan: [owning-definition](https://github.com/steve-downey/overload/blob/main/docs/decisions.md#owning-definition).
+  Shared owners are built, 6 December 2026, and the definition needed no change: the count owns.
+  `shared_ptr` does not lend under the warrant as stated, since the first line fails at the last copy ([What owns](#what-owns)).
+  Lean: [shared-owners](https://github.com/steve-downey/overload/blob/main/docs/decisions.md#shared-owners).
 - **The special cases of literal references.** To be called out and modelled, one at a time, as what they are: rules the language has for references that follow from no account of what a reference is.
   Lifetime extension is the first, an owning reference with the type of a lending one.
   The model takes the rebinding reference as its primitive, a pointer object with an authored read, and states each of these as an exception to it, so that what is principled and what is special are kept apart.
   A literal reference is a binding there and not an object.
-  A first list is made and is not known to be complete: [reference-special-cases](https://github.com/steve-downey/overload/blob/ccr-2a666569-5tbcud/docs/decisions.md#reference-special-cases).
+  A first list is made and is not known to be complete: [reference-special-cases](https://github.com/steve-downey/overload/blob/main/docs/decisions.md#reference-special-cases).
+  It has seventeen since 6 December 2026: the temporaries of a range-based `for`, those of a structured binding, and the backing array of an `initializer_list` joined it.
+  Lifetime extension now runs through a reference member of a temporary aggregate, a cast, a base, the backing array, the range-based `for` and the structured binding, each with the outcome the Standard gives, and GCC and Clang agree on every one.
+  An `initializer_list` kept in a variable keeps its array alive, and one returned from a function dangles.
+  Subscripting, `.*`, the conditional and the comma extend too, and are not modelled, since the model has no expressions.
+  Lean: [lifetime-extension-reach](https://github.com/steve-downey/overload/blob/main/docs/decisions.md#lifetime-extension-reach).
 - **A mutable lender that can be copied.** `optional<T&>` is one.
   "A copy is as good as the original" is in the warrant, and for a mutable referent it is the part with no [accounting](#the-accounting) behind it: two handles can each write, and neither knows of the other.
   Settled, 4 December 2026: a mutable loan is shared and not exclusive, and the model says so outright.
   The warrant stands as written, since it never warranted exclusivity.
   That the ledger does not balance for it is a finding about the ledger.
-  Lean plan: [loan-ledger](https://github.com/steve-downey/overload/blob/ccr-2a666569-5tbcud/docs/decisions.md#loan-ledger).
+  Lean plan: [loan-ledger](https://github.com/steve-downey/overload/blob/main/docs/decisions.md#loan-ledger).
+  With the books computed from the run, 6 December 2026, a copied mutable handle still does not balance, and a moved one does: a move hands the right on.
+  The books also disagree with the warrant about a reference read from the handle, under [The accounting](#the-accounting), and that is a question for the ledger's author with the rest.
 - **A wrapper over `X&&`.** It would give and not lend.
   The standard's precedents for the read disagree: `move_iterator` yields `X&&` whatever its own value category, and `tuple<X&&>` yields `X&` from an lvalue tuple and `X&&` from an rvalue one.
   It is not as good when copied, since leave to move is granted once.
@@ -1176,18 +1215,27 @@ A difference between `optional<T&>` and `expected<T&, E>` is taken to be an acci
   Whether a handle with deep `==` and shallow assignment is regular in the sense the typeclass laws assume has not been worked out.
   P3861R1 gives a second equality for `optional<T&>` in the language itself, template-argument equivalence on the place and not the referent, so the handle now has a shallow equality with a name.
   See the end of [Values and places](#values-and-places).
-- **The Lean plan.** Written, 4 December 2026, as [phase 17, owning and lending](https://github.com/steve-downey/overload/blob/ccr-2a666569-5tbcud/docs/plan.md#phase-17-owning-and-lending), in steve-downey/overload.
-  It is on a working branch, and the links here move when it lands.
+- **The Lean plan.** Written, 4 December 2026, as [phase 17, owning and lending](https://github.com/steve-downey/overload/blob/main/docs/plan.md#phase-17-owning-and-lending), in steve-downey/overload.
+  It is on `main` there since 5 December 2026.
   All nine stages are built: destructor bodies with owning as the destructor's reach, pointers held by objects with the handle and the `unique_ptr` shape, references as bindings with their special cases, temporaries and lifetime extension, the warrant, the refusal test and the ledger.
   The results are under [What owns](#what-owns) and [What the Lean model says of it](#what-the-lean-model-says-of-it).
-  What it leaves owed is in its [handoff](https://github.com/steve-downey/overload/blob/ccr-2a666569-5tbcud/docs/handoff.md).
+  What it leaves owed is in its [handoff](https://github.com/steve-downey/overload/blob/main/docs/handoff.md).
+  Phase 18, [the term of a loan](https://github.com/steve-downey/overload/blob/main/docs/plan.md#phase-18-the-term-of-a-loan), was written on 5 December 2026 and built on 6 December 2026, all nine stages.
+  It is on a feature branch there, and lands on `main` when that branch merges; the links to it here resolve from then.
+  It computes the term of a loan from the run, extends temporaries along more paths, builds shared owners, proves the first line of the warrant for the model's handle over every run of a grammar, and teaches the trait the conversion between scalar types.
+  The results are under [What owns](#what-owns), [What the Lean model says of it](#what-the-lean-model-says-of-it) and the open points here.
 - **A place reused.** Storage that held one object and then holds another is the uninitialized object problem: a value that denotes a place says nothing of which object is there now.
   Steve, 4 December 2026: not to be worked on yet as part of this, and not to be forgotten.
   The Lean object model has the machinery, in storage reuse and transparent replacement, and [State and time](#state-and-time) is where it came up.
-- **The term of a loan.** Stated, and checked only where it is written down by hand.
-  The Lean model shows that no rule on the types of a lend can check it, and its ledger checks it from entries that say when each loan goes back.
-  Nothing in C++ carries those entries.
-  The Lean object model is where it could be said precisely, and the ledger of [The accounting](#the-accounting) is a candidate for how: a loan is an immunity, its term is until the immunity goes back, and an operation on the owner that needs the right, which a change of alternative does, is refused while one is out.
+- **The term of a loan.** Computed from the run, 6 December 2026, once the type's author has claimed the warrant.
+  The claim is the only thing the hand supplies that a program does not already say.
+  The Lean model reads the loans off each state: a holder of a claimed type, or a binding, and the object it points into, with every holder of one pointer value a name of one loan.
+  The term is the stretch of the run in which the loan is there.
+  Through copies of a handle it lasts until the last is destroyed or overwritten, a move ends the source's part, and a binding's lasts as long as the binding.
+  The ledger of [The accounting](#the-accounting) audits books written that way, unchanged, and they agree with the hand-booked ones on every trace: the same four lends refused, the loan to a parameter accepted.
+  Two other facts went in beside the claim, which names are handles and which assignments move, and both are in a program's text: a declared type and a value category.
+  No rule on types sees the term, as before.
+  Lean: [loan-term](https://github.com/steve-downey/overload/blob/main/docs/decisions.md#loan-term).
   See the plan's [Lean check](plan/reference-parity.md#lean-check).
 
 ## Evidence
@@ -1482,3 +1530,8 @@ Nothing is reported at the line that moved, at the overload it now selects, or i
 - 2026-12-05. [Move, copy and regular types](#move-copy-and-regular-types): a copy is a valid move, the moved-from state as a warrant, and Stepanov's regular types.
 - 2026-12-05. [References](#references), with *Elements of Programming*.
 - 2026-12-05. Sentences about the author no longer use a gendered pronoun.
+- 2026-12-06. Phase 18 of the Lean model cited back.
+  The term of a loan is computed from the run once the warrant is claimed.
+  A shared owner is a handle onto a count, and `shared_ptr` does not lend under the warrant as stated.
+  A reference read from a lender is a second place the accounting does not fit.
+  The special cases of literal references gain the new extension paths and contexts.
