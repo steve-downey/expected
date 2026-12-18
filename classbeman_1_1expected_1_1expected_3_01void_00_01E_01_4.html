@@ -1880,7 +1880,7 @@ template&lt;class F &gt; </div>
   </tr>
 </table>
 </div><div class="memdoc">
-<dl class="section user"><dt>Mandates:</dt><dd><code>G</code> is a valid template argument for <code>unexpected</code> and the declaration <code>G g(invoke(std::forward&lt;F&gt;(f), std::move(unex).<a class="el" href="classbeman_1_1expected_1_1expected_3_01void_00_01E_01_4.html#a8f9567299ca594bd0a7592870179db1a">error()</a>));</code> is well-formed. </dd></dl>
+<dl class="section user"><dt>Mandates:</dt><dd><code>G</code> is a valid template argument for <code>unexpected</code> and the declaration <code>G g(invoke(std::forward&lt;F&gt;(f), std::move(unex).<a class="el" href="classbeman_1_1expected_1_1expected_3_01void_00_01E_01_4.html#a8f9567299ca594bd0a7592870179db1a">error()</a>));</code> is well-formed. If <code>E</code> is not a reference type, <code>G</code> is not an lvalue reference type.</dd></dl>
 <dl class="section return"><dt>Returns</dt><dd>If <code><a class="el" href="classbeman_1_1expected_1_1expected_3_01void_00_01E_01_4.html#a9527325f6bc22cb1345f0f7b07c00304" title="This is an overloaded member function, provided for convenience. It differs from the above function o...">has_value()</a></code> is <code>true</code>, <code>expected&lt;T, G&gt;()</code>; otherwise, an <code>expected&lt;T, G&gt;</code> object whose <code>has_val</code> member is <code>false</code> and <code>unex</code> member is direct-non-list-initialized with <code>invoke(std::forward&lt;F&gt;(f), std::move(unex).<a class="el" href="classbeman_1_1expected_1_1expected_3_01void_00_01E_01_4.html#a8f9567299ca594bd0a7592870179db1a">error()</a>)</code>. </dd></dl>
 
 </div>

@@ -2037,7 +2037,7 @@ requires (std::is_object_v&lt;T&gt; &amp;&amp; !std::is_array_v&lt;T&gt;)</div>
   </tr>
 </table>
 </div><div class="memdoc">
-<dl class="section user"><dt>Mandates:</dt><dd><code>is_convertible_v&lt;T&amp;, X&gt;</code> and <code>is_convertible_v&lt;U, X&gt;</code> are <code>true</code>. </dd></dl>
+<dl class="section user"><dt>Mandates:</dt><dd><code>is_convertible_v&lt;T&amp;, X&gt;</code>, <code>is_convertible_v&lt;U, X&gt;</code>, and <code>\exposid{fallback-cannot-outlive-v}&lt;X, U&gt;</code> are <code>true</code>. </dd></dl>
 <dl class="section return"><dt>Returns</dt><dd><code><a class="el" href="classbeman_1_1expected_1_1expected_3_01T_01_6_00_01E_01_4.html#a3121e626e1d459cf0af99a53d4cf31c1" title="This is an overloaded member function, provided for convenience. It differs from the above function o...">has_value()</a> ? static_cast&lt;X&gt;(*val) : static_cast&lt;X&gt;(std::forward&lt;U&gt;(def))</code>. The result is an object, never a reference. </dd></dl>
 
 </div>
