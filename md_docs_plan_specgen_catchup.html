@@ -551,6 +551,13 @@ Stand-ins for what specgen could not do</h2>
 <li>The exposition-only <code>fallback-cannot-outlive-v</code> itself. The generated wording names it in three <em>Mandates</em> and declares it nowhere either: in the header it is <code>detail::fallback_cannot_outlive_v</code>, with <code>detail::declares_lending_v</code>, in plain <code>//</code> comments that no docblock carries.</li>
 </ul>
 </li>
+<li>2026-12-22: the headers and <code>papers/wording/</code> now state these checks differently, after <code>main</code> was merged with the review of the libraries that hold references, and <code>expected-new.tex</code> is behind by more. The traits are the exposition-only <code>lends</code>, <code>lends-error</code>, <code>keeps-loan</code>, <code>may-keep-from-rvalue</code> and <code>may-return-fallback</code>. Each has a docblock, so specgen writes them, to <code>fragments/expected.root.tex</code>, which is not assembled into the wording. What the paper's wording is missing is now:<ul>
+<li><code>[expected.object.monadic]</code>, on an rvalue: <code>may-keep-from-rvalue&lt;T, lends&lt;U&gt;&gt;</code> in the <em>Mandates</em> of <code>and_then</code>, <code>may-keep-from-rvalue&lt;E, lends-error&lt;G&gt;&gt;</code> in those of <code>or_else</code>, <code>may-keep-from-rvalue&lt;T, keeps-loan&lt;U&gt;&gt;</code> in those of <code>transform</code>, and <code>may-keep-from-rvalue&lt;E, keeps-loan&lt;G&gt;&gt;</code> in those of <code>transform_error</code>. The <em>Effects</em> clause of <code>transform</code> on an rvalue that bound a reference result stays, since a reference result is kept from a value that lends.</li>
+<li><code>[expected.void.monadic]</code> and <code>[expected.ref]</code>, on an rvalue: the same for <code>or_else</code> and <code>transform_error</code>.</li>
+<li><code>may-return-fallback</code> in the <em>Mandates</em> of <code>value_or</code>, in the primary template and <code>[expected.ref]</code>, and of both <code>error_or</code>, in all three.</li>
+<li>The five exposition-only traits themselves.</li>
+</ul>
+</li>
 </ul>
 <p>## Requests to specgen</p>
 <p>Filed 2026-11-16, each with a scratch-header reproduction. All closed the same day, and each reproduction rerun against 0.41.1.</p>
