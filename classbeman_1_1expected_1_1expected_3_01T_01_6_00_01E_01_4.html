@@ -1772,7 +1772,7 @@ template&lt;class F &gt; </div>
   </tr>
 </table>
 </div><div class="memdoc">
-<dl class="section user"><dt>Mandates:</dt><dd><code>G</code> is <code>expected&lt;T&amp;, X&gt;</code> for some type <code>X</code>. <code>may-keep-from-rvalue&lt;E, lends-error&lt;G&gt;&gt;</code> is <code>true</code>. </dd></dl>
+<dl class="section user"><dt>Mandates:</dt><dd><code>G</code> is <code>expected&lt;T&amp;, X&gt;</code> for some type <code>X</code>. </dd></dl>
 <dl class="section user"><dt>Effects:</dt><dd>Equivalent to: <code>if (<a class="el" href="classbeman_1_1expected_1_1expected_3_01T_01_6_00_01E_01_4.html#a3121e626e1d459cf0af99a53d4cf31c1" title="This is an overloaded member function, provided for convenience. It differs from the above function o...">has_value()</a>) return G(*val); else return invoke(std::forward&lt;F&gt;(f), std::move(unex).<a class="el" href="classbeman_1_1expected_1_1expected_3_01T_01_6_00_01E_01_4.html#ac6ea1910988ecc9a9c51c611c6a34fcd">error()</a>);</code> </dd></dl>
 
 </div>
