@@ -42,6 +42,7 @@ set(beman_expected_beman_only_tests
     expected_eq_constraints.test.cpp
     expected_reference_rules.test.cpp
     expected_borrow.test.cpp
+    expected_rvalue_result.test.cpp
     expected_smf_regressions.test.cpp
     header_idempotence.test.cpp
     type_name.test.cpp
@@ -570,3 +571,21 @@ beman_add_xfail_compile_test(
     SOURCE expected_ref_return_local_owner_fail.test.cpp
     LINK_LIBRARIES beman::expected
 )
+
+# A value_or or error_or result that keeps a loan is not made from a temporary
+# fallback that does not lend. The refusal is at the conversion of the
+# fallback. The monadic operations do not refuse a result that refers into an
+# rvalue: expected_rvalue_result.test.cpp has what they accept.
+foreach(
+    _refusal
+    expected_value_or_fallback_temporary_fail
+    expected_error_or_fallback_temporary_fail
+    expected_ref_value_or_temporary_alternative_fail
+    expected_ref_error_or_temporary_alternative_fail
+)
+    beman_add_xfail_compile_test(
+        ${_refusal}
+        SOURCE ${_refusal}.test.cpp
+        LINK_LIBRARIES beman::expected
+    )
+endforeach()

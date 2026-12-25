@@ -9,22 +9,17 @@
 
 ## Testing Strategy
 
-Catch2 + header included twice. This step covers [expected.object.cons] through
-[expected.object.eq] but NOT monadic operations (Step 5).
+Catch2 + header included twice.
+This step covers [expected.object.cons] through [expected.object.eq] but NOT monadic operations (Step 5).
 
 **Three tiers of negative tests:**
 
-1. **Constraints** (constructor removed from overload resolution):
-   `static_assert(!std::is_constructible_v<expected<T,E>, Args...>)` in the
-   normal test file is sufficient for most cases.
+1. **Constraints** (constructor removed from overload resolution): `static_assert(!std::is_constructible_v<expected<T,E>, Args...>)` in the normal test file is sufficient for most cases.
 
-2. **Mandates** (ill-formed at instantiation — `value()`, `value_or()`,
-   `error_or()`, `emplace()`): use `static_assert(!std::is_invocable_v<...>)`
-   or, where the diagnostic is reliable, a fail-to-compile negative file.
+2. **Mandates** (ill-formed at instantiation — `value()`, `value_or()`, `error_or()`, `emplace()`): use `static_assert(!std::is_invocable_v<...>)` or, where the diagnostic is reliable, a fail-to-compile negative file.
 
-3. **Hardened preconditions** (`operator->`, `operator*`, `error()`): UB without
-   contracts; test only if the implementation enforces them (e.g., aborts or
-   throws in a debug/hardened mode). Mark these as conditionally compiled:
+3. **Hardened preconditions** (`operator->`, `operator*`, `error()`): UB without contracts; test only if the implementation enforces them (e.g., aborts or throws in a debug/hardened mode).
+   Mark these as conditionally compiled:
    ```cpp
    #if defined(BEMAN_EXPECTED_HARDENED)
    TEST_CASE("hardened: operator* on empty expected terminates", ...) { ... }
@@ -35,15 +30,11 @@ Catch2 + header included twice. This step covers [expected.object.cons] through
 
 ## Ill-Formed Instantiations [expected.object.general] para 2–3
 
-> A program which instantiates class template expected<T, E> with an
-> argument T that is not a valid value type for expected is ill-formed.
+> A program which instantiates class template expected<T, E> with an argument T that is not a valid value type for expected is ill-formed.
 
-Valid value type: `remove_cv_t<T>` is void OR a complete non-array object
-type that is not `in_place_t`, `unexpect_t`, or a specialization of
-`unexpected`.
+Valid value type: `remove_cv_t<T>` is void OR a complete non-array object type that is not `in_place_t`, `unexpect_t`, or a specialization of `unexpected`.
 
-> E … must not be a non-object type, an array type, a specialization of
-> unexpected, or a cv-qualified type.
+> E … must not be a non-object type, an array type, a specialization of unexpected, or a cv-qualified type.
 
 | Ill-formed case | Test |
 |-----------------|------|
@@ -129,8 +120,7 @@ static_assert(!std::is_nothrow_move_constructible_v<expected<ThrowingMove, int>>
 ```
 
 ### Converting constructor from expected<U, G>
-- **Constraints (18.1–18.7):** constructibility of T from UF, E from GF;
-  anti-hijacking checks (no construction of unexpected<E> from the source)
+- **Constraints (18.1–18.7):** constructibility of T from UF, E from GF; anti-hijacking checks (no construction of unexpected<E> from the source)
 - **explicit** if `!is_convertible_v<UF, T> || !is_convertible_v<GF, E>`
 
 ```cpp
@@ -154,9 +144,7 @@ static_assert(!std::is_convertible_v<expected<int, int>, expected<long, double>>
 ```
 
 ### Converting constructor from value U&&
-- **Constraints (23.1–23.6):** U is not in_place_t/expected/unexpect_t/unexpected<X>;
-  `is_constructible_v<T, U>`;
-  if T is cv bool, U is not expected specialization
+- **Constraints (23.1–23.6):** U is not in_place_t/expected/unexpect_t/unexpected<X>; `is_constructible_v<T, U>`; if T is cv bool, U is not expected specialization
 - **explicit** when `!is_convertible_v<U, T>`
 - **Postcondition:** `has_value() == true`
 
@@ -198,7 +186,8 @@ static_assert(!std::is_constructible_v<
 ```
 
 ### In-place constructors
-- `(in_place_t, Args...)`: **Constraint:** `is_constructible_v<T, Args...>`; postcondition `has_value() == true`
+- `(in_place_t, Args...)`:
+  **Constraint:** `is_constructible_v<T, Args...>`; postcondition `has_value() == true`
 - `(in_place_t, ilist, Args...)`: `is_constructible_v<T, initializer_list<U>&, Args...>`
 - `(unexpect_t, Args...)`: `is_constructible_v<E, Args...>`; postcondition `has_value() == false`
 - `(unexpect_t, ilist, Args...)`: similar
@@ -289,8 +278,7 @@ TEST_CASE("expected: copy assign error to error", "[expected]") {
 ```
 
 ### Move assignment
-- **Constraints (6.1–6.5):** move-assignable and move-constructible for T and E;
-  `nothrow_move_constructible<T> || nothrow_move_constructible<E>`
+- **Constraints (6.1–6.5):** move-assignable and move-constructible for T and E; `nothrow_move_constructible<T> || nothrow_move_constructible<E>`
 - **noexcept iff:** `nothrow_move_assignable<T> && nothrow_move_constructible<T> && nothrow_move_assignable<E> && nothrow_move_constructible<E>`
 
 ```cpp

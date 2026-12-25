@@ -692,6 +692,20 @@ the same reasoning. Callers who genuinely want a reference-returning fallback
 have the free-function forms, \tcode{reference_or}, from the unpublished draft
 \cite{D4270R0}, which work over all the nullable types at once.
 
+\tcode{value_or} and \tcode{error_or} refuse a fallback that would leave the result dangling.
+When the result type declares that it lends, because \tcode{ranges::enable_borrowed_range} is \tcode{true} for it, as for \tcode{string_view}, or because it is \tcode{expected<U\&, G>}, the fallback may not be a temporary of class type that does not:
+
+\begin{minted}[fontsize=\small]{c++}
+int x = 0;
+std::expected<int&, std::string_view> e(x);
+auto a = e.error_or(std::string("fallback"));   // ill-formed: a view of a destroyed string
+auto b = e.error_or(std::string_view("view"));  // a view of the literal
+\end{minted}
+
+The reference implementation refuses the same fallback in the primary template and in \tcode{expected<void, E>}, where \tcode{std::expected} accepts it.
+That refuses calls that are well-formed now, which the rest of this paper avoids, as in ``No change to existing exception specifications''.
+The fallback is refused all the same because the conversion is where the binding is made, as it is in a constructor, and the remedy is to name the fallback.
+
 For \tcode{expected<void, E\&>} there is no value, so \tcode{value_or} is
 \tcode{= delete}d with a message, not left absent, so the error names
 the reason instead of leaving the reader to infer it from ``no member named
@@ -728,10 +742,35 @@ A callable that returns an lvalue reference gives a reference result: \tcode{tra
 This follows \tcode{optional}, whose \tcode{transform} returns \tcode{optional<U\&>} in the same case \cite{P2988R12}.
 A result that is an rvalue reference is ill-formed.
 
-Such a result can dangle.
-A callable can return a reference into the value or the error of an rvalue \tcode{expected}, or to anything else that does not outlive the result.
-That is a property of the callable, and neither \tcode{expected} nor \tcode{optional} can detect it.
-The same question was debated for \tcode{optional}, and the conclusion is the same here: the possibility of misuse does not warrant withholding the capability.
+On an rvalue \tcode{expected} the result is not restricted.
+A reference result is kept there as it is on an lvalue, and as \tcode{optional} keeps it \cite{P2988R12}.
+What the callable is handed from an rvalue that owns it ends with the full-expression, so a result that refers into it is the caller's to use within that expression, and not to keep:
+
+\begin{minted}[fontsize=\small]{c++}
+std::expected<std::string, int> f();
+std::expected<int, int> g();
+std::map<int, std::string> names;
+auto name   = [](std::string&& s) -> const std::string& { return s; };
+auto lookup = [&](int k) -> const std::string& { return names.at(k); };
+
+auto r = f().transform(name);                 // well-formed; r.value() dangles
+auto n = f().transform(name).value().size();  // used before the temporary is destroyed
+auto v = f().transform([](std::string&& s) { return s; });  // a std::string
+auto m = g().transform(lookup);               // refers to names, which outlives the temporary
+\end{minted}
+
+The rule the constructors follow, in ``Dangling constructors are deleted, with a diagnostic'', is that an rvalue owner can give and cannot lend.
+It is not applied to these results, because it cannot be.
+Value category is not lifetime.
+A constructor is handed the source of the binding and can test it.
+A monadic operation has only the type the callable returns, which says that a reference comes back and not what it refers to.
+A test on that type refuses the last line above with the first, and the last is sound.
+
+So the obligation is the callable's and the caller's, and this paper states it and does not enforce it: a result that refers into the callable's argument does not outlive the \tcode{expected} the operation was called on.
+The remedy for a caller who wants to keep such a result is to call the operation on a named object, or to have the callable return by value.
+The same holds for \tcode{transform_error} on an owned error, for \tcode{and_then} whose callable returns \tcode{expected<U\&, E>}, and for \tcode{or_else} whose callable returns \tcode{expected<T, G\&>}.
+It holds for a value result that is itself a handle: \tcode{transform} on an rvalue \tcode{std::expected<std::string, int>}, with a callable that returns a \tcode{std::string_view} into its argument, dangles today, and this paper does not change that.
+Where the side the callable reads is lent, as the value of \tcode{expected<T\&, E>} or the error of \tcode{expected<T, E\&>}, the referent is not the wrapper's, and there is nothing to outlive.
 
 \section{An rvalue \tcode{expected} must not let its referent be stolen}
 

@@ -8,21 +8,17 @@
 
 ## Goal
 
-Add trivial paths for copy/move constructors and copy/move assignment
-operators on the primary template. The void specialization already has
-trivial copy/move constructors but needs trivial assignment operators.
+Add trivial paths for copy/move constructors and copy/move assignment operators on the primary template.
+The void specialization already has trivial copy/move constructors but needs trivial assignment operators.
 
 These are audit items 8-12.
 
 ## Background
 
-The standard requires these operations to be trivial when T and E (or
-just E for void) are trivially copy/move constructible/assignable/destructible.
-The current implementation always uses `construct_at`/`destroy_at`, which
-prevents the compiler from recognizing triviality.
+The standard requires these operations to be trivial when T and E (or just E for void) are trivially copy/move constructible/assignable/destructible.
+The current implementation always uses `construct_at`/`destroy_at`, which prevents the compiler from recognizing triviality.
 
-The pattern is: provide a `= default` overload guarded by a triviality
-requires clause, and a non-trivial overload guarded by the complement.
+The pattern is: provide a `= default` overload guarded by a triviality requires clause, and a non-trivial overload guarded by the complement.
 The void specialization already demonstrates this for constructors:
 
 ```cpp
@@ -67,8 +63,7 @@ constexpr expected& operator=(const expected&)
 = default;
 ```
 
-The non-trivial overload keeps all the existing constraints from
-[expected.object.assign] para 4.
+The non-trivial overload keeps all the existing constraints from [expected.object.assign] para 4.
 
 ### Primary template: trivial move assignment
 
@@ -90,8 +85,7 @@ Same pattern.
 
 ## Tests
 
-Add to a new file `tests/beman/expected/expected_trivial.test.cpp`
-(beman-only — triviality is implementation quality, libstdc++ may differ):
+Add to a new file `tests/beman/expected/expected_trivial.test.cpp` (beman-only — triviality is implementation quality, libstdc++ may differ):
 
 ```cpp
 // Primary template

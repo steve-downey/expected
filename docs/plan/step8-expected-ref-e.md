@@ -8,15 +8,13 @@
 
 ## Goal
 
-Implement `expected<T, E&>` — a specialization where the error type is a
-reference. This allows an expected to hold a non-owning reference to an error
-object, with rebind semantics on error assignment.
+Implement `expected<T, E&>` — a specialization where the error type is a reference.
+This allows an expected to hold a non-owning reference to an error object, with rebind semantics on error assignment.
 
 ## Context for Executing Agent
 
-This is the mirror image of Step 7. Where Step 7 has a reference for the value
-and a value for the error, this step has a value for the value and a reference
-for the error.
+This is the mirror image of Step 7.
+Where Step 7 has a reference for the value and a value for the error, this step has a value for the value and a reference for the error.
 
 ### Storage model
 
@@ -39,8 +37,7 @@ When `has_val_` is false, `unex_ptr_` is active (pointer to the error object).
 
 Same rebind semantics as Step 7, applied to the error side:
 
-1. **Error rebind**: Assignment from `unexpected<G>` rebinds the error pointer
-   (changes what error the expected refers to), does not assign through
+1. **Error rebind**: Assignment from `unexpected<G>` rebinds the error pointer (changes what error the expected refers to), does not assign through
 2. **Value is owned**: The value type T is stored by value, same as primary
 3. **Error observers**: `error()` returns `E&` (dereferencing the pointer)
 4. **unexpected_type**: `unexpected_type` is `unexpected<E>` (not `unexpected<E&>`)
@@ -63,16 +60,12 @@ Same rebind semantics as Step 7, applied to the error side:
   ```
   But wait — `unexpected` stores by value, so `e.error()` returns `const G&`.
   For `E& = G&`, we'd need the unexpected to provide a non-const reference.
-  This means construction from `unexpected<G>&` (non-const) works when
-  `E` is non-const, and from `const unexpected<G>&` when `E` is const.
+  This means construction from `unexpected<G>&` (non-const) works when `E` is non-const, and from `const unexpected<G>&` when `E` is const.
 
-  Alternative: the `expected<T, E&>` can also be constructed directly with
-  `(unexpect_t, E& ref)` to bind the error reference.
+  Alternative: the `expected<T, E&>` can also be constructed directly with `(unexpect_t, E& ref)` to bind the error reference.
 
-- **unexpect_t constructors**: `(unexpect_t, Args&&...)` where the args
-  construct/bind `E&` — practically `(unexpect_t, E& ref)`
-- **Dangling prevention**: delete constructors that would bind temporaries
-  to `E&`
+- **unexpect_t constructors**: `(unexpect_t, Args&&...)` where the args construct/bind `E&` — practically `(unexpect_t, E& ref)`
+- **Dangling prevention**: delete constructors that would bind temporaries to `E&`
 
 ### Assignment (rebind on error side)
 
@@ -107,8 +100,7 @@ Same as primary but `error()` returns `E&`:
 
 ## Deliverables
 
-1. **`include/beman/expected/expected.hpp`** — add `expected<T, E&>` partial
-   specialization
+1. **`include/beman/expected/expected.hpp`** — add `expected<T, E&>` partial specialization
 
 2. **New test file: `tests/beman/expected/expected_ref_e.test.cpp`** — tests:
    - Default construction (has_value == true)
@@ -122,8 +114,7 @@ Same as primary but `error()` returns `E&`:
    - Equality operators
    - Monadic operations: `or_else` and `transform_error` pass E& to callable
    - **Dangling prevention**: binding temporary to E& should not compile
-   - **Shallow const on error**: `const expected<T, int&>` allows mutation
-     of error through `.error()`
+   - **Shallow const on error**: `const expected<T, int&>` allows mutation of error through `.error()`
 
 3. **Update `tests/beman/expected/CMakeLists.txt`**
 
@@ -151,4 +142,5 @@ make lint
 ## Handoff to Step 9
 
 Step 8 done, next read `docs/plan/step9-expected-ref-both.md`.
-`expected<T, E&>` is complete. Step 9 combines both reference types.
+`expected<T, E&>` is complete.
+Step 9 combines both reference types.

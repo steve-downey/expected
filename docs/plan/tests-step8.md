@@ -8,8 +8,9 @@
 
 ## Testing Strategy
 
-Catch2. Include header twice. This specialization mirrors Step 7 but for the
-error type:
+Catch2.
+Include header twice.
+This specialization mirrors Step 7 but for the error type:
 - Value T is stored by value (same as primary template)
 - Error E is stored as a non-owning pointer `E*` with rebind semantics
 - `error()` returns `E&`

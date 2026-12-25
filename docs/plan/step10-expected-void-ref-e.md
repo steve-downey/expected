@@ -8,14 +8,12 @@
 
 ## Goal
 
-Implement `expected<void, E&>` — the final specialization combining void
-value semantics (from Step 4/6) with error-reference semantics (from Step 8).
+Implement `expected<void, E&>` — the final specialization combining void value semantics (from Step 4/6) with error-reference semantics (from Step 8).
 
 ## Context for Executing Agent
 
-This is the intersection of the void specialization and the error-reference
-specialization. There is no value storage (void), and the error is a
-non-owning reference with rebind semantics.
+This is the intersection of the void specialization and the error-reference specialization.
+There is no value storage (void), and the error is a non-owning reference with rebind semantics.
 
 ### Storage model
 
@@ -39,8 +37,7 @@ private:
     };
 ```
 
-Actually, since there's no value to store in the union (void), and the error
-is just a pointer, we can simplify:
+Actually, since there's no value to store in the union (void), and the error is just a pointer, we can simplify:
 
 ```cpp
 private:
@@ -54,8 +51,7 @@ When `has_val_` is false, `unex_ptr_` points to the error object.
 ### Key properties
 
 - **Default constructible**: void state is valid, sets `has_val_ = true`
-- **No value storage**: `operator*()` returns void, no `operator->()`,
-  no `value_or()`
+- **No value storage**: `operator*()` returns void, no `operator->()`, no `value_or()`
 - **Error is reference**: `error()` returns `E&`, rebind on assignment
 - **Fully trivial operations**: no non-trivial members to destroy
 
@@ -92,14 +88,10 @@ Combine void-value patterns (Step 6) with error-reference patterns (Step 8):
 
 ## Deliverables
 
-1. **`include/beman/expected/expected.hpp`** — add `expected<void, E&>`
-   specialization (or handle via requires clause combining is_void and
-   is_lvalue_reference)
+1. **`include/beman/expected/expected.hpp`** — add `expected<void, E&>` specialization (or handle via requires clause combining is_void and is_lvalue_reference)
 
-   Note on template matching: you may need to handle this as
-   `template<class T, class E> requires is_void_v<T>` on `expected<T, E&>`
-   or as a direct `expected<void, E&>` specialization. Choose whichever
-   approach avoids ambiguity with the existing void and E& specializations.
+   Note on template matching: you may need to handle this as `template<class T, class E> requires is_void_v<T>` on `expected<T, E&>` or as a direct `expected<void, E&>` specialization.
+   Choose whichever approach avoids ambiguity with the existing void and E& specializations.
 
 2. **New test file: `tests/beman/expected/expected_void_ref_e.test.cpp`**:
    - Default construction (has_value == true)
@@ -140,8 +132,8 @@ make lint
 
 ## Completion
 
-Step 10 is the final step. After completion, all specializations of
-`expected` are implemented:
+Step 10 is the final step.
+After completion, all specializations of `expected` are implemented:
 
 | Specialization | Value storage | Error storage | Step |
 |----------------|---------------|---------------|------|
@@ -152,6 +144,4 @@ Step 10 is the final step. After completion, all specializations of
 | `expected<T&, E&>` | T* (pointer) | E* (pointer) | 9 |
 | `expected<void, E&>` | none | E* (pointer) | 10 |
 
-Write a final `docs/plan/handoff-next.md` summarizing the complete state and
-listing what work remains beyond the core implementation (paper writing,
-additional tests, performance benchmarks, etc.).
+Write a final `docs/plan/handoff-next.md` summarizing the complete state and listing what work remains beyond the core implementation (paper writing, additional tests, performance benchmarks, etc.).

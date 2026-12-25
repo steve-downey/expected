@@ -8,15 +8,12 @@
 
 ## Goal
 
-Implement `bad_expected_access<void>` (the base class) and
-`bad_expected_access<E>` (the derived template) per [expected.bad] and
-[expected.bad.void].
+Implement `bad_expected_access<void>` (the base class) and `bad_expected_access<E>` (the derived template) per [expected.bad] and [expected.bad.void].
 
 ## Context for Executing Agent
 
-The file `include/beman/expected/bad_expected_access.hpp` exists with the
-specification as comments. These exception types are thrown by `expected::value()`
-when accessed without a value.
+The file `include/beman/expected/bad_expected_access.hpp` exists with the specification as comments.
+These exception types are thrown by `expected::value()` when accessed without a value.
 
 ### Key files
 
@@ -61,8 +58,7 @@ private:
 ### Notes
 
 - `bad_expected_access<void>` inherits from `std::exception`
-- The `what()` message should return `"bad expected access"` (matches
-  libstdc++ and libc++ convention)
+- The `what()` message should return `"bad expected access"` (matches libstdc++ and libc++ convention)
 - Protected constructors on the void specialization — it's only a base class
 - The derived template stores the unexpected value and provides `error()` access
 

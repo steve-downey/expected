@@ -8,14 +8,12 @@
 
 ## Goal
 
-Add the four monadic operations to the `expected<void, E>` partial
-specialization per [expected.void.monadic].
+Add the four monadic operations to the `expected<void, E>` partial specialization per [expected.void.monadic].
 
 ## Context for Executing Agent
 
-Step 4 implemented the void specialization without monadic ops. The void case
-differs from the primary template because there is no value to pass to the
-callable — `and_then` and `transform` call F with no arguments.
+Step 4 implemented the void specialization without monadic ops.
+The void case differs from the primary template because there is no value to pass to the callable — `and_then` and `transform` call F with no arguments.
 
 ### Differences from primary template monadic ops
 
@@ -47,8 +45,7 @@ For `transform_error`:
 
 ## Deliverables
 
-1. **`include/beman/expected/expected.hpp`** — add 16 monadic member functions
-   to the void specialization
+1. **`include/beman/expected/expected.hpp`** — add 16 monadic member functions to the void specialization
 
 2. **New test file: `tests/beman/expected/expected_void_monadic.test.cpp`** — tests:
    - `and_then`: value state invokes F with no args

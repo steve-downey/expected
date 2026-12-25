@@ -1,7 +1,7 @@
 # Test Plan: Step 7 — expected<T&, E> Reference Specialization
 
 **Standard section:** No direct standard wording — this is novel beyond [expected.expected].
-   Design follows P2988 (optional<T&>) rebind semantics.
+Design follows P2988 (optional<T&>) rebind semantics.
 **Test file:** `tests/beman/expected/expected_ref.test.cpp`
 **Negative-compile files:** `tests/beman/expected/expected_ref_*_fail.cpp`
 
@@ -9,18 +9,16 @@
 
 ## Testing Strategy
 
-Catch2. Include header twice. This specialization is not in the C++26 standard
-(it's the proposal being implemented), so tests validate the P2988-derived
-design rather than quoting standard wording verbatim.
+Catch2.
+Include header twice.
+This specialization is not in the C++26 standard (it's the proposal being implemented), so tests validate the P2988-derived design rather than quoting standard wording verbatim.
 
 Key behaviors to test:
-1. **Rebind semantics on assignment** — assigning to an expected<T&, E> changes
-   what T is referred to, never assigns through the T reference
+1. **Rebind semantics on assignment** — assigning to an expected<T&, E> changes what T is referred to, never assigns through the T reference
 2. **Shallow const** — `const expected<T&, E>` still allows mutation through `*e`
 3. **No default constructor** — T& cannot be null; no "empty" state
 4. **Dangling prevention** — constructors that would bind temporaries are `= delete`
-5. **No in-place T constructor** — `in_place_t` args for the value side don't exist
-   (just pass the lvalue reference directly); `unexpect_t` args for error still work
+5. **No in-place T constructor** — `in_place_t` args for the value side don't exist (just pass the lvalue reference directly); `unexpect_t` args for error still work
 
 ---
 

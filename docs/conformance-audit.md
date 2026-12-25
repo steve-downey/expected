@@ -1,7 +1,6 @@
 # Conformance Audit: beman::expected vs std::expected (C++26)
 
-Audit of the implementation on expected-over-references against
-[expected.syn] through [expected.void.eq] in the C++26 working draft.
+Audit of the implementation on expected-over-references against [expected.syn] through [expected.void.eq] in the C++26 working draft.
 
 **Status**: All gaps resolved (Fixes 1–5 merged).
 
@@ -33,9 +32,8 @@ Legend:
 | `unexpected(in_place_t, initializer_list<U>, Args&&...)` | PASS | |
 
 **EXT**: All non-defaulted constructors have conditional `noexcept(...)` specifications.
-The standard does not specify noexcept on these; it only says "Throws: Any exception
-thrown by the initialization of unex." This is a conforming strengthening of the
-exception specification (permitted by [res.on.exception.handling]).
+The standard does not specify noexcept on these; it only says "Throws: Any exception thrown by the initialization of unex."
+This is a conforming strengthening of the exception specification (permitted by [res.on.exception.handling]).
 
 ### 1.3 Observers [expected.un.obs]
 
@@ -428,17 +426,11 @@ All four `error()` overloads: **PASS**
 
 All gaps identified in the original audit have been resolved across five fix branches:
 
-- **Fix 1** (constraints): Converting ctor bool exemption, value ctor constraints 23.4/23.6,
-  value assignment default arg and constraint 11.2, move assignment constraint 6.5,
-  equality operator T2 constraint
-- **Fix 2** (trivial SMFs): Trivial copy/move constructors and copy/move assignment for
-  both primary and void specializations
-- **Fix 3** (monadic constraints): requires clauses on all monadic operations
-  (and_then, or_else, transform, transform_error) for both primary and void
-- **Fix 4** (Mandates): static_asserts on value(), value_or(), error_or(), transform(),
-  transform_error(), and T-is-not-unexpected class-level check
-- **Fix 5** (preconditions + minor): Hardened precondition guards, unexpected friend swap
-  constraint, void or_else is_same_v fix, void transform_error return type fix
+- **Fix 1** (constraints): Converting ctor bool exemption, value ctor constraints 23.4/23.6, value assignment default arg and constraint 11.2, move assignment constraint 6.5, equality operator T2 constraint
+- **Fix 2** (trivial SMFs): Trivial copy/move constructors and copy/move assignment for both primary and void specializations
+- **Fix 3** (monadic constraints): requires clauses on all monadic operations (and_then, or_else, transform, transform_error) for both primary and void
+- **Fix 4** (Mandates): static_asserts on value(), value_or(), error_or(), transform(), transform_error(), and T-is-not-unexpected class-level check
+- **Fix 5** (preconditions + minor): Hardened precondition guards, unexpected friend swap constraint, void or_else is_same_v fix, void transform_error return type fix
 
 ### Extensions (not in standard, kept as conforming)
 

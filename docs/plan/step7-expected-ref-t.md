@@ -8,9 +8,8 @@
 
 ## Goal
 
-Implement `expected<T&, E>` — a specialization of `expected` where the value
-type is a reference. This uses rebind semantics (not assign-through) per the
-design adopted for `std::optional<T&>` in C++26 (P2988).
+Implement `expected<T&, E>` — a specialization of `expected` where the value type is a reference.
+This uses rebind semantics (not assign-through) per the design adopted for `std::optional<T&>` in C++26 (P2988).
 
 This is the core novel work of the proposal.
 
@@ -18,21 +17,14 @@ This is the core novel work of the proposal.
 
 ### Design principles (from optional<T&>)
 
-The reference implementation for `optional<T&>` at
-`~/src/steve-downey/optional/main/include/beman/optional/optional.hpp`
-(lines 1515-2119) provides the pattern to follow. Key design choices:
+The reference implementation for `optional<T&>` at `~/src/steve-downey/optional/main/include/beman/optional/optional.hpp` (lines 1515-2119) provides the pattern to follow.
+Key design choices:
 
-1. **Storage**: `T* value_ptr_ = nullptr` for the value reference, plus
-   `union { E unex_; }` and `bool has_val_` for the error state
-2. **Rebind semantics**: Assignment always rebinds the reference (changes what
-   the reference points to), never assigns through the reference
-3. **Shallow const**: `const expected<T&, E>` still allows mutation of T
-   through `operator*()` — the const applies to the expected, not the referent
-4. **Dangling prevention**: Constructors that would bind temporaries are
-   `= delete` using `reference_constructs_from_temporary_v`
-5. **No in-place construction for value**: `in_place_t` constructors for the
-   value are not useful (just take a reference directly), but `unexpect_t`
-   constructors for the error still exist
+1. **Storage**: `T* value_ptr_ = nullptr` for the value reference, plus `union { E unex_; }` and `bool has_val_` for the error state
+2. **Rebind semantics**: Assignment always rebinds the reference (changes what the reference points to), never assigns through the reference
+3. **Shallow const**: `const expected<T&, E>` still allows mutation of T through `operator*()` — the const applies to the expected, not the referent
+4. **Dangling prevention**: Constructors that would bind temporaries are `= delete` using `reference_constructs_from_temporary_v`
+5. **No in-place construction for value**: `in_place_t` constructors for the value are not useful (just take a reference directly), but `unexpect_t` constructors for the error still exist
 
 ### Storage model
 
@@ -49,8 +41,8 @@ private:
 };
 ```
 
-Wait — this won't work cleanly because we need the pointer to be trivially
-constructible but the union with E may not be. Better approach:
+Wait — this won't work cleanly because we need the pointer to be trivially constructible but the union with E may not be.
+Better approach:
 
 ```cpp
 template <class T, class E>
@@ -65,8 +57,7 @@ private:
 };
 ```
 
-Or simplest: since we have `has_val_` to discriminate, use the same union
-pattern but with a pointer instead of a value:
+Or simplest: since we have `has_val_` to discriminate, use the same union pattern but with a pointer instead of a value:
 
 ```cpp
 private:
@@ -77,8 +68,9 @@ private:
     };
 ```
 
-This mirrors the primary template structure. When `has_val_` is true, `val_`
-is a pointer to the referred object. When false, `unex_` is the error.
+This mirrors the primary template structure.
+When `has_val_` is true, `val_` is a pointer to the referred object.
+When false, `unex_` is the error.
 
 ### Reference binding helper
 
@@ -126,8 +118,7 @@ template<class... Args>
     constexpr explicit expected(unexpect_t, Args&&...);
 ```
 
-**No default constructor** — `expected<T&, E>` cannot be default-constructed
-(there is no null reference).
+**No default constructor** — `expected<T&, E>` cannot be default-constructed (there is no null reference).
 
 ### Assignment (rebind semantics)
 
@@ -156,9 +147,8 @@ constexpr expected& operator=(U&& u) {
 - `operator->()` returns `T*` (the stored pointer)
 - `value()` returns `T&`, throws if no value
 - `error()` — same as primary template
-- `value_or(U&&)` returns `T` (by value, because the alternative needs a
-  common type) — or could return `T&` if U converts to T&. Follow the
-  standard wording carefully.
+- `value_or(U&&)` returns `T` (by value, because the alternative needs a common type) — or could return `T&` if U converts to T&.
+  Follow the standard wording carefully.
 
 ### Monadic operations
 
@@ -169,15 +159,12 @@ Same structure as primary but `value()` returns `T&`:
 
 ### reference_constructs_from_temporary_v
 
-If `__reference_constructs_from_temporary` compiler built-in is not available
-(it's a GCC 13+ / Clang 16+ extension), provide a conservative approximation.
-See `optional.hpp` lines 1480-1511 for the portable fallback implementation
-using `is_convertible_v` checks.
+If `__reference_constructs_from_temporary` compiler built-in is not available (it's a GCC 13+ / Clang 16+ extension), provide a conservative approximation.
+See `optional.hpp` lines 1480-1511 for the portable fallback implementation using `is_convertible_v` checks.
 
 ## Deliverables
 
-1. **`include/beman/expected/expected.hpp`** — add `expected<T&, E>` partial
-   specialization after the void specialization
+1. **`include/beman/expected/expected.hpp`** — add `expected<T&, E>` partial specialization after the void specialization
 
 2. **New test file: `tests/beman/expected/expected_ref.test.cpp`** — tests:
    - Construction from lvalue reference
@@ -193,8 +180,7 @@ using `is_convertible_v` checks.
    - `swap()` between two expected<T&, E>
    - Equality operators
    - Monadic: `and_then`, `transform`, `or_else`, `transform_error`
-   - **Dangling prevention**: construction from temporary should not compile
-     (negative test or static_assert)
+   - **Dangling prevention**: construction from temporary should not compile (negative test or static_assert)
    - **Shallow const**: `const expected<int&, E>` allows mutation through `*e`
    - **No default constructor**: `expected<int&, E> e;` should not compile
 
@@ -203,10 +189,8 @@ using `is_convertible_v` checks.
 ## Procedure
 
 1. Create branch from `expected-over-references`
-2. Add `reference_constructs_from_temporary_v` concept (portable fallback) in
-   a `detail` namespace within `beman::expected`
-3. Add `expected<T&, E>` partial specialization with `requires std::is_lvalue_reference_v<...>`
-   or directly as `template<class T, class E> class expected<T&, E>`
+2. Add `reference_constructs_from_temporary_v` concept (portable fallback) in a `detail` namespace within `beman::expected`
+3. Add `expected<T&, E>` partial specialization with `requires std::is_lvalue_reference_v<...>` or directly as `template<class T, class E> class expected<T&, E>`
 4. Implement storage (pointer + error union + bool)
 5. Implement constructors with dangling prevention
 6. Implement rebind assignment
@@ -227,5 +211,5 @@ make lint
 ## Handoff to Step 8
 
 Step 7 done, next read `docs/plan/step8-expected-ref-e.md`.
-`expected<T&, E>` is complete. Step 8 does the mirror — `expected<T, E&>`
-where the error type is a reference.
+`expected<T&, E>` is complete.
+Step 8 does the mirror — `expected<T, E&>` where the error type is a reference.

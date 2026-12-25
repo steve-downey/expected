@@ -8,9 +8,10 @@
 
 ## Testing Strategy
 
-Catch2. Include header twice. This is the final specialization: void value
-semantics combined with reference error semantics. No value storage at all;
-error is stored as `E*`.
+Catch2.
+Include header twice.
+This is the final specialization: void value semantics combined with reference error semantics.
+No value storage at all; error is stored as `E*`.
 
 Key properties:
 - **Default-constructible** (void success state is always valid)
@@ -426,5 +427,4 @@ void test() {
 
 ## CMakeLists additions
 
-Same pattern as all previous steps: OBJECT library + EXCLUDE_FROM_ALL +
-WILL_FAIL ctest for each `_fail.cpp`.
+Same pattern as all previous steps: OBJECT library + EXCLUDE_FROM_ALL + WILL_FAIL ctest for each `_fail.cpp`.

@@ -8,14 +8,13 @@
 
 ## Goal
 
-Implement `expected<T&, E&>` — a specialization where both the value and
-error types are references. Both sides use rebind semantics and pointer
-storage.
+Implement `expected<T&, E&>` — a specialization where both the value and error types are references.
+Both sides use rebind semantics and pointer storage.
 
 ## Context for Executing Agent
 
-This combines the patterns from Steps 7 and 8. With both sides being
-references, the storage is maximally simple — just two pointers and a bool.
+This combines the patterns from Steps 7 and 8.
+With both sides being references, the storage is maximally simple — just two pointers and a bool.
 
 ### Storage model
 
@@ -31,27 +30,20 @@ private:
 };
 ```
 
-Since both sides are pointers (same size, trivially constructible), the union
-is simple. Alternatively, since pointers are trivial, you could even avoid the
-union and just use two pointers, but the union approach is cleaner semantically
-and matches the other specializations.
+Since both sides are pointers (same size, trivially constructible), the union is simple.
+Alternatively, since pointers are trivial, you could even avoid the union and just use two pointers, but the union approach is cleaner semantically and matches the other specializations.
 
 ### Key properties
 
 - **No default constructor**: `T&` cannot be default-constructed
-- **Fully trivial**: copy, move, destruction are all trivial (just copying
-  pointers and a bool)
-- **Both rebind**: assignment from value rebinds value pointer, assignment
-  from unexpected rebinds error pointer
-- **Shallow const on both sides**: `const expected<int&, err&>` allows
-  mutation through both `*e` and `e.error()`
-- **Dangling prevention on both sides**: constructors that would bind
-  temporaries to either T& or E& are deleted
+- **Fully trivial**: copy, move, destruction are all trivial (just copying pointers and a bool)
+- **Both rebind**: assignment from value rebinds value pointer, assignment from unexpected rebinds error pointer
+- **Shallow const on both sides**: `const expected<int&, err&>` allows mutation through both `*e` and `e.error()`
+- **Dangling prevention on both sides**: constructors that would bind temporaries to either T& or E& are deleted
 
 ### Constructors
 
-Combine the value-side constructors from Step 7 with the error-side
-constructors from Step 8:
+Combine the value-side constructors from Step 7 with the error-side constructors from Step 8:
 
 - From value `U&&` — binds T& (with dangling prevention)
 - From `unexpected<G>` — binds E& (with dangling prevention)
@@ -90,8 +82,7 @@ Same structure as primary but with reference semantics on both sides:
 
 ## Deliverables
 
-1. **`include/beman/expected/expected.hpp`** — add `expected<T&, E&>` partial
-   specialization
+1. **`include/beman/expected/expected.hpp`** — add `expected<T&, E&>` partial specialization
 
 2. **New test file: `tests/beman/expected/expected_ref_both.test.cpp`** — tests:
    - Construction from lvalue reference (value)
@@ -138,5 +129,5 @@ make lint
 ## Handoff to Step 10
 
 Step 9 done, next read `docs/plan/step10-expected-void-ref-e.md`.
-`expected<T&, E&>` is complete. Step 10 is the final specialization:
-`expected<void, E&>`.
+`expected<T&, E&>` is complete.
+Step 10 is the final specialization: `expected<void, E&>`.

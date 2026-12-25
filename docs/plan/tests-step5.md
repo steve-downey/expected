@@ -7,16 +7,15 @@
 
 ## Testing Strategy
 
-Catch2. Include `<beman/expected/expected.hpp>` twice for idempotence.
+Catch2.
+Include `<beman/expected/expected.hpp>` twice for idempotence.
 
 Monadic operations have two categories of requirements:
 - **Constraints** (function removed from overload resolution)
 - **Mandates** (ill-formed at instantiation — program is ill-formed if violated)
 
-The Mandates here are on the return type of the callable: e.g., for `and_then`,
-the callable must return a specialization of `expected` with the same error
-type. These are *not* constraints — they cannot be detected with
-`!is_invocable_v` at overload resolution; the program is simply ill-formed.
+The Mandates here are on the return type of the callable: e.g., for `and_then`, the callable must return a specialization of `expected` with the same error type.
+These are *not* constraints — they cannot be detected with `!is_invocable_v` at overload resolution; the program is simply ill-formed.
 Test them with negative compile files.
 
 ---

@@ -8,27 +8,22 @@
 
 ## Testing Strategy
 
-Use Catch2 (`catch2/catch_test_macros.hpp`). Include the header twice at the
-top of every test file to check idempotence:
+Use Catch2 (`catch2/catch_test_macros.hpp`).
+Include the header twice at the top of every test file to check idempotence:
 
 ```cpp
 #include <beman/expected/unexpected.hpp>
 #include <beman/expected/unexpected.hpp>
 ```
 
-**Constraint violations** (Constraints:/Mandates: wording) are ill-formed at
-the point of instantiation. Test them two ways:
+**Constraint violations** (Constraints:/Mandates: wording) are ill-formed at the point of instantiation.
+Test them two ways:
 
-1. **`static_assert(!std::is_constructible_v<...>)`** inside the normal test
-   file — proves the constructor does not participate in overload resolution.
-2. **Separate `_fail.cpp` files** registered in CMakeLists as OBJECT targets
-   with `EXCLUDE_FROM_ALL` + `add_test(WILL_FAIL TRUE)` — proves the
-   restriction is enforced at instantiation, matching the transcode pattern.
+1. **`static_assert(!std::is_constructible_v<...>)`** inside the normal test file — proves the constructor does not participate in overload resolution.
+2. **Separate `_fail.cpp` files** registered in CMakeLists as OBJECT targets with `EXCLUDE_FROM_ALL` + `add_test(WILL_FAIL TRUE)` — proves the restriction is enforced at instantiation, matching the transcode pattern.
 
-**Mandates** differ from Constraints: the program is ill-formed, but the
-compiler may or may not diagnose it. Use `static_assert` to confirm the
-type-level invariant holds; write a fail-file only when the diagnostic is
-reliable (e.g., an explicit `static_assert` in the implementation).
+**Mandates** differ from Constraints: the program is ill-formed, but the compiler may or may not diagnose it.
+Use `static_assert` to confirm the type-level invariant holds; write a fail-file only when the diagnostic is reliable (e.g., an explicit `static_assert` in the implementation).
 
 **Hardened preconditions** do not apply to `unexpected` (it has none).
 
@@ -38,9 +33,7 @@ reliable (e.g., an explicit `static_assert` in the implementation).
 
 ### [expected.un.general] para 2 — ill-formed instantiations
 
-> A program that instantiates the definition of unexpected for a
-> non-object type, an array type, a specialization of unexpected,
-> or a cv-qualified type is ill-formed.
+> A program that instantiates the definition of unexpected for a non-object type, an array type, a specialization of unexpected, or a cv-qualified type is ill-formed.
 
 | Case | Test strategy |
 |------|--------------|
@@ -240,8 +233,8 @@ static_assert(std::is_swappable_v<unexpected<int>>);
 
 ## Negative Compile Tests
 
-Register each as an OBJECT library in CMakeLists with `EXCLUDE_FROM_ALL`,
-then add a `WILL_FAIL` ctest. Pattern from transcode:
+Register each as an OBJECT library in CMakeLists with `EXCLUDE_FROM_ALL`, then add a `WILL_FAIL` ctest.
+Pattern from transcode:
 
 ```cmake
 add_library(beman.expected.tests.unexpected_void_fail OBJECT)
@@ -295,8 +288,7 @@ void test() {
 
 ## CMakeLists additions
 
-For the normal test file, add sources to the existing combined test target or
-create a dedicated one:
+For the normal test file, add sources to the existing combined test target or create a dedicated one:
 
 ```cmake
 add_executable(beman.expected.tests.unexpected)

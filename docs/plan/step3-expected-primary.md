@@ -8,21 +8,18 @@
 
 ## Goal
 
-Implement the `expected<T, E>` primary template per [expected.object] — the
-non-reference, non-void case. This is the largest single step in the plan.
-Monadic operations (and_then, or_else, transform, transform_error) are
-deferred to Step 5.
+Implement the `expected<T, E>` primary template per [expected.object] — the non-reference, non-void case.
+This is the largest single step in the plan.
+Monadic operations (and_then, or_else, transform, transform_error) are deferred to Step 5.
 
 ## Context for Executing Agent
 
-The file `include/beman/expected/expected.hpp` has the full specification as
-comments (lines 37-153). Steps 1-2 have already implemented `unexpected<E>`
-and `bad_expected_access<E>`, so those types are available.
+The file `include/beman/expected/expected.hpp` has the full specification as comments (lines 37-153).
+Steps 1-2 have already implemented `unexpected<E>` and `bad_expected_access<E>`, so those types are available.
 
 ### Key files
 
-- `include/beman/expected/expected.hpp` — implement here (keep the spec
-  comments, add real code in the namespace)
+- `include/beman/expected/expected.hpp` — implement here (keep the spec comments, add real code in the namespace)
 - `include/beman/expected/unexpected.hpp` — provides `unexpected<E>`, `unexpect_t`
 - `include/beman/expected/bad_expected_access.hpp` — provides exception types
 - `tests/beman/expected/expected.test.cpp` — expand from breathing test
@@ -89,30 +86,22 @@ union {
 
 ### Constraints
 
-Many constructors are constrained with `requires` clauses and use
-`explicit(see below)` — the explicit-ness depends on whether conversions
-are implicit. Follow the standard wording carefully. Key constraints:
+Many constructors are constrained with `requires` clauses and use `explicit(see below)` — the explicit-ness depends on whether conversions are implicit.
+Follow the standard wording carefully.
+Key constraints:
 
-- `T` must not be a reference, array, function, `in_place_t`, `unexpect_t`,
-  or a specialization of `unexpected`
-- `E` must not be a reference, array, function, void, or a specialization
-  of `unexpected`
-- Converting constructors are explicit if the source types are not
-  implicitly convertible
+- `T` must not be a reference, array, function, `in_place_t`, `unexpect_t`, or a specialization of `unexpected`
+- `E` must not be a reference, array, function, void, or a specialization of `unexpected`
+- Converting constructors are explicit if the source types are not implicitly convertible
 
 ### Exception safety in assignment
 
-Assignment to `expected` is complex because the old value/error must be
-destroyed and the new one constructed. The standard specifies a careful
-protocol using `reinit_expected` helper logic:
-- When transitioning between value and error states, if the new construction
-  can throw, store the old value temporarily, destroy it, try to construct
-  the new one, and if that throws, reconstruct the old value from the backup.
+Assignment to `expected` is complex because the old value/error must be destroyed and the new one constructed.
+The standard specifies a careful protocol using `reinit_expected` helper logic:
+- When transitioning between value and error states, if the new construction can throw, store the old value temporarily, destroy it, try to construct the new one, and if that throws, reconstruct the old value from the backup.
 
-For this step, you may use a simpler approach if the full exception-safety
-protocol is too complex: use `std::construct_at` / `std::destroy_at` with
-basic try/catch. The key invariant is: after assignment, the expected is in a
-valid state (either has value or has error, never empty).
+For this step, you may use a simpler approach if the full exception-safety protocol is too complex: use `std::construct_at` / `std::destroy_at` with basic try/catch.
+The key invariant is: after assignment, the expected is in a valid state (either has value or has error, never empty).
 
 ## Deliverables
 
@@ -143,8 +132,7 @@ valid state (either has value or has error, never empty).
 ## Procedure
 
 1. Create branch `step3-expected-primary` from `main` (with Steps 1-2 merged)
-2. Add includes to `expected.hpp`: `<type_traits>`, `<utility>`, `<memory>`,
-   `<initializer_list>`, `<functional>`
+2. Add includes to `expected.hpp`: `<type_traits>`, `<utility>`, `<memory>`, `<initializer_list>`, `<functional>`
 3. Define the primary template class declaration with all members
 4. Implement constructors out-of-line after the class body
 5. Implement destructor (destroy val_ or unex_ based on has_val_)
@@ -170,5 +158,5 @@ make lint
 ## Handoff to Step 4
 
 Step 3 done, next read `docs/plan/step4-expected-void.md`.
-The primary template is now available. Step 4 adds the void specialization,
-Step 5 adds monadic operations to this template.
+The primary template is now available.
+Step 4 adds the void specialization, Step 5 adds monadic operations to this template.
