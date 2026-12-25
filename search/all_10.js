@@ -1,4 +1,4 @@
 var searchData=
 [
-  ['_7eexpected_0',['~expected',['../classbeman_1_1expected_1_1expected.html#aaa43437bff98d52dda939638eda06b4a',1,'beman::expected::expected::~expected()'],['../classbeman_1_1expected_1_1expected_3_01void_00_01E_01_4.html#a79164c0602a0fa1a0c5889add724273c',1,'beman::expected::expected&lt; void, E &gt;::~expected()'],['../classbeman_1_1expected_1_1expected_3_01T_01_6_00_01E_01_4.html#ae28d4e8adba496d4e5e7406bc0e495f0',1,'beman::expected::expected&lt; T &amp;, E &gt;::~expected()']]]
+  ['what_0',['what',['../classbeman_1_1expected_1_1bad__expected__access_3_01void_01_4.html#a93270d322096b5b6abb8a2e7b05e3c3c',1,'beman::expected::bad_expected_access&lt; void &gt;::what()'],['../classbeman_1_1expected_1_1bad__expected__access.html#adf82a8f5fb0d7d970a7ae2bfff122cbd',1,'beman::expected::bad_expected_access::what()']]]
 ];
