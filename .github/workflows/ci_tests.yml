@@ -164,6 +164,8 @@ jobs:
     uses: bemanproject/infra-workflows/.github/workflows/reusable-beman-vcpkg-ci.yml@1.7.6
     with:
       port_name: beman-expected
+      # infra-workflows 1.7.6 uses Bash here-strings under sh. Drop this pin once it requests Bash.
+      container_image: ghcr.io/bemanproject/infra-containers-gcc@sha256:58a2f9c343f73c778edfdeacffcf28bdb1d54fcfb5a0884e05ea33408efee9cc
       feature_combinations: |
         [
           {"features": {}},
